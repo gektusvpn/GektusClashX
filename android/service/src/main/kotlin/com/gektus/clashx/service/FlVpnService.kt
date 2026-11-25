@@ -363,14 +363,14 @@ class FlVpnService : VpnService(), IBaseService {
     private suspend fun startUsing(options: VpnOptions) {
         appliedRouting = null
         State.options = options
-        val builder = Builder()
-            .setSession("GektusClashX")
         val ip = IpRouting.from(options)
         ip.requireStartable()
-        // Host addresses prevent a connected subnet route from bypassing
-        // explicit exclusions. The Go listener owns the internal DNS peers.
-        ip.ipv4Address?.let { builder.addAddress(numericAddress(it.substringBefore('/')), 32) }
-        ip.ipv6Address?.let { builder.addAddress(numericAddress(it.substringBefore('/')), 128) }
+        val builder = Builder()
+            .setSession("GektusClashX")
+            .setMtu(ip.mtu)
+        for ((address, prefix) in ip.interfaceAddresses()) {
+            builder.addAddress(address, prefix)
+        }
         builder.addDnsServer(numericAddress(ip.dnsAddress))
         for (route in ip.routes) {
             val (address, prefix) = requireNotNull(route.toCIDR()) { "Invalid VPN route: $route" }
@@ -400,6 +400,7 @@ class FlVpnService : VpnService(), IBaseService {
             // (runTime==0 && !tunActive) without ever reaching releaseWakeLock().
             acquireWakeLock()
             loader.start()
+            requireCurrentPlan(options.routeRevision)
             fdHandedToCore = true
 
             val started = com.gektus.clashx.core.Core.startTun(
@@ -424,12 +425,9 @@ class FlVpnService : VpnService(), IBaseService {
                 },
             )
             if (!started) error("Core.startTun failed")
-            // The native listener gets its families from the committed plan.
-            // If setup won the race while establishing this FD, unwind rather
-            // than reporting a TUN with mismatched routes and listener families.
-            check(readCurrentOptions().routeRevision == options.routeRevision) {
-                "VPN configuration changed during TUN startup"
-            }
+            // The native listener reads MTU and families from the committed
+            // plan. Unwind if setup superseded the plan used by Builder.
+            requireCurrentPlan(options.routeRevision)
             synchronized(wakeLockLock) {
                 check(!destroying && !revoked) { "VPN service stopped during TUN startup" }
                 appliedRouting = applied
@@ -452,6 +450,12 @@ class FlVpnService : VpnService(), IBaseService {
                 runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
             }
             throw e
+        }
+    }
+
+    private fun requireCurrentPlan(revision: Long) {
+        check(readCurrentOptions().routeRevision == revision) {
+            "VPN configuration changed during TUN startup"
         }
     }
 

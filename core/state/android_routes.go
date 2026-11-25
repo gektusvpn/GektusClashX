@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 
@@ -10,6 +11,8 @@ import (
 // Keep both computation and the Parcelable payload bounded. 4096 IPv6
 // strings, even in expanded notation, fit comfortably below Binder's limit.
 const maxAndroidRoutes = 4096
+
+const defaultAndroidMTU = 1500 // Default MTU of the Android/Linux TUN interface.
 
 type AndroidRouteSettings struct {
 	IPv6          bool           `json:"ipv6"`
@@ -21,6 +24,23 @@ type AndroidRoutePlan struct {
 	IPv4             bool           `json:"ipv4"`
 	IPv6             bool           `json:"ipv6"`
 	DnsServerAddress string         `json:"dnsServerAddress"`
+	MTU              uint32         `json:"mtu"`
+}
+
+func ResolveAndroidMTU(requested uint32, ipv6 bool) (uint32, error) {
+	if requested == 0 {
+		return defaultAndroidMTU, nil
+	}
+	// Linux TUN bounds IPv4 at 68..65535. An interface carrying IPv6
+	// additionally needs the IPv6 minimum link MTU (RFC 8200).
+	minimum, family := uint32(68), "IPv4"
+	if ipv6 {
+		minimum, family = 1280, "IPv6"
+	}
+	if requested < minimum || requested > 65535 {
+		return 0, fmt.Errorf("tun.mtu %d is outside the Android %s range %d–65535", requested, family, minimum)
+	}
+	return requested, nil
 }
 
 var (
@@ -82,7 +102,7 @@ func ResolveAndroidRoutes(include, exclude []netip.Prefix, settings AndroidRoute
 		return plan, nil
 	}
 
-	dns4 := netip.MustParseAddr(GetDnsServerAddress())
+	dns4 := netip.MustParsePrefix(DefaultIpv4Address).Addr().Next()
 	dns6 := netip.MustParsePrefix(DefaultIpv6Address).Addr().Next()
 	var dns netip.Addr
 	switch {
@@ -91,7 +111,14 @@ func ResolveAndroidRoutes(include, exclude []netip.Prefix, settings AndroidRoute
 	case plan.IPv6 && !excluded.Contains(dns6):
 		dns = dns6
 	default:
-		return plan, fmt.Errorf("Android VPN route-exclude-address blocks the internal DNS in every routed IP family")
+		var err4, err6 error
+		if plan.IPv4 {
+			err4 = excludedServiceRoute(exclude, dns4, "internal DNS")
+		}
+		if plan.IPv6 {
+			err6 = excludedServiceRoute(exclude, dns6, "internal DNS")
+		}
+		return plan, errors.Join(err4, err6)
 	}
 	plan.DnsServerAddress = dns.String()
 
@@ -110,7 +137,7 @@ func ResolveAndroidRoutes(include, exclude []netip.Prefix, settings AndroidRoute
 				continue
 			}
 			if excluded.Contains(peer.addr) {
-				return plan, fmt.Errorf("Android VPN route-exclude-address blocks TUN TCP peer %s required by the system or mixed stack", peer.addr)
+				return plan, excludedServiceRoute(exclude, peer.addr, "TUN TCP peer required by the system or mixed stack")
 			}
 			services.Add(peer.addr)
 		}
@@ -132,4 +159,17 @@ func ResolveAndroidRoutes(include, exclude []netip.Prefix, settings AndroidRoute
 		}
 	}
 	return plan, nil
+}
+
+func excludedServiceRoute(exclude []netip.Prefix, address netip.Addr, service string) error {
+	family := "IPv4"
+	if address.Is6() {
+		family = "IPv6"
+	}
+	for _, prefix := range exclude {
+		if prefix.Contains(address) {
+			return fmt.Errorf("Android VPN route-exclude-address %s blocks %s %s (%s)", prefix.Masked(), family, service, address)
+		}
+	}
+	return fmt.Errorf("Android VPN route-exclude-address blocks %s %s (%s)", family, service, address)
 }

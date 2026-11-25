@@ -8,18 +8,34 @@ internal data class IpRouting(
     val ipv4Address: String?,
     val ipv6Address: String?,
     val dnsAddress: String,
+    val mtu: Int,
+    val stack: String?,
 ) {
     fun requireStartable() {
         require(routes.isNotEmpty()) { "Android VPN has no routes after applying route exclusions" }
         require(dnsAddress.isNotBlank()) { "Android VPN is missing its internal DNS address" }
+        require(mtu > 0) { "Android VPN is missing its effective TUN MTU" }
+    }
+
+    // Android must not install a connected /30 or /126 route. Those prefixes
+    // are used inside sing-tun to locate its DNS and TCP peers.
+    fun interfaceAddresses(): List<Pair<InetAddress, Int>> = buildList {
+        ipv4Address?.let { add(numericAddress(it.substringBefore('/')) to 32) }
+        ipv6Address?.let { add(numericAddress(it.substringBefore('/')) to 128) }
     }
 
     companion object {
         fun from(options: VpnOptions) = IpRouting(
             routes = requireNotNull(options.routeAddress) { "Android VPN route plan is missing" },
-            ipv4Address = options.ipv4Address.takeIf { options.ipv4 },
-            ipv6Address = options.ipv6Address.takeIf { options.ipv6 },
+            ipv4Address = if (options.ipv4) {
+                requireNotNull(options.ipv4Address) { "Android VPN is missing its IPv4 interface address" }
+            } else null,
+            ipv6Address = if (options.ipv6) {
+                requireNotNull(options.ipv6Address) { "Android VPN is missing its IPv6 interface address" }
+            } else null,
             dnsAddress = options.dnsServerAddress,
+            mtu = options.mtu,
+            stack = options.stack,
         )
     }
 }

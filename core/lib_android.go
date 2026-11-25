@@ -125,13 +125,14 @@ func handleStopTun() {
 func handleStartTun(fd int, callback unsafe.Pointer) bool {
 	handleStopTun()
 	runLock.Lock()
-	if currentConfig == nil {
+	if currentConfig == nil || currentAndroidRoutes.MTU == 0 ||
+		(!currentAndroidRoutes.IPv4 && !currentAndroidRoutes.IPv6) || fd <= 0 {
 		runLock.Unlock()
 		// The Kotlin caller now only closes the fd when the core was never reached
 		// (loader.start threw before handing it off). Once startTun is entered the
 		// core owns it; the fd was never wrapped by sing-tun on this path, so close
 		// it here to avoid leaking it.
-		if fd != 0 {
+		if fd >= 0 {
 			_ = syscall.Close(fd)
 		}
 		if callback != nil {
@@ -140,49 +141,45 @@ func handleStartTun(fd int, callback unsafe.Pointer) bool {
 		return false
 	}
 	tunCfg := currentConfig.General.Tun
-	ipv4, ipv6 := currentAndroidRoutes.IPv4, currentAndroidRoutes.IPv6
+	plan := currentAndroidRoutes
 	runLock.Unlock()
 	tunLock.Lock()
 	defer tunLock.Unlock()
+	tunHandler = &TunHandler{
+		callback: callback,
+		limit:    semaphore.NewWeighted(4),
+	}
+	initTunHook()
+	tunListener, err := t.Start(fd, tunCfg, plan)
+	if err != nil {
+		log.Errorln("handleStartTun: t.Start failed: %v", err)
+		// fd ownership: the Kotlin caller no longer closes the fd on a false
+		// return (it sets fdHandedToCore=true before Core.startTun). Once startTun
+		// is entered the fd belongs to sing-tun, which closes it exactly once via
+		// Listener.Close on a post-wrap failure (NewStack/tunStack.Start). Do NOT
+		// add an unconditional syscall.Close(fd) here — that would double-close a
+		// number sing-tun may have already closed/reused. (A rare pre-wrap sing-tun
+		// failure would leak this one fd; accepted over a double-close.)
+		removeTunHook()
+		if tunHandler != nil {
+			releaseObject(tunHandler.callback)
+			tunHandler = nil
+		}
+		return false
+	}
+	if tunListener != nil {
+		log.Infoln("TUN address: %v", tunListener.Address())
+		tunHandler.listener = tunListener
+	} else {
+		removeTunHook()
+		if tunHandler != nil {
+			releaseObject(tunHandler.callback)
+			tunHandler = nil
+		}
+		return false
+	}
 	now := time.Now()
 	runTime = &now
-	if fd != 0 {
-		tunHandler = &TunHandler{
-			callback: callback,
-			limit:    semaphore.NewWeighted(4),
-		}
-		initTunHook()
-		tunListener, err := t.Start(fd, tunCfg, ipv4, ipv6)
-		if err != nil {
-			log.Errorln("handleStartTun: t.Start failed: %v", err)
-			// fd ownership: the Kotlin caller no longer closes the fd on a false
-			// return (it sets fdHandedToCore=true before Core.startTun). Once startTun
-			// is entered the fd belongs to sing-tun, which closes it exactly once via
-			// Listener.Close on a post-wrap failure (NewStack/tunStack.Start). Do NOT
-			// add an unconditional syscall.Close(fd) here — that would double-close a
-			// number sing-tun may have already closed/reused. (A rare pre-wrap sing-tun
-			// failure would leak this one fd; accepted over a double-close.)
-			removeTunHook()
-			if tunHandler != nil {
-				releaseObject(tunHandler.callback)
-				tunHandler = nil
-			}
-			return false
-		}
-		if tunListener != nil {
-			log.Infoln("TUN address: %v", tunListener.Address())
-			tunHandler.listener = tunListener
-		} else {
-			removeTunHook()
-			if tunHandler != nil {
-				releaseObject(tunHandler.callback)
-				tunHandler = nil
-			}
-			return false
-		}
-	} else if callback != nil {
-		releaseObject(callback)
-	}
 	// The TUN is up. A headless tile/boot start reaches here without ever calling
 	// startListener (so isRunning stays false); tunUp lets the connections "Journal"
 	// forwarder run for this tunnel once the UI is foregrounded (see hub.go).
@@ -243,6 +240,7 @@ func handleGetAndroidVpnOptions() string {
 	options := state.AndroidVpnOptions{
 		AndroidRoutePlan: currentAndroidRoutes,
 		RouteRevision:    androidRouteRevision,
+		Stack:            currentConfig.General.Tun.Stack.String(),
 		Enable:           state.CurrentState.VpnProps.Enable,
 		Port:             mixedPort,
 		Ipv4Address:      state.DefaultIpv4Address,

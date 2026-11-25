@@ -58,7 +58,8 @@ void main() {
     setupResponse = null;
     coreOptions = '''
       {"includePackage":["provider.in"],"excludePackage":["provider.out"],
-       "accessControl":{"enable":true,"mode":"acceptSelected","acceptList":["old"]}}
+       "accessControl":{"enable":true,"mode":"acceptSelected","acceptList":["old"]},
+       "mtu":1500}
     ''';
     globalState.config = const Config(
       themeProps: ThemeProps(),
@@ -109,6 +110,7 @@ void main() {
     expect(await ClashLib().startVpn(), 1);
     expect(startOptions['includePackage'], ['provider.in']);
     expect(startOptions['excludePackage'], ['provider.out']);
+    expect(startOptions['mtu'], 1500);
     expect(startOptions['accessControl'], containsPair('enable', false));
     expect(startOptions['accessControl'],
         containsPair('acceptList', ['user.selected']));
@@ -148,7 +150,7 @@ void main() {
       {
         "includePackage":["working.app"],"excludePackage":["blocked.app"],
         "routeAddress":["::/0"],"ipv4":false,"ipv6":true,
-        "dnsServerAddress":"fdfe:dcba:9876::2"
+        "dnsServerAddress":"fdfe:dcba:9876::2","mtu":1280,"stack":"Mixed"
       }
     ''';
     expect(await ClashLib().hasAppRoutingChange(), isTrue);
@@ -157,17 +159,21 @@ void main() {
     expect(routeProbe['routeAddress'], ['::/0']);
     expect(routeProbe['ipv4'], isFalse);
     expect(routeProbe['ipv6'], isTrue);
+    expect(routeProbe['mtu'], 1280);
+    expect(routeProbe['stack'], 'Mixed');
     expect(routeProbe['accessControl'], containsPair('enable', false));
     probeResult = null;
     expect(await ClashLib().hasAppRoutingChange(), isNull);
   });
 
-  test('the saved setup preserves route exclusions and the bypass limit', () {
+  test('the saved setup preserves route exclusions, the bypass limit and MTU',
+      () {
     const setup = SetupParams(
       config: {
         'tun': {
           'route-address': ['::/0'],
           'route-exclude-address': ['fe80::/10'],
+          'mtu': 1400,
         },
       },
       androidRoutes: AndroidRouteSettings(

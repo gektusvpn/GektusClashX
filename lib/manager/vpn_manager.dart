@@ -56,7 +56,9 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
       if (Platform.isAndroid && prev.vpnProps.ipv6 != next.vpnProps.ipv6) {
         _applyRouteSettings();
       }
-      if (prev.stack != next.stack ||
+      // Android compares the confirmed stack with the running TUN, just like
+      // its routes and MTU. A UI stack change alone may be overridden by YAML.
+      if ((!Platform.isAndroid && prev.stack != next.stack) ||
           prev.vpnProps.copyWith(
                 accessControl: accessControl,
                 ipv6: Platform.isAndroid

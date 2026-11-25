@@ -955,6 +955,9 @@ func decodeProfileConfig(data []byte) (*config.RawConfig, error) {
 	// candidate parse to finish restoring those settings before reading them.
 	runLock.Lock()
 	defer runLock.Unlock()
+	if runtime.GOOS == "android" {
+		return decodeAndroidProfileConfig(data)
+	}
 	return config.UnmarshalRawConfig(data)
 }
 
@@ -1075,6 +1078,11 @@ func decodeSetupParams(data []byte) (*SetupParams, error) {
 	}
 	if len(payload.Config) == 0 || string(payload.Config) == "null" {
 		return nil, fmt.Errorf("setup config is missing")
+	}
+	if runtime.GOOS == "android" || params.AndroidRoutes != nil {
+		if err := validateAndroidTunJSON(payload.Config); err != nil {
+			return nil, err
+		}
 	}
 	runLock.Lock()
 	params.Config = config.DefaultRawConfig()

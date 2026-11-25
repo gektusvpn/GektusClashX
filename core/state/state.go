@@ -1,12 +1,12 @@
 package state
 
-var DefaultIpv4Address = "172.19.0.1/30"
-var DefaultDnsAddress = "172.19.0.2"
-var DefaultIpv6Address = "fdfe:dcba:9876::1/126"
+const DefaultIpv4Address = "172.19.0.1/30"
+const DefaultIpv6Address = "fdfe:dcba:9876::1/126"
 
 type AndroidVpnOptions struct {
 	AndroidRoutePlan
 	RouteRevision  uint64         `json:"routeRevision"`
+	Stack          string         `json:"stack"`
 	Enable         bool           `json:"enable"`
 	Port           int            `json:"port"`
 	AccessControl  *AccessControl `json:"accessControl"`
@@ -42,8 +42,4 @@ type State struct {
 
 var CurrentState = &State{
 	CurrentProfileName: "",
-}
-
-func GetDnsServerAddress() string {
-	return DefaultDnsAddress
 }

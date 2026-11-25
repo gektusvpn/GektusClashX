@@ -28,6 +28,7 @@ const workingSetup = `{
     "rule": ["MATCH,working"],
     "dns": {"enable":true,"nameserver":["rcode://success"]},
     "tun":{
+      "mtu":1400,
       "include-package":["working.app"],"exclude-package":["excluded.app"],
       "route-address":["10.0.0.0/8"],"route-exclude-address":["10.1.0.0/16"]
     }
@@ -75,6 +76,16 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid MTU cannot start a cold Android VPN", func(t *testing.T) {
+		bad := strings.Replace(workingSetup, `"mtu":1400`, `"mtu":65536`, 1)
+		if result := handleQuickStart(`{}`, []byte(bad), `{}`); !strings.Contains(result, "tun.mtu") {
+			t.Fatalf("unexpected startup error: %q", result)
+		}
+		if currentConfig != nil || isInit.Load() || isRunning || tunUp.Load() || handleStartListener() {
+			t.Fatal("rejected MTU initialized or started a VPN")
+		}
+	})
+
 	initJSON, err := json.Marshal(InitParams{HomeDir: t.TempDir(), Version: 1})
 	if err != nil || !handleInitClash(string(initJSON)) {
 		t.Fatalf("test core init failed: %v", err)
@@ -104,7 +115,7 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 	active := currentConfig
 	activeRoutes := currentAndroidRoutes
 	activeRouteRevision := androidRouteRevision
-	if !activeRoutes.IPv4 || activeRoutes.IPv6 || len(activeRoutes.RouteAddress) != 9 {
+	if !activeRoutes.IPv4 || activeRoutes.IPv6 || len(activeRoutes.RouteAddress) != 9 || activeRoutes.MTU != 1400 {
 		t.Fatalf("unexpected committed Android route plan: %+v", activeRoutes)
 	}
 	activeDNS := resolver.DefaultResolver
@@ -162,11 +173,27 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 		for _, test := range []struct{ exclusion, errorText string }{
 			{"fe80::1%wlan0/64", "zone"},
 			{"::ffff:10.0.0.1/128", "unsupported Android VPN prefix"},
-			{"172.19.0.0/30", "internal DNS"},
+			{"172.19.0.0/30", "172.19.0.0/30 blocks IPv4 internal DNS (172.19.0.2)"},
 		} {
 			bad := strings.Replace(workingSetup, "10.1.0.0/16", test.exclusion, 1)
 			if result := handleSetupConfig([]byte(bad)); !strings.Contains(result, test.errorText) {
 				t.Fatalf("unexpected error for %q: %q", test.exclusion, result)
+			}
+			assertWorking(t)
+		}
+	})
+
+	t.Run("invalid Android TUN parameters leave the live executor intact", func(t *testing.T) {
+		for _, tc := range []struct{ field, errorText string }{
+			{`"mtu": 65536`, "tun.mtu"},
+			{`"mtu": -1`, "mtu"},
+			{`"mtu": 1400.5`, "mtu"},
+			{`"congestion-controller":"cubic"`, "tun.congestion-controller"},
+			{`"dns-hijack":["invalid:53"]`, "tun.dns-hijack entry 1"},
+		} {
+			bad := strings.Replace(workingSetup, `"mtu":1400`, tc.field, 1)
+			if result := handleSetupConfig([]byte(bad)); !strings.Contains(result, tc.errorText) {
+				t.Fatalf("unexpected error for %s: %q", tc.field, result)
 			}
 			assertWorking(t)
 		}

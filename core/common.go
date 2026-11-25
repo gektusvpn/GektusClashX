@@ -395,6 +395,13 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 		if err != nil {
 			return nil, err
 		}
+		plan.MTU, err = state.ResolveAndroidMTU(tun.MTU, plan.IPv6)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateAndroidDNSHijack(tun.DNSHijack); err != nil {
+			return nil, err
+		}
 		params.androidRoutePlan = plan
 	}
 	parseStart := time.Now()
