@@ -287,6 +287,11 @@ object Service {
     suspend fun getAndroidVpnOptions(): String =
         delegate.useService { it.androidVpnOptions }.getOrNull() ?: ""
 
+    suspend fun hasAppRoutingChange(desiredOptions: String): Boolean? =
+        delegate.useService { it.hasAppRoutingChange(desiredOptions) }
+            .onFailure { CommonGlobalState.log("hasAppRoutingChange failed: ${it.message}") }
+            .getOrNull()
+
     suspend fun getCurrentProfileName(): String =
         delegate.useService { it.currentProfileName }.getOrNull() ?: ""
 

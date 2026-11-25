@@ -53,4 +53,6 @@ interface IRemoteInterface {
     void startListener();
 
     void stopListener();
+
+    boolean hasAppRoutingChange(in String desiredOptions);
 }

@@ -16,6 +16,9 @@ import com.gektus.clashx.core.Core
 import com.gektus.clashx.core.InvokeInterface
 import com.gektus.clashx.service.models.NotificationParams
 import com.gektus.clashx.service.models.VpnOptions
+import com.gektus.clashx.service.models.readVpnOptions
+import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -24,6 +27,7 @@ import kotlin.coroutines.resume
 
 class RemoteService : Service() {
 
+    private val gson = Gson()
     private val eventListener = AtomicReference<com.gektus.clashx.service.IEventInterface?>(null)
     private val eventDeathRecipient = AtomicReference<IBinder.DeathRecipient?>(null)
     // Serializes the listener/death-recipient swap. The two refs must move together;
@@ -99,9 +103,6 @@ class RemoteService : Service() {
             onStarted: IVoidInterface,
         ) {
             GlobalState.launch {
-                com.gektus.clashx.common.SavedParams.saveQuickStartParams(
-                    initParamsString, paramsString, stateParamsString,
-                )
                 runCatching { onStarted.invoke() }
                 Core.quickStart(
                     initParamsString,
@@ -110,6 +111,11 @@ class RemoteService : Service() {
                     object : InvokeInterface {
                         override fun onResult(result: String) {
                             GlobalState.launch {
+                                if (result.isEmpty()) {
+                                    com.gektus.clashx.common.SavedParams.saveQuickStartParams(
+                                        initParamsString, paramsString, stateParamsString,
+                                    )
+                                }
                                 dispatchChunked(result) { bytes, isSuccess, ack ->
                                     callback.onResult(bytes, isSuccess, ack)
                                 }
@@ -321,6 +327,17 @@ class RemoteService : Service() {
         }
 
         override fun getAndroidVpnOptions(): String = Core.getAndroidVpnOptions()
+
+        override fun hasAppRoutingChange(desiredOptions: String): Boolean {
+            val owner = State.tunOwner.get() ?: return false
+            val options = try {
+                gson.readVpnOptions(desiredOptions)
+            } catch (error: JsonParseException) {
+                throw IllegalArgumentException("Invalid VPN routing options", error)
+            }
+            return owner.hasAppRoutingChange(options) && State.tunOwner.get() === owner
+        }
+
         override fun getCurrentProfileName(): String = Core.getCurrentProfileName()
         override fun getRunTime(): String = Core.getRunTime()
         override fun getTraffic(): String = Core.getTraffic()

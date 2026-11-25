@@ -2,13 +2,15 @@ package com.gektus.clashx.service.models
 
 import android.os.Parcelable
 import com.gektus.clashx.common.AccessControlMode
+import com.google.gson.Gson
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
 data class AccessControlProps(
-    val mode: AccessControlMode = AccessControlMode.rejectSelected,
-    val acceptList: List<String> = emptyList(),
-    val rejectList: List<String> = emptyList(),
+    val mode: AccessControlMode? = AccessControlMode.rejectSelected,
+    val acceptList: List<String?>? = emptyList(),
+    val rejectList: List<String?>? = emptyList(),
+    val enable: Boolean = false,
 ) : Parcelable
 
 private const val DEFAULT_IPV4_ADDRESS = "172.19.0.1/30"
@@ -31,27 +33,23 @@ data class VpnOptions(
     val accessControl: AccessControlProps? = null,
     val ipv4: Boolean = true,
     val ipv6: Boolean = false,
-    val includePackage: List<String>? = null,
-    val excludePackage: List<String>? = null,
+    val includePackage: List<String?>? = null,
+    val excludePackage: List<String?>? = null,
 ) : Parcelable
 
-// Gson instantiates via Unsafe (no default-arg constructor call), so any field the
-// JSON omits lands as null even in a non-null Kotlin type; every non-null field
-// consumed downstream must be repaired here.
+fun Gson.readVpnOptions(json: String?): VpnOptions =
+    requireNotNull(fromJson(json, VpnOptions::class.java)) { "VPN options are missing" }
+        .gsonSanitized()
+
+// Explicit JSON null can bypass Kotlin's nullability. Repair non-null fields
+// before passing the options across Binder or using them with the VPN builder.
 @Suppress("SENSELESS_COMPARISON")
-fun VpnOptions.gsonSanitized(): VpnOptions = copy(
+private fun VpnOptions.gsonSanitized(): VpnOptions = copy(
     ipv4Address = if (ipv4Address == null) DEFAULT_IPV4_ADDRESS else ipv4Address,
     ipv6Address = if (ipv6Address == null) DEFAULT_IPV6_ADDRESS else ipv6Address,
     dnsServerAddress = if (dnsServerAddress == null) "" else dnsServerAddress,
     routeAddress = if (routeAddress == null) emptyList() else routeAddress,
     bypassDomain = if (bypassDomain == null) emptyList() else bypassDomain,
-    accessControl = accessControl?.gsonSanitized(),
-)
-
-@Suppress("SENSELESS_COMPARISON")
-private fun AccessControlProps.gsonSanitized(): AccessControlProps = copy(
-    acceptList = if (acceptList == null) emptyList() else acceptList,
-    rejectList = if (rejectList == null) emptyList() else rejectList,
 )
 
 fun String.toCIDR(): Pair<String, Int>? {

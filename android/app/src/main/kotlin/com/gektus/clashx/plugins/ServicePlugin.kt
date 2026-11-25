@@ -3,14 +3,17 @@ package com.gektus.clashx.plugins
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.gektus.clashx.GlobalState
 import com.gektus.clashx.RunState
 import com.gektus.clashx.Service
@@ -19,7 +22,7 @@ import com.gektus.clashx.common.GlobalState as CommonGlobalState
 import com.gektus.clashx.common.SavedParams
 import com.gektus.clashx.service.models.NotificationParams
 import com.gektus.clashx.service.models.VpnOptions
-import com.gektus.clashx.service.models.gsonSanitized
+import com.gektus.clashx.service.models.readVpnOptions
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
@@ -30,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ServicePlugin :
     FlutterPlugin,
@@ -43,12 +47,28 @@ class ServicePlugin :
     private val eventChannel = Channel<String?>(Channel.UNLIMITED)
     private val gson = Gson()
     @Volatile private var attached = false
+    private val packageChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val name = intent.data?.schemeSpecificPart ?: return
+            invokeOnMain("vpnPackageChanged", name)
+        }
+    }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         job = SupervisorJob()
         channel = MethodChannel(binding.binaryMessenger, "${Components.CHANNEL_PREFIX}/service")
         channel.setMethodCallHandler(this)
         attached = true
+        ContextCompat.registerReceiver(
+            binding.applicationContext,
+            packageChanges,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addDataScheme("package")
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // Single FIFO consumer so events (logs/traffic/state) reach Flutter strictly in
         // order, instead of racing across a Semaphore-bounded parallel dispatch pool.
         launch {
@@ -60,6 +80,7 @@ class ServicePlugin :
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         attached = false
+        binding.applicationContext.unregisterReceiver(packageChanges)
         channel.setMethodCallHandler(null)
         job.cancel()
         // The engine is gone, so nothing consumes events anymore — drop OUR remote
@@ -105,16 +126,25 @@ class ServicePlugin :
                 result.successOnMain(true)
             }
             "getAndroidVpnOptions" -> launch { result.successOnMain(Service.getAndroidVpnOptions()) }
+            "hasAppRoutingChange" -> launch {
+                val desiredOptions = call.arguments<String>().orEmpty()
+                result.successOnMain(Service.hasAppRoutingChange(desiredOptions))
+            }
             "getCurrentProfileName" -> launch { result.successOnMain(Service.getCurrentProfileName()) }
             "getTraffic" -> launch { result.successOnMain(Service.getTraffic()) }
             "getTotalTraffic" -> launch { result.successOnMain(Service.getTotalTraffic()) }
             "showSubscriptionNotification" -> handleShowSubscriptionNotification(call, result)
-            "saveParams" -> {
+            "updateSavedAccessControl" -> launch {
+                val accessControl = call.arguments<String>().orEmpty()
+                withContext(Dispatchers.IO) { SavedParams.updateQuickStartAccessControl(accessControl) }
+                result.successOnMain(true)
+            }
+            "saveParams" -> launch {
                 val args = call.arguments as? Map<*, *>
                 val init = args?.get("init") as? String ?: ""
                 val params = args?.get("params") as? String ?: ""
                 val state = args?.get("state") as? String ?: ""
-                com.gektus.clashx.common.SavedParams.saveQuickStartParams(init, params, state)
+                withContext(Dispatchers.IO) { SavedParams.saveQuickStartParams(init, params, state) }
                 result.successOnMain(true)
             }
             else -> result.notImplemented()
@@ -201,10 +231,11 @@ class ServicePlugin :
     private fun handleStart(call: MethodCall, result: MethodChannel.Result) {
         val json = call.argument<String>("data") ?: call.arguments as? String
         val options = try {
-            if (json.isNullOrBlank()) VpnOptions() else gson.fromJson(json, VpnOptions::class.java).gsonSanitized()
+            gson.readVpnOptions(json)
         } catch (e: Exception) {
-            Log.w("ServicePlugin", "VpnOptions parse failed, using defaults: ${e.message}")
-            VpnOptions()
+            Log.w("ServicePlugin", "VPN start aborted: ${e.message}")
+            result.successOnMain(0L)
+            return
         }
         if (options.enable && GlobalState.runStateFlow.value != RunState.START) {
             val plugin = GlobalState.getCurrentAppPlugin()

@@ -1,8 +1,12 @@
 package com.gektus.clashx.common
 
+import android.content.Context
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 
 object SavedParams {
     private const val PARAMS_FILE = "gektusclashx_always_on.json"
@@ -30,17 +34,70 @@ object SavedParams {
         return text?.takeIf { it.startsWith("gektusclashx-core-compatibility:") }
     }
 
-    data class QuickStartParams(val init: String, val setup: String, val state: String)
+    data class QuickStartParams(val init: String, val setup: String, val state: String) {
+        fun withAccessControl(accessControl: JsonObject): QuickStartParams {
+            val root = JsonParser.parseString(state.ifBlank { "{}" }).asJsonObject
+            val vpn = root.get("vpn-props")?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject().also {
+                root.add("vpn-props", it)
+            }
+            vpn.add("accessControl", accessControl)
+            return copy(state = root.toString())
+        }
+
+        fun restoreAccessControl(readPreferences: () -> JsonObject?): QuickStartParams {
+            val root = JsonParser.parseString(state.ifBlank { "{}" }).asJsonObject
+            val saved = root.get("vpn-props")?.takeIf { it.isJsonObject }?.asJsonObject
+                ?.get("accessControl")?.takeIf { it.isJsonObject }?.asJsonObject
+            if (saved?.hasEnableFlag() == true) return this
+            val preferred = readPreferences()?.takeIf { it.hasEnableFlag() } ?: return this
+            return withAccessControl(preferred)
+        }
+
+        private fun JsonObject.hasEnableFlag(): Boolean =
+            get("enable")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean } == true
+    }
+
+    fun readLegacyAccessControl(): JsonObject? = runCatching {
+        // The Dart Preferences class uses the legacy shared_preferences API.
+        val config = GlobalState.application
+            .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getString("flutter.config", null) ?: return null
+        JsonParser.parseString(config).asJsonObject
+            .getAsJsonObject("vpnProps").getAsJsonObject("accessControl")
+    }.getOrNull()
 
     fun saveQuickStartParams(initParams: String, setupParams: String, stateParams: String) {
         runCatching {
-            val json = JSONObject().apply {
-                put("init", initParams)
-                put("setup", setupParams)
-                put("state", stateParams)
-            }
-            writeAtomic(paramsFile, json.toString())
+            withParamsWriteLock { saveQuickStartParams(QuickStartParams(initParams, setupParams, stateParams)) }
         }.onFailure { GlobalState.log("saveQuickStartParams error: ${it.message}") }
+    }
+
+    fun updateQuickStartAccessControl(accessControl: String) {
+        runCatching {
+            withParamsWriteLock {
+                if (!paramsFile.exists()) return@withParamsWriteLock
+                val saved = JSONObject(paramsFile.readText())
+                val snapshot = QuickStartParams(saved.getString("init"), saved.getString("setup"), saved.optString("state"))
+                saveQuickStartParams(snapshot.withAccessControl(JsonParser.parseString(accessControl).asJsonObject))
+            }
+        }.onFailure { GlobalState.log("updateQuickStartAccessControl error: ${it.message}") }
+    }
+
+    private fun saveQuickStartParams(params: QuickStartParams) {
+        val json = JSONObject().apply {
+            put("init", params.init)
+            put("setup", params.setup)
+            put("state", params.state)
+        }
+        writeAtomic(paramsFile, json.toString())
+    }
+
+    @Synchronized
+    private fun withParamsWriteLock(block: () -> Unit) {
+        val lockFile = File(paramsFile.parentFile, "${PARAMS_FILE}.lock")
+        RandomAccessFile(lockFile, "rw").use { file ->
+            file.channel.lock().use { block() }
+        }
     }
 
     fun loadQuickStartParams(): QuickStartParams? {
@@ -122,9 +179,8 @@ object SavedParams {
         runCatching { notifTitleFile.readText().trim() }.getOrDefault("").ifBlank { "GektusClashX" }
 
     private fun writeAtomic(target: File, content: String) {
-        // Unique per-writer temp name: saveQuickStartParams runs in BOTH the :app and
-        // :remote processes, so a fixed "<name>.tmp" lets concurrent writers stomp the
-        // same temp and produce torn JSON. The rename to the target stays atomic.
+        // Other markers can be written from both processes. Unique temp files
+        // prevent writers from racing before the atomic rename.
         val tmp = File(target.parentFile, "${target.name}.${java.util.UUID.randomUUID()}.tmp")
         FileOutputStream(tmp).use {
             it.write(content.toByteArray(Charsets.UTF_8))

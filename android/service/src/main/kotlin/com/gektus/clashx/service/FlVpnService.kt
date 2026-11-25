@@ -2,6 +2,7 @@ package com.gektus.clashx.service
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Binder
@@ -14,7 +15,7 @@ import com.gektus.clashx.common.promoteToForeground
 import com.gektus.clashx.core.Core
 import com.gektus.clashx.core.InvokeInterface
 import com.gektus.clashx.service.models.VpnOptions
-import com.gektus.clashx.service.models.gsonSanitized
+import com.gektus.clashx.service.models.readVpnOptions
 import com.gektus.clashx.service.models.toCIDR
 import com.gektus.clashx.service.modules.HealthCheckModule
 import com.gektus.clashx.service.modules.NetworkObserveModule
@@ -37,6 +38,8 @@ class FlVpnService : VpnService(), IBaseService {
     private val gson = Gson()
     @Volatile private var tunActive = false
     @Volatile private var revoked = false
+    private var destroying = false
+    @Volatile private var appliedAppRouting: AppliedAppRouting? = null
     @Volatile override var destroyed = false
 
     private fun stopForegroundCompat() {
@@ -232,9 +235,11 @@ class FlVpnService : VpnService(), IBaseService {
             return
         }
 
+        val restored = runCatching { params.restoreAccessControl(SavedParams::readLegacyAccessControl) }
+            .getOrDefault(params)
         val coreResult = withTimeoutOrNull(15_000L) {
             suspendCancellableCoroutine { cont ->
-                Core.quickStart(params.init, params.setup, params.state, object : InvokeInterface {
+                Core.quickStart(restored.init, restored.setup, restored.state.ifBlank { "{}" }, object : InvokeInterface {
                     override fun onResult(result: String) {
                         if (cont.isActive) cont.resume(result)
                     }
@@ -263,30 +268,12 @@ class FlVpnService : VpnService(), IBaseService {
             return
         }
 
-        val optionsJson = Core.getAndroidVpnOptions()
-        if (optionsJson.isBlank()) {
-            // Empty options (core config not ready / marshal error) would fall
-            // back to a default VpnOptions(): tunnel everything, no access
-            // control — silently losing the user's split-tunneling. Abort
-            // instead of bringing up the wrong tunnel headlessly.
-            GlobalState.log("Always-on: empty vpn options, aborting cold-start")
-            SavedParams.setVpnActive(false)
-            runCatching { com.gektus.clashx.core.Core.stopTun() }
-            stopForegroundCompat()
-            stopSelf()
-            return
-        }
-        val options = runCatching { gson.fromJson(optionsJson, VpnOptions::class.java) }
-            .getOrDefault(VpnOptions())
-            .gsonSanitized()
-
-        State.options = options
         State.notificationParamsFlow.value = State.notificationParamsFlow.value.copy(
             title = SavedParams.loadNotificationTitle(),
         )
 
         runCatching {
-            handleStart(options)
+            handleStart(gson.readVpnOptions(Core.getAndroidVpnOptions()))
         }.onFailure {
             GlobalState.log("Always-on: handleStart failed: ${it.message}")
             SavedParams.setVpnActive(false)
@@ -318,7 +305,10 @@ class FlVpnService : VpnService(), IBaseService {
         // contended State.runLock (held by in-flight start/stop for up to ~15s),
         // which is well past the ANR threshold. Tear down asynchronously instead —
         // the OS removes the tunnel after onRevoke returns regardless.
-        revoked = true
+        synchronized(wakeLockLock) {
+            revoked = true
+            appliedAppRouting = null
+        }
         GlobalState.launch {
             // No timeout: the lock may be held up to ~15s by an in-flight
             // start/cold-start. A bounded wait here would skip handleStop()
@@ -335,6 +325,10 @@ class FlVpnService : VpnService(), IBaseService {
     }
 
     override fun onDestroy() {
+        synchronized(wakeLockLock) {
+            destroying = true
+            appliedAppRouting = null
+        }
         // tunActive=false BEFORE releaseWakeLock (mirrors handleStop): SuspendModule's
         // receiver is unregistered only inside loader.stop() below, so until then a
         // SCREEN_ON/DEVICE_IDLE broadcast → setAwake(true) would otherwise see
@@ -359,6 +353,7 @@ class FlVpnService : VpnService(), IBaseService {
     }
 
     override suspend fun handleStart(options: VpnOptions) {
+        appliedAppRouting = null
         State.options = options
         val builder = Builder()
             .setSession("GektusClashX")
@@ -382,35 +377,8 @@ class FlVpnService : VpnService(), IBaseService {
             if (options.ipv6) builder.addRoute("::", 0)
         }
 
-        runCatching {
-            val ac = options.accessControl
-            val include = options.includePackage.orEmpty()
-            val exclude = options.excludePackage.orEmpty()
-
-            val allInclude = mutableSetOf<String>()
-            val allExclude = mutableSetOf<String>()
-
-            if (ac != null) {
-                when (ac.mode) {
-                    com.gektus.clashx.common.AccessControlMode.acceptSelected ->
-                        allInclude.addAll(ac.acceptList)
-                    com.gektus.clashx.common.AccessControlMode.rejectSelected ->
-                        allExclude.addAll(ac.rejectList)
-                }
-            }
-            allInclude.addAll(include)
-            allExclude.addAll(exclude)
-
-            if (allInclude.isNotEmpty()) {
-                if (allExclude.isNotEmpty()) {
-                    GlobalState.log("Access control: include-package active, exclude-package ignored (Android limitation)")
-                }
-                allInclude.add(packageName)
-                allInclude.forEach { runCatching { builder.addAllowedApplication(it) } }
-            } else if (allExclude.isNotEmpty()) {
-                allExclude.forEach { runCatching { builder.addDisallowedApplication(it) } }
-            }
-        }
+        val routing = resolveAppRouting(options)
+        val appRouting = routing.withPolicy(builder.configureAppRouting(routing.policy))
 
         if (options.allowBypass) builder.allowBypass()
 
@@ -456,10 +424,13 @@ class FlVpnService : VpnService(), IBaseService {
                 },
             )
             if (!started) error("Core.startTun failed")
-            // Claim TUN ownership: from here this instance owns the native core's
-            // tun. onDestroy releases it via CAS so a delayed teardown of THIS
-            // instance can't close a tunnel a newer instance has since brought up.
-            State.tunOwner.set(this)
+            synchronized(wakeLockLock) {
+                check(!destroying && !revoked) { "VPN service stopped during TUN startup" }
+                appliedAppRouting = appRouting
+                // Publish ownership together with the snapshot. onDestroy marks
+                // the instance under this monitor before releasing ownership.
+                State.tunOwner.set(this)
+            }
         } catch (e: Exception) {
             tunActive = false
             // tunActive=false before releaseWakeLock (mirrors handleStop) so an
@@ -478,7 +449,47 @@ class FlVpnService : VpnService(), IBaseService {
         }
     }
 
+    internal fun hasAppRoutingChange(options: VpnOptions): Boolean {
+        val applied = appliedAppRouting ?: return false
+        val changed = !applied.equivalentTo(resolveAppRouting(options))
+        return changed && appliedAppRouting === applied
+    }
+
+    @Suppress("DEPRECATION") // getPackageUid requires API 24, minSdk is 23.
+    private fun resolveAppRouting(options: VpnOptions): AppliedAppRouting =
+        AppliedAppRouting.resolve(options, packageName) { name ->
+            try {
+                packageManager.getApplicationInfo(name, 0).uid
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+
+    private fun Builder.configureAppRouting(policy: AppRoutingPolicy): AppRoutingPolicy {
+        // An app can disappear between UID lookup and the Builder call.
+        fun apply(packages: Set<String>, add: (String) -> Builder): Set<String> =
+            packages.filterTo(mutableSetOf()) { name ->
+                try {
+                    add(name)
+                    true
+                } catch (e: PackageManager.NameNotFoundException) {
+                    if (name == packageName) throw e
+                    GlobalState.log("Access control skipped an uninstalled package: $name")
+                    false
+                }
+            }
+
+        return when (policy) {
+            AppRoutingPolicy.Unrestricted -> policy
+            is AppRoutingPolicy.Allow ->
+                AppRoutingPolicy.Allow(apply(policy.packages, ::addAllowedApplication))
+            is AppRoutingPolicy.Deny ->
+                AppRoutingPolicy.Deny(apply(policy.packages, ::addDisallowedApplication))
+        }
+    }
+
     override suspend fun handleStop() {
+        appliedAppRouting = null
         if (State.runTime == 0L && !tunActive) return
         State.runTime = 0L
         tunActive = false
