@@ -25,7 +25,7 @@ func TestAndroidMTUFromProfileAndSavedSetup(t *testing.T) {
 		{"yaml merge", "tun: {<<: &defaults {mtu: 9000}}", 9000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			raw, err := decodeAndroidProfileConfig([]byte(tc.yaml))
+			raw, err := decodeRawProfileConfig([]byte(tc.yaml), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,15 +51,15 @@ func TestAndroidMTUFromProfileAndSavedSetup(t *testing.T) {
 	for _, yaml := range []string{
 		"tun: {mtu: -1}", "tun: {mtu: 1400.0}", "tun: {mtu: '1400'}",
 		"tun: {mtu: true}", "tun: {mtu: []}", "tun: {<<: {mtu: 1400.5}}",
-		"tun: {congestion-controller: cubic}",
+		"tun: {congestion-controller: 42}",
 	} {
-		if _, err := decodeAndroidProfileConfig([]byte(yaml)); err == nil {
+		if _, err := decodeRawProfileConfig([]byte(yaml), true); err == nil {
 			t.Errorf("accepted invalid YAML: %s", yaml)
 		}
 	}
 	for _, field := range []string{
 		`"mtu": -1`, `"mtu": 1400.0`, `"mtu": "1400"`, `"mtu": true`,
-		`"mtu": []`, `"mtu": 4294967296`, `"congestion-controller": "cubic"`,
+		`"mtu": []`, `"mtu": 4294967296`, `"congestion-controller": 42`,
 	} {
 		if _, err := decodeSetupParams([]byte(`{"android-routes":{},"config":{"tun":{` + field + `}}}`)); err == nil {
 			t.Errorf("accepted invalid JSON: %s", field)

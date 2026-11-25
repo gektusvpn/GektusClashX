@@ -10,6 +10,7 @@ internal data class IpRouting(
     val dnsAddress: String,
     val mtu: Int,
     val stack: String?,
+    val congestionController: String?,
 ) {
     fun requireStartable() {
         require(routes.isNotEmpty()) { "Android VPN has no routes after applying route exclusions" }
@@ -36,6 +37,7 @@ internal data class IpRouting(
             dnsAddress = options.dnsServerAddress,
             mtu = options.mtu,
             stack = options.stack,
+            congestionController = options.congestionController,
         )
     }
 }

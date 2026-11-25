@@ -16,6 +16,7 @@ func androidListenerOptions(fd int, cfg LC.Tun, plan state.AndroidRoutePlan) LC.
 		// including when the profile has no explicit DNSHijack entries.
 		DNSHijack:              cfg.DNSHijack,
 		MTU:                    plan.MTU,
+		CongestionController:   cfg.CongestionController,
 		EndpointIndependentNat: cfg.EndpointIndependentNat,
 		UDPTimeout:             cfg.UDPTimeout,
 		DisableICMPForwarding:  cfg.DisableICMPForwarding,

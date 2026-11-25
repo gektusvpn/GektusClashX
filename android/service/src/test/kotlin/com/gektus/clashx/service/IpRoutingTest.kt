@@ -49,6 +49,10 @@ class IpRoutingTest {
         assertFalse(applied.equivalentTo(AppliedVpnRouting(apps, ip.copy(routes = listOf("128.0.0.0/1")))))
         assertFalse(applied.equivalentTo(AppliedVpnRouting(apps, IpRouting.from(options.copy(mtu = 1400)))))
         assertFalse(applied.equivalentTo(AppliedVpnRouting(apps, IpRouting.from(options.copy(stack = "gVisor")))))
+        val mips = IpRouting.from(options.copy(stack = "Mips", congestionController = "cubic"))
+        assertFalse(AppliedVpnRouting(apps, mips).equivalentTo(
+            AppliedVpnRouting(apps, mips.copy(congestionController = "bbr")),
+        ))
         val restricted = AppliedAppRouting.resolve(options.copy(includePackage = listOf("vpn")), "vpn") { 1 }
         assertFalse(applied.equivalentTo(AppliedVpnRouting(restricted, ip)))
     }

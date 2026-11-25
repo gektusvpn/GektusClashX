@@ -11,7 +11,7 @@ import (
 )
 
 func TestAndroidListenerUsesCommittedMTUAndAddresses(t *testing.T) {
-	for _, stack := range []constant.TUNStack{constant.TunSystem, constant.TunMixed, constant.TunGvisor} {
+	for _, stack := range []constant.TUNStack{constant.TunSystem, constant.TunMixed, constant.TunGvisor, constant.TunMips} {
 		for _, tc := range []struct {
 			name   string
 			routes []netip.Prefix
@@ -27,7 +27,8 @@ func TestAndroidListenerUsesCommittedMTUAndAddresses(t *testing.T) {
 				[]netip.Prefix{netip.MustParsePrefix("fdfe:dcba:9876::1/126")}},
 		} {
 			t.Run(stack.String()+"/"+tc.name, func(t *testing.T) {
-				plan, err := state.ResolveAndroidRoutes(tc.routes, nil, state.AndroidRouteSettings{IPv6: true}, stack != constant.TunGvisor)
+				tcpPeers := stack == constant.TunSystem || stack == constant.TunMixed
+				plan, err := state.ResolveAndroidRoutes(tc.routes, nil, state.AndroidRouteSettings{IPv6: true}, tcpPeers)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -37,9 +38,13 @@ func TestAndroidListenerUsesCommittedMTUAndAddresses(t *testing.T) {
 				}
 				vpnOptions := state.AndroidVpnOptions{AndroidRoutePlan: plan}
 				cfg := LC.Tun{MTU: 9000, Stack: stack}
+				if stack == constant.TunMips {
+					cfg.CongestionController = "bbr3"
+				}
 				listener := androidListenerOptions(42, cfg, plan)
 				if listener.MTU != vpnOptions.MTU || listener.MTU != 1400 || listener.FileDescriptor != 42 ||
-					listener.Stack != stack || !reflect.DeepEqual(listener.Inet4Address, tc.ipv4) ||
+					listener.Stack != stack || listener.CongestionController != cfg.CongestionController ||
+					!reflect.DeepEqual(listener.Inet4Address, tc.ipv4) ||
 					!reflect.DeepEqual(listener.Inet6Address, tc.ipv6) || plan.DnsServerAddress != tc.dns {
 					t.Fatalf("inconsistent Android plan %+v and Go TUN %+v", plan, listener)
 				}

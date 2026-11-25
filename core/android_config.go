@@ -1,20 +1,26 @@
 package main
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
 
 	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/config"
-	"gopkg.in/yaml.v3"
+	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mipstack"
+	"go.yaml.in/yaml/v3"
 )
 
-var errUnsupportedTunCongestionController = errors.New("tun.congestion-controller is not supported by the Android TUN in Mihomo 1.19.30")
+func defaultProfileConfig() *config.RawConfig {
+	raw := config.DefaultRawConfig()
+	// Keep the implicit stack used by saved profiles before Mihomo changed
+	// its default to mips. A profile can still select mips explicitly.
+	raw.Tun.Stack = constant.TunGvisor
+	return raw
+}
 
-func decodeAndroidProfileConfig(data []byte) (*config.RawConfig, error) {
+func decodeRawProfileConfig(data []byte, android bool) (*config.RawConfig, error) {
 	// Match Mihomo's YAML and encrypted-profile decoding. Inspect the same
 	// document before RawTun can discard unknown keys or coerce a float to uint32.
 	data, err := age.DecryptBytes(data)
@@ -34,36 +40,40 @@ func decodeAndroidProfileConfig(data []byte) (*config.RawConfig, error) {
 	if err := document.Decode(&fields); err != nil {
 		return nil, err
 	}
-	if fields.Tun.CongestionController != nil {
-		return nil, errUnsupportedTunCongestionController
+	if _, ok := fields.Tun.CongestionController.(string); !ok && fields.Tun.CongestionController != nil {
+		return nil, fmt.Errorf("tun.congestion-controller must be a string or null")
 	}
-	if fields.Tun.MTU != nil {
+	if android && fields.Tun.MTU != nil {
 		switch fields.Tun.MTU.(type) {
 		case int, int64, uint64:
 		default:
 			return nil, fmt.Errorf("tun.mtu must be an integer or null")
 		}
 	}
-	raw := config.DefaultRawConfig()
+	raw := defaultProfileConfig()
 	if err := document.Decode(raw); err != nil {
 		return nil, err
 	}
 	return raw, nil
 }
 
-func validateAndroidTunJSON(data json.RawMessage) error {
-	var fields struct {
-		Tun struct {
-			CongestionController *json.RawMessage `json:"congestion-controller"`
-		} `json:"tun"`
+func tunCongestionController(stack constant.TUNStack, value string) (string, error) {
+	if stack != constant.TunMips {
+		if value != "" {
+			return "", fmt.Errorf("tun.congestion-controller requires stack: mips")
+		}
+		return "", nil
 	}
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
+	if value == "" {
+		return mipstack.CongestionControlCUBIC, nil
 	}
-	if fields.Tun.CongestionController != nil {
-		return errUnsupportedTunCongestionController
+	value = strings.ToLower(value)
+	for _, algorithm := range mipstack.AvailableCongestionControls() {
+		if value == algorithm {
+			return algorithm, nil
+		}
 	}
-	return nil
+	return "", fmt.Errorf("unknown tun.congestion-controller (expected one of %s)", strings.Join(mipstack.AvailableCongestionControls(), ", "))
 }
 
 func validateAndroidDNSHijack(entries []string) error {

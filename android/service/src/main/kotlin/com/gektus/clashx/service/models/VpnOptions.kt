@@ -28,6 +28,7 @@ data class VpnOptions(
     // Effective MTU from the confirmed Go plan. Zero means the plan is missing.
     val mtu: Int = 0,
     val stack: String? = null,
+    val congestionController: String? = null,
     val allowBypass: Boolean = false,
     val systemProxy: Boolean = true,
     val bypassDomain: List<String> = emptyList(),

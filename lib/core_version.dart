@@ -2,4 +2,4 @@
 // ignore_for_file: constant_identifier_names
 
 /// Embedded mihomo version (see core/go.mod).
-const String kCoreVersionFromSource = 'v1.19.30';
+const String kCoreVersionFromSource = 'v1.19.34';

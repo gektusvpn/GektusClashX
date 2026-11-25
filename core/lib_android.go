@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/metacubex/mihomo/component/dialer"
-	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/component/process"
+	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/mihomo/listener/sing_tun"
@@ -238,19 +238,20 @@ func handleGetAndroidVpnOptions() string {
 	// end up with a ProxyInfo pointing at 127.0.0.1:0.
 	systemProxy := state.CurrentState.VpnProps.SystemProxy && mixedPort != 0
 	options := state.AndroidVpnOptions{
-		AndroidRoutePlan: currentAndroidRoutes,
-		RouteRevision:    androidRouteRevision,
-		Stack:            currentConfig.General.Tun.Stack.String(),
-		Enable:           state.CurrentState.VpnProps.Enable,
-		Port:             mixedPort,
-		Ipv4Address:      state.DefaultIpv4Address,
-		Ipv6Address:      state.DefaultIpv6Address,
-		AccessControl:    state.CurrentState.VpnProps.AccessControl,
-		SystemProxy:      systemProxy,
-		AllowBypass:      state.CurrentState.VpnProps.AllowBypass,
-		BypassDomain:     state.CurrentState.BypassDomain,
-		IncludePackage:   currentConfig.General.Tun.IncludePackage,
-		ExcludePackage:   currentConfig.General.Tun.ExcludePackage,
+		AndroidRoutePlan:     currentAndroidRoutes,
+		RouteRevision:        androidRouteRevision,
+		Stack:                currentConfig.General.Tun.Stack.String(),
+		CongestionController: currentConfig.General.Tun.CongestionController,
+		Enable:               state.CurrentState.VpnProps.Enable,
+		Port:                 mixedPort,
+		Ipv4Address:          state.DefaultIpv4Address,
+		Ipv6Address:          state.DefaultIpv6Address,
+		AccessControl:        state.CurrentState.VpnProps.AccessControl,
+		SystemProxy:          systemProxy,
+		AllowBypass:          state.CurrentState.VpnProps.AllowBypass,
+		BypassDomain:         state.CurrentState.BypassDomain,
+		IncludePackage:       currentConfig.General.Tun.IncludePackage,
+		ExcludePackage:       currentConfig.General.Tun.ExcludePackage,
 	}
 	data, err := json.Marshal(options)
 	if err != nil {

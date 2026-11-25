@@ -385,13 +385,18 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 	if params.Config == nil {
 		return nil, errors.New("setup config is missing")
 	}
+	tun := params.Config.Tun
+	congestion, err := tunCongestionController(tun.Stack, tun.CongestionController)
+	if err != nil {
+		return nil, err
+	}
 	if runtime.GOOS == "android" || params.AndroidRoutes != nil {
 		settings := state.AndroidRouteSettings{IPv6: ipv6}
 		if params.AndroidRoutes != nil {
 			settings = *params.AndroidRoutes
 		}
-		tun := params.Config.Tun
-		plan, err := state.ResolveAndroidRoutes(tun.RouteAddress, tun.RouteExcludeAddress, settings, tun.Stack != constant.TunGvisor)
+		tcpPeers := tun.Stack == constant.TunSystem || tun.Stack == constant.TunMixed
+		plan, err := state.ResolveAndroidRoutes(tun.RouteAddress, tun.RouteExcludeAddress, settings, tcpPeers)
 		if err != nil {
 			return nil, err
 		}
@@ -410,6 +415,7 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 		return nil, err
 	}
 	applyPlatformConfigLimits(candidate, runtime.GOOS)
+	candidate.General.Tun.CongestionController = congestion
 	log.Infoln("[Setup] ParseRawConfig took %s", time.Since(parseStart))
 	return candidate, nil
 }
