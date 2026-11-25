@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Core version (e.g. v1.19.30)"
+        description: "Core version (v1.19.34 with the pinned dependency patches)"
         required: true
 
 jobs:
@@ -73,8 +73,17 @@ jobs:
           go get github.com/metacubex/mihomo@${{ github.event.inputs.version }}
           go mod tidy
 
+      - name: Prepare pinned dependency patches
+        id: dependency-patches
+        shell: bash
+        run: |
+          cd core
+          workspace="$(GOWORK=off go run ./deppatches)"
+          printf 'workspace=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
+
       - name: Build core
         env:
+          GOWORK: ${{ steps.dependency-patches.outputs.workspace }}
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}

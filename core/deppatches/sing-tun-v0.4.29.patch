@@ -1,0 +1,100 @@
+--- a/stack_system.go
++++ b/stack_system.go
+@@ -133,47 +133,54 @@
+ 			return nil
+ 		})
+ 	}
+-	var tcpListener net.Listener
++	listen := func(network, address string) (net.Listener, error) {
++		var err error
++		for i := 0; i < 3; i++ {
++			var bound net.Listener
++			bound, err = listener.Listen(s.ctx, network, address)
++			if !retryableListenError(err) {
++				return bound, err
++			}
++			time.Sleep(time.Second)
++		}
++		return nil, err
++	}
++	var listener4, listener6 net.Listener
+ 	var err error
+ 	if s.inet4NextAddress.IsValid() {
+ 		address := net.JoinHostPort(s.inet4Address.String(), "0")
+ 		if s.enforceBind {
+ 			address = "0.0.0.0:0"
+ 		}
+-		for i := 0; i < 3; i++ {
+-			tcpListener, err = listener.Listen(s.ctx, "tcp4", address)
+-			if !retryableListenError(err) {
+-				break
+-			}
+-			time.Sleep(time.Second)
+-		}
++		listener4, err = listen("tcp4", address)
+ 		if err != nil {
+ 			return err
+ 		}
+-		s.tcpListener = tcpListener
+-		s.tcpPort = M.SocksaddrFromNet(tcpListener.Addr()).Port
+-		s.tcpNat4 = NewNat(s.ctx, s.udpTimeout)
+-		go s.acceptLoop(tcpListener, s.tcpNat4)
+ 	}
+ 	if s.inet6NextAddress.IsValid() {
+ 		address := net.JoinHostPort(s.inet6Address.String(), "0")
+ 		if s.enforceBind {
+-			address = "[:]:0"
+-		}
+-		for i := 0; i < 3; i++ {
+-			tcpListener, err = listener.Listen(s.ctx, "tcp6", address)
+-			if !retryableListenError(err) {
+-				break
+-			}
+-			time.Sleep(time.Second)
++			address = "[::]:0"
+ 		}
++		listener6, err = listen("tcp6", address)
+ 		if err != nil {
++			if listener4 != nil {
++				_ = listener4.Close()
++			}
+ 			return err
+ 		}
+-		s.tcpListener6 = tcpListener
+-		s.tcpPort6 = M.SocksaddrFromNet(tcpListener.Addr()).Port
++	}
++	if listener4 != nil {
++		s.tcpListener = listener4
++		s.tcpPort = M.SocksaddrFromNet(listener4.Addr()).Port
++		s.tcpNat4 = NewNat(s.ctx, s.udpTimeout)
++		go s.acceptLoop(listener4, s.tcpNat4)
++	}
++	if listener6 != nil {
++		s.tcpListener6 = listener6
++		s.tcpPort6 = M.SocksaddrFromNet(listener6.Addr()).Port
+ 		s.tcpNat6 = NewNat(s.ctx, s.udpTimeout)
+-		go s.acceptLoop(tcpListener, s.tcpNat6)
++		go s.acceptLoop(listener6, s.tcpNat6)
+ 	}
+ 	s.directNat = NewDirectRouteMapping(s.icmpTimeout)
+ 	return nil
+--- a/stack_mixed.go
++++ b/stack_mixed.go
+@@ -41,6 +41,7 @@
+ 	endpoint := channel.New(1024, uint32(m.mtu), "")
+ 	ipStack, err := NewGVisorStack(endpoint)
+ 	if err != nil {
++		_ = m.System.Close()
+ 		return err
+ 	}
+ 	ipStack.SetTransportProtocolHandler(udp.ProtocolNumber, NewUDPForwarder(m.ctx, ipStack, m.handler).HandlePacket)
+--- a/stack_gvisor.go
++++ b/stack_gvisor.go
+@@ -149,6 +149,7 @@
+ 	})
+ 	err := ipStack.CreateNICWithOptions(DefaultNIC, ep, opts)
+ 	if err != nil {
++		ipStack.Close()
+ 		return nil, gonet.TranslateNetstackError(err)
+ 	}
+ 	ipStack.SetRouteTable([]tcpip.Route{

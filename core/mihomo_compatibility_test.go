@@ -35,6 +35,11 @@ func TestBrowserFingerprintLocalHandshake(t *testing.T) {
 	roots := x509.NewCertPool()
 	roots.AddCert(parsed)
 	serverConfig := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
 	for _, spec := range []struct{ name, version string }{
 		{"chrome", "133"}, {"firefox", "148"}, {"safari", "26.3"}, {"randomized", ""},
 	} {
@@ -43,14 +48,27 @@ func TestBrowserFingerprintLocalHandshake(t *testing.T) {
 			if !ok || (spec.version != "" && preset.Version != spec.version) {
 				t.Fatalf("unexpected preset: %+v", preset)
 			}
-			client, server := net.Pipe()
-			defer client.Close()
-			defer server.Close()
 			deadline := time.Now().Add(3 * time.Second)
+			if err := listener.SetDeadline(deadline); err != nil {
+				t.Fatal(err)
+			}
+			client, err := net.DialTimeout("tcp4", listener.Addr().String(), time.Until(deadline))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
 			_ = client.SetDeadline(deadline)
-			_ = server.SetDeadline(deadline)
 			serverResult := make(chan error, 1)
-			go func() { serverResult <- tls.Server(server, serverConfig).Handshake() }()
+			go func() {
+				server, err := listener.Accept()
+				if err != nil {
+					serverResult <- err
+					return
+				}
+				defer server.Close()
+				_ = server.SetDeadline(deadline)
+				serverResult <- tls.Server(server, serverConfig).Handshake()
+			}()
 			conn := MTLS.UClient(client, &MTLS.Config{RootCAs: roots, ServerName: "localhost"}, preset)
 			if err := conn.Handshake(); err != nil {
 				t.Fatal(err)

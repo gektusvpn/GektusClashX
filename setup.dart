@@ -275,6 +275,16 @@ class Build {
     Arch? arch,
   }) async {
     final isLib = mode == Mode.lib;
+    final workspace = await Process.run(
+      "go",
+      ["run", "./deppatches"],
+      workingDirectory: _coreDir,
+      environment: {"GOWORK": "off"},
+    );
+    if (workspace.exitCode != 0) {
+      throw StateError("Dependency patches failed: ${workspace.stderr}");
+    }
+    final goWork = workspace.stdout.toString().trim();
 
     final items = buildItems
         .where(
@@ -307,6 +317,7 @@ class Build {
       corePaths.add(realOutPath);
 
       final Map<String, String> env = {};
+      env["GOWORK"] = goWork;
       env["GOOS"] = item.target.os;
       if (item.arch != null) {
         env["GOARCH"] = item.arch!.name;
