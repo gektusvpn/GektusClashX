@@ -79,3 +79,9 @@ func validateAndroidDNSHijack(entries []string) error {
 	}
 	return nil
 }
+
+func applyPlatformConfigLimits(candidate *config.Config, platform string) {
+	if platform == "android" {
+		candidate.NTP.WriteToSystem = false
+	}
+}

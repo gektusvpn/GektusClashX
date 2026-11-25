@@ -4,8 +4,11 @@ import (
 	"core/state"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/metacubex/mihomo/config"
 )
 
 func TestAndroidMTUFromProfileAndSavedSetup(t *testing.T) {
@@ -98,5 +101,37 @@ func TestAndroidMTUDependsOnRoutedFamilies(t *testing.T) {
 				t.Fatalf("unexpected plan: %+v (error: %v)", params.androidRoutePlan, err)
 			}
 		})
+	}
+}
+
+func TestAndroidNTPPlatformLimit(t *testing.T) {
+	for _, tc := range []struct {
+		platform string
+		enabled  bool
+		request  bool
+		write    bool
+	}{
+		{"android", true, true, false},
+		{"android", true, false, false},
+		{"android", false, true, false},
+		{"linux", true, true, true},
+		{"windows", true, true, true},
+		{"darwin", true, true, true},
+	} {
+		raw := config.DefaultRawConfig()
+		raw.NTP = config.RawNTP{
+			Enable: tc.enabled, WriteToSystem: tc.request,
+			Server: "ntp.example", Port: 8123, Interval: 29, DialerProxy: "DIRECT",
+		}
+		candidate, err := config.ParseRawConfig(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := *candidate.NTP
+		want.WriteToSystem = tc.write
+		applyPlatformConfigLimits(candidate, tc.platform)
+		if !reflect.DeepEqual(*candidate.NTP, want) || raw.NTP.WriteToSystem != tc.request {
+			t.Errorf("%+v: got %+v, source flag %t, want %+v", tc, candidate.NTP, raw.NTP.WriteToSystem, want)
+		}
 	}
 }

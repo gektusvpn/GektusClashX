@@ -409,6 +409,7 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	applyPlatformConfigLimits(candidate, runtime.GOOS)
 	log.Infoln("[Setup] ParseRawConfig took %s", time.Since(parseStart))
 	return candidate, nil
 }

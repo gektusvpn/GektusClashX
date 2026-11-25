@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ const workingSetup = `{
     "proxy-groups": [{"name":"working","type":"select","proxies":["DIRECT","REJECT"]}],
     "rule": ["MATCH,working"],
     "dns": {"enable":true,"nameserver":["rcode://success"]},
+    "ntp": {"enable":false,"write-to-system":true},
     "tun":{
       "mtu":1400,
       "include-package":["working.app"],"exclude-package":["excluded.app"],
@@ -211,11 +213,14 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 	})
 
 	t.Run("incremental config still applies after a rejection", func(t *testing.T) {
-		if result := handleUpdateConfig([]byte(`{"unified-delay":true}`)); result != "" {
+		if result := handleUpdateConfig([]byte(`{"unified-delay":true,"ntp":{"enable":true,"write-to-system":true}}`)); result != "" {
 			t.Fatal(result)
 		}
 		if currentConfig != active || !active.General.UnifiedDelay || !executor.GetGeneral().UnifiedDelay {
 			t.Fatal("incremental update did not apply to the working config")
+		}
+		if active.NTP.Enable || active.NTP.WriteToSystem != (runtime.GOOS != "android") {
+			t.Fatalf("incremental update changed the full setup's NTP options: %+v", active.NTP)
 		}
 	})
 
