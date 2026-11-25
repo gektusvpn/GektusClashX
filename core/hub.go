@@ -80,6 +80,16 @@ func handleInitClash(paramsString string) bool {
 	if err != nil {
 		return false
 	}
+	runLock.Lock()
+	defer runLock.Unlock()
+	if !isInit.Load() {
+		initClash(params)
+	}
+	return true
+}
+
+// Caller holds runLock.
+func initClash(params InitParams) {
 	// EXPERIMENT: GC disabled entirely (was SetGCPercent(50)) — collections now
 	// happen only when the heap reaches the soft memory limit below. This also
 	// silences the runtime's forced 2-minute GC, so an idle core never wakes for
@@ -104,11 +114,14 @@ func handleInitClash(paramsString string) bool {
 	// Screen assumed on until the SuspendModule pushes the real state.
 	screenActive.Store(true)
 	isInit.Store(true)
-	return true
 }
 
 func handleStartListener() bool {
 	runLock.Lock()
+	if currentConfig == nil {
+		runLock.Unlock()
+		return false
+	}
 	if isRunning {
 		runLock.Unlock()
 		return true
@@ -533,7 +546,7 @@ func emitLatestDelay(proxyName string, testURL string, history []constant.DelayH
 }
 
 func handleValidateConfig(bytes []byte) string {
-	_, err := config.UnmarshalRawConfig(bytes)
+	_, err := decodeProfileConfig(bytes)
 	if err != nil {
 		return err.Error()
 	}
@@ -906,12 +919,27 @@ func handleGetMemory(fn func(value string)) {
 	}()
 }
 
-func handleSetState(params string) {
+func handleSetState(params string) error {
 	runLock.Lock()
 	defer runLock.Unlock()
-	if err := json.Unmarshal([]byte(params), state.CurrentState); err != nil {
+	next, err := decodeCoreState(params)
+	if err != nil {
 		log.Warnln("[State] unmarshal failed: %v", err)
+		return err
 	}
+	*state.CurrentState = next
+	return nil
+}
+
+// Caller holds runLock.
+func decodeCoreState(params string) (state.State, error) {
+	next := *state.CurrentState
+	// Decode Access Control as a fresh snapshot. JSON can also reuse a
+	// slice's backing storage while decoding, including on a failed decode.
+	next.VpnProps.AccessControl = nil
+	next.BypassDomain = append(next.BypassDomain[:0:0], next.BypassDomain...)
+	err := json.Unmarshal([]byte(params), &next)
+	return next, err
 }
 
 func handleGetConfig(path string) (*config.RawConfig, error) {
@@ -919,11 +947,15 @@ func handleGetConfig(path string) (*config.RawConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	prof, err := config.UnmarshalRawConfig(bytes)
-	if err != nil {
-		return nil, err
-	}
-	return prof, nil
+	return decodeProfileConfig(bytes)
+}
+
+func decodeProfileConfig(data []byte) (*config.RawConfig, error) {
+	// UnmarshalRawConfig seeds defaults from Mihomo globals. Wait for any
+	// candidate parse to finish restoring those settings before reading them.
+	runLock.Lock()
+	defer runLock.Unlock()
+	return config.UnmarshalRawConfig(data)
 }
 
 func handleHealthCheck(groupName string, fn func(value string)) {
@@ -1028,17 +1060,81 @@ func handleUpdateConfig(bytes []byte) string {
 	return ""
 }
 
-func handleSetupConfig(bytes []byte) string {
-	var params = defaultSetupParams()
-	err := UnmarshalJson(bytes, params)
+func decodeSetupParams(data []byte) (*SetupParams, error) {
+	params := &SetupParams{
+		TestURL: "https://www.gstatic.com/generate_204",
+	}
+	payload := struct {
+		*SetupParams
+		Config json.RawMessage `json:"config"`
+	}{SetupParams: params}
+	// Decode the envelope separately so a missing or null config cannot be
+	// mistaken for an intentional empty config object (no profile selected).
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return nil, err
+	}
+	if len(payload.Config) == 0 || string(payload.Config) == "null" {
+		return nil, fmt.Errorf("setup config is missing")
+	}
+	runLock.Lock()
+	params.Config = config.DefaultRawConfig()
+	runLock.Unlock()
+	if err := UnmarshalJson(payload.Config, params.Config); err != nil {
+		return nil, err
+	}
+	return params, nil
+}
+
+func handleSetupConfig(data []byte) string {
+	params, err := decodeSetupParams(data)
+	if err == nil {
+		err = setupConfig(params)
+	}
 	if err != nil {
-		log.Errorln("unmarshalRawConfig error %v", err)
-		_ = setupConfig(defaultSetupParams())
+		log.Errorln("[Setup] configuration rejected: %v", err)
 		return err.Error()
 	}
-	err = setupConfig(params)
+	return ""
+}
+
+func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
+	params, err := decodeSetupParams(data)
 	if err != nil {
 		return err.Error()
 	}
+	var initParams InitParams
+	if err := json.Unmarshal([]byte(initJSON), &initParams); err != nil {
+		return fmt.Sprintf("invalid saved init params: %v", err)
+	}
+
+	runLock.Lock()
+	defer runLock.Unlock()
+	next, err := decodeCoreState(stateJSON)
+	if err != nil {
+		return fmt.Sprintf("invalid saved VPN state: %v", err)
+	}
+	cold := !isInit.Load()
+	if cold {
+		// Relative provider paths need the home directory during parsing.
+		previousHome := constant.Path.HomeDir()
+		constant.SetHomeDir(initParams.HomeDir)
+		defer func() {
+			if !isInit.Load() {
+				constant.SetHomeDir(previousHome)
+			}
+		}()
+	}
+	candidate, err := parseSetupConfig(params)
+	if err != nil {
+		return err.Error()
+	}
+	if cold {
+		initClash(initParams)
+	}
+	// Publish saved state only after parsing has succeeded. Getters and UI
+	// state changes share runLock with this apply.
+	applySetupConfig(params, candidate)
+	*state.CurrentState = next
+	notifySetupApplied()
 	return ""
 }

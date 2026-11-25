@@ -243,7 +243,10 @@ func handleAction(action *Action, result ActionResult) {
 			result.error("invalid data type")
 			return
 		}
-		handleSetState(data)
+		if err := handleSetState(data); err != nil {
+			result.error(err.Error())
+			return
+		}
 		result.success(true)
 		return
 	case healthCheckMethod:

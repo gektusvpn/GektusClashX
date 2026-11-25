@@ -316,12 +316,7 @@ func quickStart(initParamsChar *C.char, paramsChar *C.char, stateParamsChar *C.c
 		// Callback lifetime is managed on the JVM side: invoke_callback_impl deletes
 		// the global ref after delivering onResult. Every path below fires the
 		// callback exactly once.
-		if !handleInitClash(paramsString) {
-			invokeCallback(callback, "init error")
-			return
-		}
-		handleSetState(stateParams)
-		invokeCallback(callback, handleSetupConfig(bytes))
+		invokeCallback(callback, handleQuickStart(paramsString, bytes, stateParams))
 	}()
 }
 

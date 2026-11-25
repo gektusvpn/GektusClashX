@@ -275,14 +275,6 @@ func patchSelectGroup(mapping map[string]string) {
 	}
 }
 
-func defaultSetupParams() *SetupParams {
-	return &SetupParams{
-		Config:      config.DefaultRawConfig(),
-		TestURL:     "https://www.gstatic.com/generate_204",
-		SelectedMap: map[string]string{},
-	}
-}
-
 func readFile(path string) ([]byte, error) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil, err
@@ -371,62 +363,77 @@ func updateConfig(params *UpdateParams) {
 }
 
 func setupConfig(params *SetupParams) error {
-	if err := checkCoreCompatibility(constant.Version, params.MinCoreVersion); err != nil {
-		return err
-	}
 	runLock.Lock()
 	defer runLock.Unlock()
-	var err error
+	candidate, err := parseSetupConfig(params)
+	if err != nil {
+		return err
+	}
+	applySetupConfig(params, candidate)
+	notifySetupApplied()
+	return nil
+}
 
+// Caller holds runLock. Mihomo temporarily changes general settings while parsing.
+func parseSetupConfig(params *SetupParams) (*config.Config, error) {
+	if err := checkCoreCompatibility(constant.Version, params.MinCoreVersion); err != nil {
+		return nil, err
+	}
+	if params.Config == nil {
+		return nil, errors.New("setup config is missing")
+	}
+	parseStart := time.Now()
+	candidate, err := config.ParseRawConfig(params.Config)
+	if err != nil {
+		return nil, err
+	}
+	log.Infoln("[Setup] ParseRawConfig took %s", time.Since(parseStart))
+	return candidate, nil
+}
+
+// Caller holds runLock and has successfully parsed the candidate.
+func applySetupConfig(params *SetupParams, candidate *config.Config) {
+	tunEnable := candidate.General.Tun.Enable
+	if runtime.GOOS == "android" || !isRunning {
+		candidate.General.Tun.Enable = false
+	}
+	applyStart := time.Now()
+	executor.ApplyConfig(candidate, true)
+	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
+	go runtime.GC()
+
+	candidate.General.Tun.Enable = tunEnable
+	pendingTunEnable = tunEnable
+	currentConfig = candidate
 	extractProxyDescriptionsFromRaw(params.Config)
 	computeMinHealthCheckInterval(params.Config)
-	resetHealthCheckForwarderState()
 	if params.TestURL != "" {
 		currentTestURL = params.TestURL
 	}
 
-	parseStart := time.Now()
-	currentConfig, err = config.ParseRawConfig(params.Config)
-	if err != nil {
-		log.Errorln("[Config] ParseRawConfig failed, falling back to default: %v", err)
-		currentConfig, _ = config.ParseRawConfig(config.DefaultRawConfig())
-	}
-	log.Infoln("[Setup] ParseRawConfig took %s", time.Since(parseStart))
-	pendingTunEnable = currentConfig.General.Tun.Enable
-	if runtime.GOOS == "android" || !isRunning {
-		currentConfig.General.Tun.Enable = false
-	}
-	applyStart := time.Now()
-	executor.ApplyConfig(currentConfig, true)
-	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
-	go runtime.GC()
-	currentConfig.General.Tun.Enable = pendingTunEnable
 	// External-controller lifecycle is independent from TUN start/stop.
 	// Recreate API server during setup so it survives app restarts without
 	// requiring a manual UI toggle.
-	if currentConfig.Controller.ExternalUI != "" {
-		route.SetUIPath(currentConfig.Controller.ExternalUI)
+	if candidate.Controller.ExternalUI != "" {
+		route.SetUIPath(candidate.Controller.ExternalUI)
 	}
 	route.ReCreateServer(&route.Config{
-		Addr: currentConfig.Controller.ExternalController,
+		Addr: candidate.Controller.ExternalController,
 	})
 	patchSelectGroup(params.SelectedMap)
 	updateListeners()
 
 	// Kick off pings immediately so the UI shows latencies as soon as the
-	// profile loads, without waiting for the user to start TUN or for each
-	// provider's own healthcheck-interval to elapse. The forwarder is started
-	// here (not only on Start) and keeps running until shutdown.
+	// profile loads, without waiting for each provider's health-check interval.
 	runInitialProviderHealthChecks()
 	startHealthCheckForwarder()
+}
 
-	// Notify Flutter that all providers are loaded
+func notifySetupApplied() {
 	sendMessage(Message{
 		Type: LoadedMessage,
 		Data: "all",
 	})
-
-	return err
 }
 
 func UnmarshalJson(data []byte, v any) error {
