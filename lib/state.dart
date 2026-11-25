@@ -461,6 +461,15 @@ class GlobalState {
       minCoreVersion: normalizeMinCoreVersion(
           config.currentProfile?.providerHeaders[minCoreVersionHeader]),
       config: clashConfig,
+      androidRoutes: Platform.isAndroid
+          ? AndroidRouteSettings(
+              ipv6: config.vpnProps.ipv6,
+              bypassInclude:
+                  config.networkProps.routeMode == RouteMode.bypassPrivate
+                      ? defaultBypassPrivateRouteAddress
+                      : const [],
+            )
+          : null,
       selectedMap: config.currentProfile?.selectedMap ?? {},
       testUrl: config.appSetting.testUrl,
     );
@@ -534,7 +543,9 @@ class GlobalState {
     final rawConfig = await handleEvaluate(configMap);
 
     final realPatchConfig = patchConfig.copyWith(
-      tun: patchConfig.tun.getRealTun(config.networkProps.routeMode),
+      tun: Platform.isAndroid
+          ? patchConfig.tun
+          : patchConfig.tun.getRealTun(config.networkProps.routeMode),
     );
     // Custom "description" field on proxy-groups — extracted here because
     // mihomo's /proxies API doesn't forward arbitrary YAML keys.
@@ -695,8 +706,29 @@ class GlobalState {
       }
     }
 
-    rawConfig["tun"]["route-address"] = realPatchConfig.tun.routeAddress;
-    rawConfig["tun"]["auto-route"] = realPatchConfig.tun.autoRoute;
+    final tun = rawConfig["tun"] as Map;
+    if (Platform.isAndroid) {
+      final providerRoutes = tun["route-address"];
+      if (providerRoutes == null ||
+          (providerRoutes is List &&
+              (providerRoutes.isEmpty ||
+                  (isOverride &&
+                      realPatchConfig.tun.routeAddress.isNotEmpty)))) {
+        tun["route-address"] = realPatchConfig.tun.routeAddress;
+      }
+      final providerExcludes = tun["route-exclude-address"];
+      if (providerExcludes == null || providerExcludes is List) {
+        tun["route-exclude-address"] = [
+          if (providerExcludes is List) ...providerExcludes,
+          ...realPatchConfig.tun.routeExcludeAddress,
+        ];
+      }
+      // Android installs the positive route plan on the VPN interface.
+      tun["auto-route"] = false;
+    } else {
+      tun["route-address"] = realPatchConfig.tun.routeAddress;
+      tun["auto-route"] = realPatchConfig.tun.autoRoute;
+    }
     rawConfig["geodata-loader"] = realPatchConfig.geodataLoader.name;
     if (rawConfig["sniffer"]?["sniff"] != null) {
       for (final value in (rawConfig["sniffer"]?["sniff"] as Map).values) {

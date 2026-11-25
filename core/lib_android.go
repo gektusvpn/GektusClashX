@@ -140,6 +140,7 @@ func handleStartTun(fd int, callback unsafe.Pointer) bool {
 		return false
 	}
 	tunCfg := currentConfig.General.Tun
+	ipv4, ipv6 := currentAndroidRoutes.IPv4, currentAndroidRoutes.IPv6
 	runLock.Unlock()
 	tunLock.Lock()
 	defer tunLock.Unlock()
@@ -151,7 +152,7 @@ func handleStartTun(fd int, callback unsafe.Pointer) bool {
 			limit:    semaphore.NewWeighted(4),
 		}
 		initTunHook()
-		tunListener, err := t.Start(fd, tunCfg)
+		tunListener, err := t.Start(fd, tunCfg, ipv4, ipv6)
 		if err != nil {
 			log.Errorln("handleStartTun: t.Start failed: %v", err)
 			// fd ownership: the Kotlin caller no longer closes the fd on a false
@@ -240,16 +241,16 @@ func handleGetAndroidVpnOptions() string {
 	// end up with a ProxyInfo pointing at 127.0.0.1:0.
 	systemProxy := state.CurrentState.VpnProps.SystemProxy && mixedPort != 0
 	options := state.AndroidVpnOptions{
+		AndroidRoutePlan: currentAndroidRoutes,
+		RouteRevision:    androidRouteRevision,
 		Enable:           state.CurrentState.VpnProps.Enable,
 		Port:             mixedPort,
 		Ipv4Address:      state.DefaultIpv4Address,
-		Ipv6Address:      state.GetIpv6Address(),
+		Ipv6Address:      state.DefaultIpv6Address,
 		AccessControl:    state.CurrentState.VpnProps.AccessControl,
 		SystemProxy:      systemProxy,
 		AllowBypass:      state.CurrentState.VpnProps.AllowBypass,
-		RouteAddress:     currentConfig.General.Tun.RouteAddress,
 		BypassDomain:     state.CurrentState.BypassDomain,
-		DnsServerAddress: state.GetDnsServerAddress(),
 		IncludePackage:   currentConfig.General.Tun.IncludePackage,
 		ExcludePackage:   currentConfig.General.Tun.ExcludePackage,
 	}

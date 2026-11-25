@@ -2,6 +2,7 @@ package main
 
 import (
 	b "bytes"
+	"core/state"
 	"encoding/json"
 	"errors"
 	"os"
@@ -31,15 +32,17 @@ import (
 )
 
 var (
-	currentConfig     *config.Config
-	version           atomic.Int32
-	isRunning         = false
-	runLock           sync.Mutex
-	testDelaySem      = semaphore.NewWeighted(50)
-	proxyDescMu       sync.RWMutex
-	proxyDescriptions = map[string]string{}
-	pendingTunEnable      = false
-	currentTestURL        = "https://www.gstatic.com/generate_204"
+	currentConfig          *config.Config
+	currentAndroidRoutes   state.AndroidRoutePlan
+	androidRouteRevision   uint64
+	version                atomic.Int32
+	isRunning              = false
+	runLock                sync.Mutex
+	testDelaySem           = semaphore.NewWeighted(50)
+	proxyDescMu            sync.RWMutex
+	proxyDescriptions      = map[string]string{}
+	pendingTunEnable       = false
+	currentTestURL         = "https://www.gstatic.com/generate_204"
 	minHealthCheckInterval = 5 * time.Second
 )
 
@@ -348,13 +351,13 @@ func updateConfig(params *UpdateParams) {
 		if params.Tun.Device != nil {
 			general.Tun.Device = *params.Tun.Device
 		}
-		if params.Tun.RouteAddress != nil {
+		if runtime.GOOS != "android" && params.Tun.RouteAddress != nil {
 			general.Tun.RouteAddress = *params.Tun.RouteAddress
 		}
 		if params.Tun.DNSHijack != nil {
 			general.Tun.DNSHijack = *params.Tun.DNSHijack
 		}
-		if params.Tun.Stack != nil {
+		if runtime.GOOS != "android" && params.Tun.Stack != nil {
 			general.Tun.Stack = *params.Tun.Stack
 		}
 	}
@@ -365,7 +368,7 @@ func updateConfig(params *UpdateParams) {
 func setupConfig(params *SetupParams) error {
 	runLock.Lock()
 	defer runLock.Unlock()
-	candidate, err := parseSetupConfig(params)
+	candidate, err := parseSetupConfig(params, state.CurrentState.VpnProps.Ipv6)
 	if err != nil {
 		return err
 	}
@@ -375,12 +378,24 @@ func setupConfig(params *SetupParams) error {
 }
 
 // Caller holds runLock. Mihomo temporarily changes general settings while parsing.
-func parseSetupConfig(params *SetupParams) (*config.Config, error) {
+func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 	if err := checkCoreCompatibility(constant.Version, params.MinCoreVersion); err != nil {
 		return nil, err
 	}
 	if params.Config == nil {
 		return nil, errors.New("setup config is missing")
+	}
+	if runtime.GOOS == "android" || params.AndroidRoutes != nil {
+		settings := state.AndroidRouteSettings{IPv6: ipv6}
+		if params.AndroidRoutes != nil {
+			settings = *params.AndroidRoutes
+		}
+		tun := params.Config.Tun
+		plan, err := state.ResolveAndroidRoutes(tun.RouteAddress, tun.RouteExcludeAddress, settings, tun.Stack != constant.TunGvisor)
+		if err != nil {
+			return nil, err
+		}
+		params.androidRoutePlan = plan
 	}
 	parseStart := time.Now()
 	candidate, err := config.ParseRawConfig(params.Config)
@@ -405,6 +420,8 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) {
 	candidate.General.Tun.Enable = tunEnable
 	pendingTunEnable = tunEnable
 	currentConfig = candidate
+	currentAndroidRoutes = params.androidRoutePlan
+	androidRouteRevision++
 	extractProxyDescriptionsFromRaw(params.Config)
 	computeMinHealthCheckInterval(params.Config)
 	if params.TestURL != "" {

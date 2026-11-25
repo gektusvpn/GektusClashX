@@ -10,6 +10,10 @@ _$SetupParamsImpl _$$SetupParamsImplFromJson(Map<String, dynamic> json) =>
     _$SetupParamsImpl(
       minCoreVersion: json['min-core-version'] as String?,
       config: json['config'] as Map<String, dynamic>,
+      androidRoutes: json['android-routes'] == null
+          ? null
+          : AndroidRouteSettings.fromJson(
+              json['android-routes'] as Map<String, dynamic>),
       selectedMap: Map<String, String>.from(json['selected-map'] as Map),
       testUrl: json['test-url'] as String,
     );
@@ -18,8 +22,26 @@ Map<String, dynamic> _$$SetupParamsImplToJson(_$SetupParamsImpl instance) =>
     <String, dynamic>{
       'min-core-version': instance.minCoreVersion,
       'config': instance.config,
+      if (instance.androidRoutes case final value?) 'android-routes': value,
       'selected-map': instance.selectedMap,
       'test-url': instance.testUrl,
+    };
+
+_$AndroidRouteSettingsImpl _$$AndroidRouteSettingsImplFromJson(
+        Map<String, dynamic> json) =>
+    _$AndroidRouteSettingsImpl(
+      ipv6: json['ipv6'] as bool,
+      bypassInclude: (json['bypass-include'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$$AndroidRouteSettingsImplToJson(
+        _$AndroidRouteSettingsImpl instance) =>
+    <String, dynamic>{
+      'ipv6': instance.ipv6,
+      'bypass-include': instance.bypassInclude,
     };
 
 _$UpdateParamsImpl _$$UpdateParamsImplFromJson(Map<String, dynamic> json) =>

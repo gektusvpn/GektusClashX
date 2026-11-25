@@ -142,25 +142,50 @@ void main() {
     expect(startCalls, 0);
   });
 
-  test(
-      'the probe sends the last applied provider lists and current user policy',
+  test('the probe sends canonical routes, provider lists and user policy',
       () async {
-    const applied = SetupParams(
+    coreOptions = '''
+      {
+        "includePackage":["working.app"],"excludePackage":["blocked.app"],
+        "routeAddress":["::/0"],"ipv4":false,"ipv6":true,
+        "dnsServerAddress":"fdfe:dcba:9876::2"
+      }
+    ''';
+    expect(await ClashLib().hasAppRoutingChange(), isTrue);
+    expect(routeProbe['includePackage'], ['working.app']);
+    expect(routeProbe['excludePackage'], ['blocked.app']);
+    expect(routeProbe['routeAddress'], ['::/0']);
+    expect(routeProbe['ipv4'], isFalse);
+    expect(routeProbe['ipv6'], isTrue);
+    expect(routeProbe['accessControl'], containsPair('enable', false));
+    probeResult = null;
+    expect(await ClashLib().hasAppRoutingChange(), isNull);
+  });
+
+  test('the saved setup preserves route exclusions and the bypass limit', () {
+    const setup = SetupParams(
       config: {
         'tun': {
-          'include-package': ['working.app'],
-          'exclude-package': ['blocked.app'],
+          'route-address': ['::/0'],
+          'route-exclude-address': ['fe80::/10'],
         },
       },
+      androidRoutes: AndroidRouteSettings(
+        ipv6: true,
+        bypassInclude: ['2000::/3'],
+      ),
       selectedMap: {},
       testUrl: '',
     );
-    expect(await ClashLib().hasAppRoutingChange(applied), isTrue);
-    expect(routeProbe['includePackage'], ['working.app']);
-    expect(routeProbe['excludePackage'], ['blocked.app']);
-    expect(routeProbe['accessControl'], containsPair('enable', false));
-    probeResult = null;
-    expect(await ClashLib().hasAppRoutingChange(applied), isNull);
+    final saved = jsonDecode(jsonEncode(setup)) as Map<String, dynamic>;
+    expect(SetupParams.fromJson(saved), setup);
+    saved.remove('android-routes');
+    expect(SetupParams.fromJson(saved).androidRoutes, isNull);
+
+    final tun = Tun.fromJson({
+      'route-exclude-address': ['10.0.0.0/8'],
+    });
+    expect(tun.toJson()['route-exclude-address'], ['10.0.0.0/8']);
   });
 
   test('a lost or malformed callback cannot confirm a profile setup', () async {

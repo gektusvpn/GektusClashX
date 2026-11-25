@@ -26,7 +26,8 @@ data class VpnOptions(
     // In-tunnel DNS resolver address supplied by the core (json key "dnsServerAddress").
     // The core hijacks :53 to it and resolves via the active config's dns settings.
     val dnsServerAddress: String = "",
-    val routeAddress: List<String> = emptyList(),
+    val routeAddress: List<String>? = null,
+    val routeRevision: Long = 0,
     val allowBypass: Boolean = false,
     val systemProxy: Boolean = true,
     val bypassDomain: List<String> = emptyList(),
@@ -48,7 +49,6 @@ private fun VpnOptions.gsonSanitized(): VpnOptions = copy(
     ipv4Address = if (ipv4Address == null) DEFAULT_IPV4_ADDRESS else ipv4Address,
     ipv6Address = if (ipv6Address == null) DEFAULT_IPV6_ADDRESS else ipv6Address,
     dnsServerAddress = if (dnsServerAddress == null) "" else dnsServerAddress,
-    routeAddress = if (routeAddress == null) emptyList() else routeAddress,
     bypassDomain = if (bypassDomain == null) emptyList() else bypassDomain,
 )
 

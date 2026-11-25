@@ -24,7 +24,7 @@ type Props struct {
 	Dns6     string `json:"dns6"`
 }
 
-func Start(fd int, cfg LC.Tun) (listener *sing_tun.Listener, err error) {
+func Start(fd int, cfg LC.Tun, ipv4, ipv6 bool) (listener *sing_tun.Listener, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Errorln("startTUN panic recovered: %v", r)
@@ -32,13 +32,13 @@ func Start(fd int, cfg LC.Tun) (listener *sing_tun.Listener, err error) {
 			err = fmt.Errorf("tun init panic: %v", r)
 		}
 	}()
-	var prefix4 []netip.Prefix
-	tempPrefix4, err := netip.ParsePrefix(state.DefaultIpv4Address)
-	if err != nil {
-		log.Errorln("startTUN error:", err)
-		return nil, err
+	var prefix4, prefix6 []netip.Prefix
+	if ipv4 {
+		prefix4 = []netip.Prefix{netip.MustParsePrefix(state.DefaultIpv4Address)}
 	}
-	prefix4 = append(prefix4, tempPrefix4)
+	if ipv6 {
+		prefix6 = []netip.Prefix{netip.MustParsePrefix(state.DefaultIpv6Address)}
+	}
 
 	var dnsHijack []string
 	if len(cfg.DNSHijack) > 0 {
@@ -53,6 +53,7 @@ func Start(fd int, cfg LC.Tun) (listener *sing_tun.Listener, err error) {
 		Stack:                  cfg.Stack,
 		DNSHijack:              dnsHijack,
 		Inet4Address:           prefix4,
+		Inet6Address:           prefix6,
 		EndpointIndependentNat: cfg.EndpointIndependentNat,
 		UDPTimeout:             cfg.UDPTimeout,
 		DisableICMPForwarding:  cfg.DisableICMPForwarding,

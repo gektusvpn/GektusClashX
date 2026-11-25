@@ -106,8 +106,12 @@ class AppController {
   void applyProfileDebounce({
     bool silence = false,
   }) {
-    debouncer.call(FunctionTag.applyProfile, (silence) {
-      applyProfile(silence: silence);
+    debouncer.call(FunctionTag.applyProfile, (bool silent) async {
+      try {
+        await applyProfile(silence: silent);
+      } catch (error) {
+        globalState.showNotifier(error.toString());
+      }
     }, args: [silence]);
   }
 
@@ -1613,7 +1617,7 @@ class AppController {
       if (generation != _appRoutingCheckGeneration || !globalState.isStart) {
         return;
       }
-      final changed = await lib.hasAppRoutingChange(applied.params);
+      final changed = await lib.hasAppRoutingChange();
       if (changed != null &&
           generation == _appRoutingCheckGeneration &&
           globalState.isStart) {

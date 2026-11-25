@@ -291,20 +291,26 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
         .invokeMethod('start', {'data': jsonEncode(options)}).timeout(
             const Duration(seconds: 60),
             onTimeout: () => 0);
-    return (res is int) ? res : int.tryParse('$res') ?? 0;
+    final runtime = (res is int) ? res : int.tryParse('$res') ?? 0;
+    final routes = options['routeAddress'];
+    if (runtime == 0 &&
+        options['enable'] == true &&
+        routes is List &&
+        routes.isEmpty) {
+      globalState.showNotifier(
+          'Android VPN has no routes after applying route exclusions');
+    }
+    return runtime;
   }
 
-  Future<bool?> hasAppRoutingChange(SetupParams applied) async {
-    final tun = applied.config['tun'];
+  Future<bool?> hasAppRoutingChange() async {
     try {
+      final raw = await getAndroidVpnOptions();
+      if (raw.isEmpty) return null;
+      final options = jsonDecode(raw) as Map<String, dynamic>;
+      options['accessControl'] = globalState.config.vpnProps.accessControl;
       return await _channel
-          .invokeMethod<bool>(
-              'hasAppRoutingChange',
-              jsonEncode({
-                'includePackage': tun is Map ? tun['include-package'] : null,
-                'excludePackage': tun is Map ? tun['exclude-package'] : null,
-                'accessControl': globalState.config.vpnProps.accessControl,
-              }))
+          .invokeMethod<bool>('hasAppRoutingChange', jsonEncode(options))
           .timeout(const Duration(seconds: 10));
     } catch (error) {
       commonPrint.log('hasAppRoutingChange: $error');

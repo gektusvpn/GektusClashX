@@ -28,6 +28,8 @@ class SetupParams with _$SetupParams {
   const factory SetupParams({
     @JsonKey(name: "min-core-version") String? minCoreVersion,
     @JsonKey(name: "config") required Map<String, dynamic> config,
+    @JsonKey(name: "android-routes", includeIfNull: false)
+    AndroidRouteSettings? androidRoutes,
     @JsonKey(name: "selected-map") required Map<String, String> selectedMap,
     @JsonKey(name: "test-url") required String testUrl,
   }) = _SetupParams;
@@ -44,6 +46,17 @@ class SetupParams with _$SetupParams {
 //     return json;
 //   }
 // }
+
+@freezed
+class AndroidRouteSettings with _$AndroidRouteSettings {
+  const factory AndroidRouteSettings({
+    required bool ipv6,
+    @JsonKey(name: 'bypass-include') @Default([]) List<String> bypassInclude,
+  }) = _AndroidRouteSettings;
+
+  factory AndroidRouteSettings.fromJson(Map<String, Object?> json) =>
+      _$AndroidRouteSettingsFromJson(json);
+}
 
 @freezed
 class UpdateParams with _$UpdateParams {

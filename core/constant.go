@@ -1,6 +1,7 @@
 package main
 
 import (
+	"core/state"
 	"encoding/json"
 	"github.com/metacubex/mihomo/adapter/provider"
 	P "github.com/metacubex/mihomo/component/process"
@@ -18,10 +19,12 @@ type InitParams struct {
 }
 
 type SetupParams struct {
-	MinCoreVersion string            `json:"min-core-version,omitempty"`
-	Config         *config.RawConfig `json:"config"`
-	SelectedMap    map[string]string `json:"selected-map"`
-	TestURL        string            `json:"test-url"`
+	AndroidRoutes    *state.AndroidRouteSettings `json:"android-routes,omitempty"`
+	androidRoutePlan state.AndroidRoutePlan
+	MinCoreVersion   string            `json:"min-core-version,omitempty"`
+	Config           *config.RawConfig `json:"config"`
+	SelectedMap      map[string]string `json:"selected-map"`
+	TestURL          string            `json:"test-url"`
 }
 
 type UpdateParams struct {

@@ -20,13 +20,17 @@ import (
 // The selector has no auto health check and the DNS responder is local to
 // Mihomo, so these tests exercise config state without live network traffic.
 const workingSetup = `{
+  "android-routes":{"ipv6":true},
   "config": {
     "mode": "rule",
     "interface-name": "",
     "proxy-groups": [{"name":"working","type":"select","proxies":["DIRECT","REJECT"]}],
     "rule": ["MATCH,working"],
     "dns": {"enable":true,"nameserver":["rcode://success"]},
-    "tun":{"include-package":["working.app"],"exclude-package":["excluded.app"]}
+    "tun":{
+      "include-package":["working.app"],"exclude-package":["excluded.app"],
+      "route-address":["10.0.0.0/8"],"route-exclude-address":["10.1.0.0/16"]
+    }
   },
   "selected-map": {"working":"REJECT"},
   "test-url": "https://working.example/generate_204"
@@ -98,6 +102,11 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 	live := healthCheckStopCh
 	healthCheckChMu.Unlock()
 	active := currentConfig
+	activeRoutes := currentAndroidRoutes
+	activeRouteRevision := androidRouteRevision
+	if !activeRoutes.IPv4 || activeRoutes.IPv6 || len(activeRoutes.RouteAddress) != 9 {
+		t.Fatalf("unexpected committed Android route plan: %+v", activeRoutes)
+	}
 	activeDNS := resolver.DefaultResolver
 	if activeDNS == nil {
 		t.Fatal("working setup did not install a resolver")
@@ -120,6 +129,9 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 			!reflect.DeepEqual(active.General.Tun.ExcludePackage, []string{"excluded.app"}) ||
 			!active.DNS.Enable || resolver.DefaultResolver != activeDNS {
 			t.Fatal("rejected profile changed package or DNS options")
+		}
+		if androidRouteRevision != activeRouteRevision || !reflect.DeepEqual(currentAndroidRoutes, activeRoutes) {
+			t.Fatal("rejected profile changed the Android route plan")
 		}
 		if currentTestURL != "https://working.example/generate_204" ||
 			minHealthCheckInterval != 5*time.Minute || healthCheckStopCh != live {
@@ -144,6 +156,20 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 			t.Fatalf("unexpected setup error: %q", result)
 		}
 		assertWorking(t)
+	})
+
+	t.Run("Android route validation rejects candidates before applying them", func(t *testing.T) {
+		for _, test := range []struct{ exclusion, errorText string }{
+			{"fe80::1%wlan0/64", "zone"},
+			{"::ffff:10.0.0.1/128", "unsupported Android VPN prefix"},
+			{"172.19.0.0/30", "internal DNS"},
+		} {
+			bad := strings.Replace(workingSetup, "10.1.0.0/16", test.exclusion, 1)
+			if result := handleSetupConfig([]byte(bad)); !strings.Contains(result, test.errorText) {
+				t.Fatalf("unexpected error for %q: %q", test.exclusion, result)
+			}
+			assertWorking(t)
+		}
 	})
 
 	t.Run("quick start rejects candidate without publishing saved VPN settings", func(t *testing.T) {
@@ -196,7 +222,8 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 			`{"current-profile-name":"working","vpn-props":{"accessControl":{"enable":true}}}`); result != "" {
 			t.Fatalf("confirmed setup cannot replay: %s", result)
 		}
-		if state.CurrentState.CurrentProfileName != "working" ||
+		if !reflect.DeepEqual(currentAndroidRoutes, activeRoutes) ||
+			state.CurrentState.CurrentProfileName != "working" ||
 			currentConfig.General.Tun.IncludePackage[0] != "working.app" ||
 			tunnel.Proxies()["working"] == nil {
 			t.Fatal("quick start failed to restore the confirmed snapshot")

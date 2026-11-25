@@ -39,7 +39,7 @@ class FlVpnService : VpnService(), IBaseService {
     @Volatile private var tunActive = false
     @Volatile private var revoked = false
     private var destroying = false
-    @Volatile private var appliedAppRouting: AppliedAppRouting? = null
+    @Volatile private var appliedRouting: AppliedVpnRouting? = null
     @Volatile override var destroyed = false
 
     private fun stopForegroundCompat() {
@@ -273,7 +273,7 @@ class FlVpnService : VpnService(), IBaseService {
         )
 
         runCatching {
-            handleStart(gson.readVpnOptions(Core.getAndroidVpnOptions()))
+            startUsing(readCurrentOptions())
         }.onFailure {
             GlobalState.log("Always-on: handleStart failed: ${it.message}")
             SavedParams.setVpnActive(false)
@@ -307,7 +307,7 @@ class FlVpnService : VpnService(), IBaseService {
         // the OS removes the tunnel after onRevoke returns regardless.
         synchronized(wakeLockLock) {
             revoked = true
-            appliedAppRouting = null
+            appliedRouting = null
         }
         GlobalState.launch {
             // No timeout: the lock may be held up to ~15s by an in-flight
@@ -327,7 +327,7 @@ class FlVpnService : VpnService(), IBaseService {
     override fun onDestroy() {
         synchronized(wakeLockLock) {
             destroying = true
-            appliedAppRouting = null
+            appliedRouting = null
         }
         // tunActive=false BEFORE releaseWakeLock (mirrors handleStop): SuspendModule's
         // receiver is unregistered only inside loader.stop() below, so until then a
@@ -352,33 +352,33 @@ class FlVpnService : VpnService(), IBaseService {
         super.onDestroy()
     }
 
+    private fun readCurrentOptions() = gson.readVpnOptions(Core.getAndroidVpnOptions())
+
     override suspend fun handleStart(options: VpnOptions) {
-        appliedAppRouting = null
+        // VPN consent can outlive a profile change. Use the confirmed core
+        // options at establishment, with the explicit user policy from Flutter.
+        startUsing(readCurrentOptions().copy(accessControl = options.accessControl))
+    }
+
+    private suspend fun startUsing(options: VpnOptions) {
+        appliedRouting = null
         State.options = options
         val builder = Builder()
             .setSession("GektusClashX")
-        // Tunnel DNS comes from the core (it derives the in-tunnel resolver address from
-        // the active config and hijacks :53 to it, resolving via the config's dns section)
-        // — never a hardcoded public DNS. Fall back only to the standard in-tun resolver.
-        builder.addDnsServer(options.dnsServerAddress.ifBlank { "172.19.0.2" })
-
-        if (options.ipv4) options.ipv4Address.toCIDR()?.let { (addr, p) -> builder.addAddress(addr, p) }
-        if (options.ipv6) options.ipv6Address.toCIDR()?.let { (addr, p) -> builder.addAddress(addr, p) }
-
-        val filteredRoutes = options.routeAddress.mapNotNull { it.toCIDR() }
-            .filter { (addr, _) ->
-                val isV6 = addr.contains(':')
-                if (isV6) options.ipv6 else options.ipv4
-            }
-        if (filteredRoutes.isNotEmpty()) {
-            filteredRoutes.forEach { (addr, p) -> builder.addRoute(addr, p) }
-        } else {
-            if (options.ipv4) builder.addRoute("0.0.0.0", 0)
-            if (options.ipv6) builder.addRoute("::", 0)
+        val ip = IpRouting.from(options)
+        ip.requireStartable()
+        // Host addresses prevent a connected subnet route from bypassing
+        // explicit exclusions. The Go listener owns the internal DNS peers.
+        ip.ipv4Address?.let { builder.addAddress(numericAddress(it.substringBefore('/')), 32) }
+        ip.ipv6Address?.let { builder.addAddress(numericAddress(it.substringBefore('/')), 128) }
+        builder.addDnsServer(numericAddress(ip.dnsAddress))
+        for (route in ip.routes) {
+            val (address, prefix) = requireNotNull(route.toCIDR()) { "Invalid VPN route: $route" }
+            builder.addRoute(numericAddress(address), prefix)
         }
 
-        val routing = resolveAppRouting(options)
-        val appRouting = routing.withPolicy(builder.configureAppRouting(routing.policy))
+        val apps = resolveAppRouting(options)
+        val applied = AppliedVpnRouting(apps.withPolicy(builder.configureAppRouting(apps.policy)), ip)
 
         if (options.allowBypass) builder.allowBypass()
 
@@ -424,9 +424,15 @@ class FlVpnService : VpnService(), IBaseService {
                 },
             )
             if (!started) error("Core.startTun failed")
+            // The native listener gets its families from the committed plan.
+            // If setup won the race while establishing this FD, unwind rather
+            // than reporting a TUN with mismatched routes and listener families.
+            check(readCurrentOptions().routeRevision == options.routeRevision) {
+                "VPN configuration changed during TUN startup"
+            }
             synchronized(wakeLockLock) {
                 check(!destroying && !revoked) { "VPN service stopped during TUN startup" }
-                appliedAppRouting = appRouting
+                appliedRouting = applied
                 // Publish ownership together with the snapshot. onDestroy marks
                 // the instance under this monitor before releasing ownership.
                 State.tunOwner.set(this)
@@ -450,9 +456,10 @@ class FlVpnService : VpnService(), IBaseService {
     }
 
     internal fun hasAppRoutingChange(options: VpnOptions): Boolean {
-        val applied = appliedAppRouting ?: return false
-        val changed = !applied.equivalentTo(resolveAppRouting(options))
-        return changed && appliedAppRouting === applied
+        val applied = appliedRouting ?: return false
+        val desired = AppliedVpnRouting(resolveAppRouting(options), IpRouting.from(options))
+        val changed = !applied.equivalentTo(desired)
+        return changed && appliedRouting === applied
     }
 
     @Suppress("DEPRECATION") // getPackageUid requires API 24, minSdk is 23.
@@ -489,7 +496,7 @@ class FlVpnService : VpnService(), IBaseService {
     }
 
     override suspend fun handleStop() {
-        appliedAppRouting = null
+        appliedRouting = null
         if (State.runTime == 0L && !tunActive) return
         State.runTime = 0L
         tunActive = false

@@ -1301,6 +1301,8 @@ mixin _$Tun {
   List<String> get dnsHijack => throw _privateConstructorUsedError;
   @JsonKey(name: "route-address")
   List<String> get routeAddress => throw _privateConstructorUsedError;
+  @JsonKey(name: "route-exclude-address")
+  List<String> get routeExcludeAddress => throw _privateConstructorUsedError;
 
   /// Serializes this Tun to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1322,7 +1324,9 @@ abstract class $TunCopyWith<$Res> {
       @JsonKey(name: "auto-route") bool autoRoute,
       TunStack stack,
       @JsonKey(name: "dns-hijack") List<String> dnsHijack,
-      @JsonKey(name: "route-address") List<String> routeAddress});
+      @JsonKey(name: "route-address") List<String> routeAddress,
+      @JsonKey(name: "route-exclude-address")
+      List<String> routeExcludeAddress});
 }
 
 /// @nodoc
@@ -1345,6 +1349,7 @@ class _$TunCopyWithImpl<$Res, $Val extends Tun> implements $TunCopyWith<$Res> {
     Object? stack = null,
     Object? dnsHijack = null,
     Object? routeAddress = null,
+    Object? routeExcludeAddress = null,
   }) {
     return _then(_value.copyWith(
       enable: null == enable
@@ -1371,6 +1376,10 @@ class _$TunCopyWithImpl<$Res, $Val extends Tun> implements $TunCopyWith<$Res> {
           ? _value.routeAddress
           : routeAddress // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      routeExcludeAddress: null == routeExcludeAddress
+          ? _value.routeExcludeAddress
+          : routeExcludeAddress // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ) as $Val);
   }
 }
@@ -1387,7 +1396,9 @@ abstract class _$$TunImplCopyWith<$Res> implements $TunCopyWith<$Res> {
       @JsonKey(name: "auto-route") bool autoRoute,
       TunStack stack,
       @JsonKey(name: "dns-hijack") List<String> dnsHijack,
-      @JsonKey(name: "route-address") List<String> routeAddress});
+      @JsonKey(name: "route-address") List<String> routeAddress,
+      @JsonKey(name: "route-exclude-address")
+      List<String> routeExcludeAddress});
 }
 
 /// @nodoc
@@ -1407,6 +1418,7 @@ class __$$TunImplCopyWithImpl<$Res> extends _$TunCopyWithImpl<$Res, _$TunImpl>
     Object? stack = null,
     Object? dnsHijack = null,
     Object? routeAddress = null,
+    Object? routeExcludeAddress = null,
   }) {
     return _then(_$TunImpl(
       enable: null == enable
@@ -1433,6 +1445,10 @@ class __$$TunImplCopyWithImpl<$Res> extends _$TunCopyWithImpl<$Res, _$TunImpl>
           ? _value._routeAddress
           : routeAddress // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      routeExcludeAddress: null == routeExcludeAddress
+          ? _value._routeExcludeAddress
+          : routeExcludeAddress // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ));
   }
 }
@@ -1448,9 +1464,12 @@ class _$TunImpl implements _Tun {
       @JsonKey(name: "dns-hijack")
       final List<String> dnsHijack = const ["any:53"],
       @JsonKey(name: "route-address")
-      final List<String> routeAddress = const []})
+      final List<String> routeAddress = const [],
+      @JsonKey(name: "route-exclude-address")
+      final List<String> routeExcludeAddress = const []})
       : _dnsHijack = dnsHijack,
-        _routeAddress = routeAddress;
+        _routeAddress = routeAddress,
+        _routeExcludeAddress = routeExcludeAddress;
 
   factory _$TunImpl.fromJson(Map<String, dynamic> json) =>
       _$$TunImplFromJson(json);
@@ -1485,9 +1504,19 @@ class _$TunImpl implements _Tun {
     return EqualUnmodifiableListView(_routeAddress);
   }
 
+  final List<String> _routeExcludeAddress;
+  @override
+  @JsonKey(name: "route-exclude-address")
+  List<String> get routeExcludeAddress {
+    if (_routeExcludeAddress is EqualUnmodifiableListView)
+      return _routeExcludeAddress;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_routeExcludeAddress);
+  }
+
   @override
   String toString() {
-    return 'Tun(enable: $enable, device: $device, autoRoute: $autoRoute, stack: $stack, dnsHijack: $dnsHijack, routeAddress: $routeAddress)';
+    return 'Tun(enable: $enable, device: $device, autoRoute: $autoRoute, stack: $stack, dnsHijack: $dnsHijack, routeAddress: $routeAddress, routeExcludeAddress: $routeExcludeAddress)';
   }
 
   @override
@@ -1503,7 +1532,9 @@ class _$TunImpl implements _Tun {
             const DeepCollectionEquality()
                 .equals(other._dnsHijack, _dnsHijack) &&
             const DeepCollectionEquality()
-                .equals(other._routeAddress, _routeAddress));
+                .equals(other._routeAddress, _routeAddress) &&
+            const DeepCollectionEquality()
+                .equals(other._routeExcludeAddress, _routeExcludeAddress));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1515,7 +1546,8 @@ class _$TunImpl implements _Tun {
       autoRoute,
       stack,
       const DeepCollectionEquality().hash(_dnsHijack),
-      const DeepCollectionEquality().hash(_routeAddress));
+      const DeepCollectionEquality().hash(_routeAddress),
+      const DeepCollectionEquality().hash(_routeExcludeAddress));
 
   /// Create a copy of Tun
   /// with the given fields replaced by the non-null parameter values.
@@ -1535,13 +1567,14 @@ class _$TunImpl implements _Tun {
 
 abstract class _Tun implements Tun {
   const factory _Tun(
-          {final bool enable,
-          final String device,
-          @JsonKey(name: "auto-route") final bool autoRoute,
-          final TunStack stack,
-          @JsonKey(name: "dns-hijack") final List<String> dnsHijack,
-          @JsonKey(name: "route-address") final List<String> routeAddress}) =
-      _$TunImpl;
+      {final bool enable,
+      final String device,
+      @JsonKey(name: "auto-route") final bool autoRoute,
+      final TunStack stack,
+      @JsonKey(name: "dns-hijack") final List<String> dnsHijack,
+      @JsonKey(name: "route-address") final List<String> routeAddress,
+      @JsonKey(name: "route-exclude-address")
+      final List<String> routeExcludeAddress}) = _$TunImpl;
 
   factory _Tun.fromJson(Map<String, dynamic> json) = _$TunImpl.fromJson;
 
@@ -1560,6 +1593,9 @@ abstract class _Tun implements Tun {
   @override
   @JsonKey(name: "route-address")
   List<String> get routeAddress;
+  @override
+  @JsonKey(name: "route-exclude-address")
+  List<String> get routeExcludeAddress;
 
   /// Create a copy of Tun
   /// with the given fields replaced by the non-null parameter values.

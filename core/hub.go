@@ -1124,7 +1124,7 @@ func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
 			}
 		}()
 	}
-	candidate, err := parseSetupConfig(params)
+	candidate, err := parseSetupConfig(params, next.VpnProps.Ipv6)
 	if err != nil {
 		return err.Error()
 	}

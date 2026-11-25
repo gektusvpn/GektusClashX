@@ -24,6 +24,8 @@ mixin _$SetupParams {
   String? get minCoreVersion => throw _privateConstructorUsedError;
   @JsonKey(name: "config")
   Map<String, dynamic> get config => throw _privateConstructorUsedError;
+  @JsonKey(name: "android-routes", includeIfNull: false)
+  AndroidRouteSettings? get androidRoutes => throw _privateConstructorUsedError;
   @JsonKey(name: "selected-map")
   Map<String, String> get selectedMap => throw _privateConstructorUsedError;
   @JsonKey(name: "test-url")
@@ -48,8 +50,12 @@ abstract class $SetupParamsCopyWith<$Res> {
   $Res call(
       {@JsonKey(name: "min-core-version") String? minCoreVersion,
       @JsonKey(name: "config") Map<String, dynamic> config,
+      @JsonKey(name: "android-routes", includeIfNull: false)
+      AndroidRouteSettings? androidRoutes,
       @JsonKey(name: "selected-map") Map<String, String> selectedMap,
       @JsonKey(name: "test-url") String testUrl});
+
+  $AndroidRouteSettingsCopyWith<$Res>? get androidRoutes;
 }
 
 /// @nodoc
@@ -69,6 +75,7 @@ class _$SetupParamsCopyWithImpl<$Res, $Val extends SetupParams>
   $Res call({
     Object? minCoreVersion = freezed,
     Object? config = null,
+    Object? androidRoutes = freezed,
     Object? selectedMap = null,
     Object? testUrl = null,
   }) {
@@ -81,6 +88,10 @@ class _$SetupParamsCopyWithImpl<$Res, $Val extends SetupParams>
           ? _value.config
           : config // ignore: cast_nullable_to_non_nullable
               as Map<String, dynamic>,
+      androidRoutes: freezed == androidRoutes
+          ? _value.androidRoutes
+          : androidRoutes // ignore: cast_nullable_to_non_nullable
+              as AndroidRouteSettings?,
       selectedMap: null == selectedMap
           ? _value.selectedMap
           : selectedMap // ignore: cast_nullable_to_non_nullable
@@ -90,6 +101,20 @@ class _$SetupParamsCopyWithImpl<$Res, $Val extends SetupParams>
           : testUrl // ignore: cast_nullable_to_non_nullable
               as String,
     ) as $Val);
+  }
+
+  /// Create a copy of SetupParams
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $AndroidRouteSettingsCopyWith<$Res>? get androidRoutes {
+    if (_value.androidRoutes == null) {
+      return null;
+    }
+
+    return $AndroidRouteSettingsCopyWith<$Res>(_value.androidRoutes!, (value) {
+      return _then(_value.copyWith(androidRoutes: value) as $Val);
+    });
   }
 }
 
@@ -104,8 +129,13 @@ abstract class _$$SetupParamsImplCopyWith<$Res>
   $Res call(
       {@JsonKey(name: "min-core-version") String? minCoreVersion,
       @JsonKey(name: "config") Map<String, dynamic> config,
+      @JsonKey(name: "android-routes", includeIfNull: false)
+      AndroidRouteSettings? androidRoutes,
       @JsonKey(name: "selected-map") Map<String, String> selectedMap,
       @JsonKey(name: "test-url") String testUrl});
+
+  @override
+  $AndroidRouteSettingsCopyWith<$Res>? get androidRoutes;
 }
 
 /// @nodoc
@@ -123,6 +153,7 @@ class __$$SetupParamsImplCopyWithImpl<$Res>
   $Res call({
     Object? minCoreVersion = freezed,
     Object? config = null,
+    Object? androidRoutes = freezed,
     Object? selectedMap = null,
     Object? testUrl = null,
   }) {
@@ -135,6 +166,10 @@ class __$$SetupParamsImplCopyWithImpl<$Res>
           ? _value._config
           : config // ignore: cast_nullable_to_non_nullable
               as Map<String, dynamic>,
+      androidRoutes: freezed == androidRoutes
+          ? _value.androidRoutes
+          : androidRoutes // ignore: cast_nullable_to_non_nullable
+              as AndroidRouteSettings?,
       selectedMap: null == selectedMap
           ? _value._selectedMap
           : selectedMap // ignore: cast_nullable_to_non_nullable
@@ -153,6 +188,7 @@ class _$SetupParamsImpl implements _SetupParams {
   const _$SetupParamsImpl(
       {@JsonKey(name: "min-core-version") this.minCoreVersion,
       @JsonKey(name: "config") required final Map<String, dynamic> config,
+      @JsonKey(name: "android-routes", includeIfNull: false) this.androidRoutes,
       @JsonKey(name: "selected-map")
       required final Map<String, String> selectedMap,
       @JsonKey(name: "test-url") required this.testUrl})
@@ -174,6 +210,9 @@ class _$SetupParamsImpl implements _SetupParams {
     return EqualUnmodifiableMapView(_config);
   }
 
+  @override
+  @JsonKey(name: "android-routes", includeIfNull: false)
+  final AndroidRouteSettings? androidRoutes;
   final Map<String, String> _selectedMap;
   @override
   @JsonKey(name: "selected-map")
@@ -189,7 +228,7 @@ class _$SetupParamsImpl implements _SetupParams {
 
   @override
   String toString() {
-    return 'SetupParams(minCoreVersion: $minCoreVersion, config: $config, selectedMap: $selectedMap, testUrl: $testUrl)';
+    return 'SetupParams(minCoreVersion: $minCoreVersion, config: $config, androidRoutes: $androidRoutes, selectedMap: $selectedMap, testUrl: $testUrl)';
   }
 
   @override
@@ -200,6 +239,8 @@ class _$SetupParamsImpl implements _SetupParams {
             (identical(other.minCoreVersion, minCoreVersion) ||
                 other.minCoreVersion == minCoreVersion) &&
             const DeepCollectionEquality().equals(other._config, _config) &&
+            (identical(other.androidRoutes, androidRoutes) ||
+                other.androidRoutes == androidRoutes) &&
             const DeepCollectionEquality()
                 .equals(other._selectedMap, _selectedMap) &&
             (identical(other.testUrl, testUrl) || other.testUrl == testUrl));
@@ -211,6 +252,7 @@ class _$SetupParamsImpl implements _SetupParams {
       runtimeType,
       minCoreVersion,
       const DeepCollectionEquality().hash(_config),
+      androidRoutes,
       const DeepCollectionEquality().hash(_selectedMap),
       testUrl);
 
@@ -234,6 +276,8 @@ abstract class _SetupParams implements SetupParams {
   const factory _SetupParams(
           {@JsonKey(name: "min-core-version") final String? minCoreVersion,
           @JsonKey(name: "config") required final Map<String, dynamic> config,
+          @JsonKey(name: "android-routes", includeIfNull: false)
+          final AndroidRouteSettings? androidRoutes,
           @JsonKey(name: "selected-map")
           required final Map<String, String> selectedMap,
           @JsonKey(name: "test-url") required final String testUrl}) =
@@ -249,6 +293,9 @@ abstract class _SetupParams implements SetupParams {
   @JsonKey(name: "config")
   Map<String, dynamic> get config;
   @override
+  @JsonKey(name: "android-routes", includeIfNull: false)
+  AndroidRouteSettings? get androidRoutes;
+  @override
   @JsonKey(name: "selected-map")
   Map<String, String> get selectedMap;
   @override
@@ -261,6 +308,193 @@ abstract class _SetupParams implements SetupParams {
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$SetupParamsImplCopyWith<_$SetupParamsImpl> get copyWith =>
       throw _privateConstructorUsedError;
+}
+
+AndroidRouteSettings _$AndroidRouteSettingsFromJson(Map<String, dynamic> json) {
+  return _AndroidRouteSettings.fromJson(json);
+}
+
+/// @nodoc
+mixin _$AndroidRouteSettings {
+  bool get ipv6 => throw _privateConstructorUsedError;
+  @JsonKey(name: 'bypass-include')
+  List<String> get bypassInclude => throw _privateConstructorUsedError;
+
+  /// Serializes this AndroidRouteSettings to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of AndroidRouteSettings
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $AndroidRouteSettingsCopyWith<AndroidRouteSettings> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $AndroidRouteSettingsCopyWith<$Res> {
+  factory $AndroidRouteSettingsCopyWith(AndroidRouteSettings value,
+          $Res Function(AndroidRouteSettings) then) =
+      _$AndroidRouteSettingsCopyWithImpl<$Res, AndroidRouteSettings>;
+  @useResult
+  $Res call(
+      {bool ipv6, @JsonKey(name: 'bypass-include') List<String> bypassInclude});
+}
+
+/// @nodoc
+class _$AndroidRouteSettingsCopyWithImpl<$Res,
+        $Val extends AndroidRouteSettings>
+    implements $AndroidRouteSettingsCopyWith<$Res> {
+  _$AndroidRouteSettingsCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of AndroidRouteSettings
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? ipv6 = null,
+    Object? bypassInclude = null,
+  }) {
+    return _then(_value.copyWith(
+      ipv6: null == ipv6
+          ? _value.ipv6
+          : ipv6 // ignore: cast_nullable_to_non_nullable
+              as bool,
+      bypassInclude: null == bypassInclude
+          ? _value.bypassInclude
+          : bypassInclude // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$AndroidRouteSettingsImplCopyWith<$Res>
+    implements $AndroidRouteSettingsCopyWith<$Res> {
+  factory _$$AndroidRouteSettingsImplCopyWith(_$AndroidRouteSettingsImpl value,
+          $Res Function(_$AndroidRouteSettingsImpl) then) =
+      __$$AndroidRouteSettingsImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {bool ipv6, @JsonKey(name: 'bypass-include') List<String> bypassInclude});
+}
+
+/// @nodoc
+class __$$AndroidRouteSettingsImplCopyWithImpl<$Res>
+    extends _$AndroidRouteSettingsCopyWithImpl<$Res, _$AndroidRouteSettingsImpl>
+    implements _$$AndroidRouteSettingsImplCopyWith<$Res> {
+  __$$AndroidRouteSettingsImplCopyWithImpl(_$AndroidRouteSettingsImpl _value,
+      $Res Function(_$AndroidRouteSettingsImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of AndroidRouteSettings
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? ipv6 = null,
+    Object? bypassInclude = null,
+  }) {
+    return _then(_$AndroidRouteSettingsImpl(
+      ipv6: null == ipv6
+          ? _value.ipv6
+          : ipv6 // ignore: cast_nullable_to_non_nullable
+              as bool,
+      bypassInclude: null == bypassInclude
+          ? _value._bypassInclude
+          : bypassInclude // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$AndroidRouteSettingsImpl implements _AndroidRouteSettings {
+  const _$AndroidRouteSettingsImpl(
+      {required this.ipv6,
+      @JsonKey(name: 'bypass-include')
+      final List<String> bypassInclude = const []})
+      : _bypassInclude = bypassInclude;
+
+  factory _$AndroidRouteSettingsImpl.fromJson(Map<String, dynamic> json) =>
+      _$$AndroidRouteSettingsImplFromJson(json);
+
+  @override
+  final bool ipv6;
+  final List<String> _bypassInclude;
+  @override
+  @JsonKey(name: 'bypass-include')
+  List<String> get bypassInclude {
+    if (_bypassInclude is EqualUnmodifiableListView) return _bypassInclude;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_bypassInclude);
+  }
+
+  @override
+  String toString() {
+    return 'AndroidRouteSettings(ipv6: $ipv6, bypassInclude: $bypassInclude)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$AndroidRouteSettingsImpl &&
+            (identical(other.ipv6, ipv6) || other.ipv6 == ipv6) &&
+            const DeepCollectionEquality()
+                .equals(other._bypassInclude, _bypassInclude));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(
+      runtimeType, ipv6, const DeepCollectionEquality().hash(_bypassInclude));
+
+  /// Create a copy of AndroidRouteSettings
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$AndroidRouteSettingsImplCopyWith<_$AndroidRouteSettingsImpl>
+      get copyWith =>
+          __$$AndroidRouteSettingsImplCopyWithImpl<_$AndroidRouteSettingsImpl>(
+              this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$AndroidRouteSettingsImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _AndroidRouteSettings implements AndroidRouteSettings {
+  const factory _AndroidRouteSettings(
+          {required final bool ipv6,
+          @JsonKey(name: 'bypass-include') final List<String> bypassInclude}) =
+      _$AndroidRouteSettingsImpl;
+
+  factory _AndroidRouteSettings.fromJson(Map<String, dynamic> json) =
+      _$AndroidRouteSettingsImpl.fromJson;
+
+  @override
+  bool get ipv6;
+  @override
+  @JsonKey(name: 'bypass-include')
+  List<String> get bypassInclude;
+
+  /// Create a copy of AndroidRouteSettings
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$AndroidRouteSettingsImplCopyWith<_$AndroidRouteSettingsImpl>
+      get copyWith => throw _privateConstructorUsedError;
 }
 
 UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) {
