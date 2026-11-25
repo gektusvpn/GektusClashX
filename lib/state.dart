@@ -248,8 +248,15 @@ class GlobalState {
     )) {
       return false;
     }
+    final listenersStarted = await clashCore.startListener();
+    // Android confirms startup through the native VPN service. Desktop has
+    // no separate bring-up result and must honor the core's response.
+    if (!listenersStarted && service == null) {
+      startTime = null;
+      stopUpdateTasks();
+      return false;
+    }
     startTime ??= DateTime.now();
-    await clashCore.startListener();
     final started = await service?.startVpn();
     // started == false → the Android remote bring-up failed (establish() returned
     // null / Core.startTun failed); the service emitted STOP and the tunnel is down.
@@ -374,12 +381,15 @@ class GlobalState {
     }
   }
 
-  void showNotifier(String text) {
+  void showNotifier(String text, {String? id}) {
     if (text.isEmpty) {
       return;
     }
-    navigatorKey.currentContext?.showNotifier(text);
+    unawaited(navigatorKey.currentContext?.showNotifier(text, id: id));
   }
+
+  void dismissNotifier(String id) =>
+      navigatorKey.currentContext?.dismissNotifier(id);
 
   Future<void> openUrl(String url) async {
     final uri = Uri.tryParse(url);
@@ -441,13 +451,12 @@ class GlobalState {
     );
   }
 
-  Future<SetupParams> getSetupParams({
+  Future<({SetupParams params, VoidCallback publishView})> getSetupParams({
     required ClashConfig pathConfig,
   }) async {
-    final clashConfig = await patchRawConfig(
+    final (clashConfig, publishView) = await patchRawConfig(
       patchConfig: pathConfig,
     );
-    lastRuntimeConfig = clashConfig;
     final params = SetupParams(
       minCoreVersion: normalizeMinCoreVersion(
           config.currentProfile?.providerHeaders[minCoreVersionHeader]),
@@ -455,7 +464,7 @@ class GlobalState {
       selectedMap: config.currentProfile?.selectedMap ?? {},
       testUrl: config.appSetting.testUrl,
     );
-    return params;
+    return (params: params, publishView: publishView);
   }
 
   Future<ClashConfig> syncNetworkSettingsFromProvider(
@@ -513,12 +522,12 @@ class GlobalState {
     }
   }
 
-  Future<Map<String, dynamic>> patchRawConfig({
+  Future<(Map<String, dynamic>, VoidCallback)> patchRawConfig({
     required ClashConfig patchConfig,
   }) async {
     final profile = config.currentProfile;
     if (profile == null) {
-      return {};
+      return (<String, dynamic>{}, () {});
     }
     final profileId = profile.id;
     final configMap = await getProfileConfig(profileId);
@@ -565,10 +574,6 @@ class GlobalState {
         }
       }
     }
-    groupDescriptions.value = parsedGroupDescriptions;
-    globalGroupOrder.value = parsedGlobalOrder;
-    proxyGroupOrder.value = parsedProxyGroupOrder;
-    globalOverrideEnabled.value = parsedGlobalOverride;
     // external-controller: profile value always wins when present. The UI
     // toggle only acts as a fallback because the enum hardcodes 127.0.0.1:9090
     // and would otherwise silently override a subscription-provided endpoint
@@ -581,8 +586,7 @@ class GlobalState {
             ? providerExternalController
             : realPatchConfig.externalController.value;
     rawConfig["external-controller"] = effectiveExternalControllerValue;
-    effectiveExternalController.value = effectiveExternalControllerValue;
-    effectiveSecret.value = (rawConfig["secret"] as String?)?.trim() ?? "";
+    final secret = (rawConfig["secret"] as String?)?.trim() ?? "";
     // Always point the core at a local dir so it serves the dashboard at /ui/
     // on the same host:port as the controller (same origin, plain http — no
     // public instance, no mixed content). The app downloads zashboard into this
@@ -592,7 +596,6 @@ class GlobalState {
         ? providerUi
         : p.join(await appPath.homeDirPath, "zashboard");
     rawConfig["external-ui"] = uiDir;
-    effectiveExternalUi.value = uiDir;
     rawConfig["interface-name"] = "";
     if (rawConfig["external-ui-url"] == null ||
         rawConfig["external-ui-url"] == "") {
@@ -625,10 +628,6 @@ class GlobalState {
     rawConfig["unified-delay"] = effUnifiedDelay;
     rawConfig["log-level"] = effLogLevel;
     rawConfig["keep-alive-interval"] = effKeepAlive;
-    effectiveTcpConcurrent.value = effTcpConcurrent;
-    effectiveUnifiedDelay.value = effUnifiedDelay;
-    effectiveLogLevel.value = effLogLevel;
-    effectiveKeepAliveInterval.value = effKeepAlive;
     rawConfig["port"] = 0;
     rawConfig["socks-port"] = 0;
     rawConfig["port"] = realPatchConfig.port;
@@ -806,7 +805,23 @@ class GlobalState {
       }
     }
     rawConfig["rule"] = rules;
-    return rawConfig;
+    // Publish only after the core acknowledges this setup.
+    return (
+      rawConfig,
+      () {
+        groupDescriptions.value = parsedGroupDescriptions;
+        globalGroupOrder.value = parsedGlobalOrder;
+        proxyGroupOrder.value = parsedProxyGroupOrder;
+        globalOverrideEnabled.value = parsedGlobalOverride;
+        effectiveExternalController.value = effectiveExternalControllerValue;
+        effectiveSecret.value = secret;
+        effectiveExternalUi.value = uiDir;
+        effectiveTcpConcurrent.value = effTcpConcurrent;
+        effectiveUnifiedDelay.value = effUnifiedDelay;
+        effectiveLogLevel.value = effLogLevel;
+        effectiveKeepAliveInterval.value = effKeepAlive;
+      }
+    );
   }
 
   Future<Map<String, dynamic>> getProfileConfig(String profileId) async {

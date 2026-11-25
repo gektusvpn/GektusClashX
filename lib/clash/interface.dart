@@ -253,6 +253,7 @@ abstract class ClashHandlerInterface with ClashInterface {
       // as a successful setup (and falsely advance lastProfileModified), so the
       // recovery re-apply would silently no-op against a still-broken executor.
       onTimeout: () => 'setupConfig timed out',
+      defaultValue: 'setupConfig response unavailable',
     );
   }
 

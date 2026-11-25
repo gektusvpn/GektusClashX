@@ -33,9 +33,14 @@ class MessageManagerState extends State<MessageManager> {
     super.dispose();
   }
 
-  Future<void> message(String text) async {
+  Future<void> message(String text, {String? id}) async {
+    if (id != null &&
+        (_bufferMessages.any((item) => item.id == id) ||
+            _messagesNotifier.value.any((item) => item.id == id))) {
+      return;
+    }
     final commonMessage = CommonMessage(
-      id: utils.uuidV4,
+      id: id ?? utils.uuidV4,
       text: text,
     );
     commonPrint.log(text);
@@ -43,12 +48,18 @@ class MessageManagerState extends State<MessageManager> {
     await _showMessage();
   }
 
+  void dismiss(String id) {
+    _bufferMessages.removeWhere((item) => item.id == id);
+    _messagesNotifier.value =
+        _messagesNotifier.value.where((item) => item.id != id).toList();
+  }
+
   Future<void> _showMessage() async {
     if (_pushing == true) {
       return;
     }
     _pushing = true;
-    while (_bufferMessages.isNotEmpty) {
+    while (mounted && _bufferMessages.isNotEmpty) {
       final commonMessage = _bufferMessages.removeAt(0);
       _messagesNotifier.value = List.from(_messagesNotifier.value)
         ..add(
@@ -58,15 +69,15 @@ class MessageManagerState extends State<MessageManager> {
       Future.delayed(commonMessage.duration, () {
         _handleRemove(commonMessage);
       });
-      if (_bufferMessages.isEmpty) {
-        _pushing = false;
-      }
     }
+    _pushing = false;
   }
 
   Future<void> _handleRemove(CommonMessage commonMessage) async {
-    _messagesNotifier.value = List<CommonMessage>.from(_messagesNotifier.value)
-      ..remove(commonMessage);
+    if (!mounted) return;
+    _messagesNotifier.value = _messagesNotifier.value
+        .where((item) => !identical(item, commonMessage))
+        .toList();
   }
 
   @override

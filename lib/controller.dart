@@ -156,10 +156,18 @@ class AppController {
   Future<void> restartCore() async {
     commonPrint.log('restart core');
     await clashService?.reStart();
-    await _initCore();
+    try {
+      await _initCore();
+    } catch (_) {
+      if (system.isDesktop && _ref.read(runTimeProvider.notifier).isStart) {
+        await _updateStatus(false);
+      }
+      rethrow;
+    }
     if (_ref.read(runTimeProvider.notifier).isStart) {
       try {
-        await globalState.handleStart();
+        final started = await globalState.handleStart();
+        if (!started && system.isDesktop) await _updateStatus(false);
       } on CoreCompatibilityException catch (error) {
         await _updateStatus(false);
         unawaited(_showCoreCompatibilityNotice(error, background: true));
@@ -177,6 +185,16 @@ class AppController {
   // while this is set: the tunnel isn't up yet so getRunTime returns null and
   // would clobber the optimistic startTime, tearing down a live tunnel's UI.
   bool _statusOpInFlight = false;
+  Future<void> _androidConfigSetup = Future.value();
+  Future<void> _coldStartWrites = Future.value();
+  ({
+    String? profileId,
+    DateTime? updated,
+    SetupParams params
+  })? _appliedAndroidSetup;
+  int _appRoutingCheckGeneration = 0;
+  bool _appRoutingWarningPending = false;
+  static const _appRoutingNotice = 'vpn-app-routing';
 
   Future<void> updateStatus(bool isStart, {bool startup = false}) {
     if (Platform.isWindows && !startup && !windowsStartupReady.value) {
@@ -191,7 +209,7 @@ class AppController {
       _statusOpInFlight = true;
       final wasRunning = _ref.read(runTimeProvider.notifier).isStart;
       try {
-        await _updateStatus(isStart);
+        await _updateStatus(isStart, expectedEpoch: epoch);
       } on CoreCompatibilityException catch (error) {
         await StatusBarManager.updateIcon(isConnected: wasRunning);
         unawaited(_showCoreCompatibilityNotice(error));
@@ -205,8 +223,26 @@ class AppController {
     return op;
   }
 
-  Future<void> _updateStatus(bool isStart) async {
+  Future<void> _updateStatus(bool isStart, {int? expectedEpoch}) async {
     if (isStart && !await _verifySelectedCoreCompatibility()) return;
+    final freshAndroidStart =
+        isStart && Platform.isAndroid && !globalState.isStart;
+    if (freshAndroidStart) {
+      // The Builder needs the new profile before it creates the interface.
+      // This also rebuilds the long-lived core executor on reconnect.
+      try {
+        clashCore.requestGc();
+        await _setupClashConfig();
+      } on CoreCompatibilityException {
+        rethrow;
+      } on _ProfileCompatibilityCheckSuperseded {
+        return;
+      } catch (error) {
+        globalState.showNotifier(error.toString());
+        return;
+      }
+    }
+    if (expectedEpoch != null && expectedEpoch != _statusEpoch) return;
     await StatusBarManager.updateIcon(isConnected: isStart);
 
     if (isStart) {
@@ -229,19 +265,13 @@ class AppController {
         return;
       }
       startRunTimeTimer();
-      // Android: the long-lived mihomo executor (DNS resolver, fake-ip pool,
-      // providers) survives a plain stop→start — only setupConfig/ApplyConfig
-      // rebuilds it. After a long session that state degrades, so a toggle
-      // reconnects onto a broken executor (tunnel "dies" after hours; off→on then
-      // drops instantly). Force a full re-setup on every start so a reconnect
-      // rebuilds the executor — the same thing the manual profile-switch workaround
-      // does. Desktop keeps the fast path (re-apply only when the profile changed).
+      if (freshAndroidStart) {
+        unawaited(_refreshProfileState());
+        addCheckIpNumDebounce();
+        return;
+      }
       if (Platform.isAndroid) {
-        // Direct silent re-setup, NOT applyProfileDebounce(): the debounced path
-        // runs applyProfile(silence:false), which skips entirely when the home
-        // scaffold isn't mounted (early/headless start) — exactly when recovery
-        // is needed, so the reconnect would land on the degraded executor.
-        // silence:true bypasses the scaffold gate and the 600ms debounce window.
+        // Flutter can also attach to a running, headless VPN during startup.
         unawaited(applyProfile(silence: true));
         return;
       }
@@ -257,6 +287,7 @@ class AppController {
       }
       applyProfileDebounce();
     } else {
+      handleVpnRoutingRunState(running: false);
       stopRunTimeTimer();
       await globalState.handleStop();
       clashCore.resetTraffic();
@@ -775,7 +806,16 @@ class AppController {
     }
   }
 
-  Future<void> _setupClashConfig() async {
+  Future<void> _setupClashConfig() {
+    if (!Platform.isAndroid) return _applyClashConfig();
+    // A debounced subscription update or profile switch can overlap a reconnect.
+    // Keep their core setup calls and cold-start snapshots in order.
+    final op = _androidConfigSetup.then((_) => _applyClashConfig());
+    _androidConfigSetup = op.catchError((_) {});
+    return op;
+  }
+
+  Future<void> _applyClashConfig() async {
     final requested = _ref.read(currentProfileProvider);
     final restored = await requested?.checkAndUpdate();
     if (restored != null) {
@@ -788,18 +828,21 @@ class AppController {
       throw const _ProfileCompatibilityCheckSuperseded();
     }
     final selected = _ref.read(currentProfileProvider);
+    bool stillSelected() =>
+        _sameCompatibilityProfile(selected) &&
+        (!Platform.isAndroid ||
+            _ref.read(currentProfileProvider)?.lastUpdateDate ==
+                selected?.lastUpdateDate);
+
     var patchConfig = _ref.read(patchClashConfigProvider);
 
-    // Sync network settings from provider config if not overriding
-    final appSetting = _ref.read(appSettingProvider);
-    if (!appSetting.overrideNetworkSettings) {
-      final syncedConfig =
+    // Keep candidate network settings local. Publishing them here would
+    // trigger updateConfig against the live core even if setupConfig fails.
+    final overrideNetwork =
+        _ref.read(appSettingProvider).overrideNetworkSettings;
+    if (!overrideNetwork) {
+      patchConfig =
           await globalState.syncNetworkSettingsFromProvider(patchConfig);
-      // Always update provider when using provider settings to ensure UI reflects config
-      _ref
-          .read(patchClashConfigProvider.notifier)
-          .updateState((state) => syncedConfig);
-      patchConfig = syncedConfig;
     }
 
     // gektusclashx-androidsecure header: on Android, when the current profile
@@ -808,19 +851,12 @@ class AppController {
     // proxyStateProvider, http.handleFindProxy) observe the disabled inbound
     // and behave consistently with patchRawConfig's forced override. Applied
     // after syncFromProvider so it overrides both user and provider values.
-    if (Platform.isAndroid) {
-      final profile = _ref.read(currentProfileProvider);
-      final secure = profile?.providerHeaders['gektusclashx-androidsecure']
-              ?.trim()
-              .toLowerCase() ==
-          'true';
-      if (secure && patchConfig.mixedPort != 0) {
-        patchConfig = patchConfig.copyWith(mixedPort: 0);
-        _ref
-            .read(patchClashConfigProvider.notifier)
-            .updateState((state) => state.copyWith(mixedPort: 0));
-      }
-    }
+    final secure = Platform.isAndroid &&
+        selected?.providerHeaders['gektusclashx-androidsecure']
+                ?.trim()
+                .toLowerCase() ==
+            'true';
+    if (secure) patchConfig = patchConfig.copyWith(mixedPort: 0);
 
     final res = await _requestAdmin(patchConfig.tun.enable);
     if (res.isError) {
@@ -828,10 +864,10 @@ class AppController {
     }
     final realTunEnable = _ref.read(realTunEnableProvider);
     final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);
-    final params = await globalState.getSetupParams(
+    final (:params, :publishView) = await globalState.getSetupParams(
       pathConfig: realPatchConfig,
     );
-    if (!_sameCompatibilityProfile(selected)) {
+    if (!stillSelected()) {
       throw const _ProfileCompatibilityCheckSuperseded();
     }
     final message = await clashCore.setupConfig(params);
@@ -841,16 +877,52 @@ class AppController {
       // already applied and skip it, leaving a degraded executor in place.
       throw parseCoreCompatibilityError(message) ?? message;
     }
-    lastProfileModified = await _ref.read(
+    globalState.lastRuntimeConfig = params.config;
+    publishView();
+    if (stillSelected()) {
+      final syncNetwork = !overrideNetwork &&
+          !_ref.read(appSettingProvider).overrideNetworkSettings;
+      if (secure || syncNetwork) {
+        _ref.read(patchClashConfigProvider.notifier).updateState((state) {
+          if (!syncNetwork) return state.copyWith(mixedPort: 0);
+          return state
+              .copyWith(
+                ipv6: patchConfig.ipv6,
+                allowLan: patchConfig.allowLan,
+                mixedPort: patchConfig.mixedPort,
+                findProcessMode: patchConfig.findProcessMode,
+              )
+              .copyWith
+              .tun(stack: patchConfig.tun.stack);
+        });
+      }
+    }
+    final modified = await _ref.read(
       currentProfileProvider.select(
         (state) => state?.profileLastModified,
       ),
     );
+    if (Platform.isAndroid) {
+      _appliedAndroidSetup = (
+        profileId: selected?.id,
+        updated: selected?.lastUpdateDate,
+        params: params
+      );
+      _scheduleAppRoutingCheck();
+      if (!stillSelected()) throw const _ProfileCompatibilityCheckSuperseded();
+      await _persistColdStartParams(params, stillSelected);
+      if (!stillSelected()) throw const _ProfileCompatibilityCheckSuperseded();
+    }
+    lastProfileModified = modified;
   }
 
   Future _applyProfile({bool silence = false}) async {
     clashCore.requestGc();
     await _setupClashConfig();
+    await _refreshProfileState();
+  }
+
+  Future<void> _refreshProfileState() async {
     await updateGroups();
     await updateProviders();
     initForegroundCache();
@@ -866,7 +938,6 @@ class AppController {
         await scaffold!.loadingRun(() => _applyProfile(), rethrowError: true);
       }
       addCheckIpNumDebounce();
-      unawaited(_persistColdStartParams());
     } on CoreCompatibilityException catch (error) {
       unawaited(_showCoreCompatibilityNotice(error, background: silence));
     } on _ProfileCompatibilityCheckSuperseded {
@@ -1068,8 +1139,21 @@ class AppController {
     // the one captured at app init. Without this, "picked a server, phone sat
     // idle, VPN auto-reconnected to the old one". changeProxy is debounced, so
     // this runs at most once per debounce window.
-    if (Platform.isAndroid && globalState.isStart) {
-      unawaited(_persistColdStartParams());
+    final applied = _appliedAndroidSetup;
+    if (applied != null && globalState.isStart) {
+      final selected = _ref.read(currentProfileProvider);
+      bool stillSelected() =>
+          identical(_appliedAndroidSetup?.params, applied.params) &&
+          _sameCompatibilityProfile(selected) &&
+          _ref.read(currentProfileProvider)?.lastUpdateDate ==
+              applied.updated &&
+          selected?.id == applied.profileId;
+      if (stillSelected()) {
+        unawaited(_persistColdStartParams(
+          applied.params.copyWith(selectedMap: selected?.selectedMap ?? {}),
+          stillSelected,
+        ));
+      }
     }
   }
 
@@ -1489,22 +1573,88 @@ class AppController {
     await applyProfile(silence: true);
   }
 
-  Future<void> _persistColdStartParams() async {
-    if (clashLib == null) return;
-    final selected = _ref.read(currentProfileProvider);
+  void handleVpnAccessControlChange() {
+    final lib = clashLib;
+    if (lib == null) return;
+    unawaited(_queueColdStartWrite(lib.updateSavedAccessControl));
+    _scheduleAppRoutingCheck();
+  }
+
+  void handleVpnRoutingRunState({required bool running}) {
+    if (running) {
+      _scheduleAppRoutingCheck();
+    } else {
+      _appRoutingCheckGeneration++;
+      debouncer.cancel(FunctionTag.vpnAppRouting);
+      _updateAppRoutingWarning(pending: false);
+    }
+  }
+
+  void handleVpnPackageChange(String packageName) {
+    if (!globalState.isStart) return;
+    final tun = _appliedAndroidSetup?.params.config['tun'];
+    bool contains(Object? packages) =>
+        packages is List && packages.contains(packageName);
+    final user = globalState.config.vpnProps.accessControl;
+    if ((tun is Map &&
+            (contains(tun['include-package']) ||
+                contains(tun['exclude-package']))) ||
+        (user.enable && contains(user.currentList))) {
+      _scheduleAppRoutingCheck();
+    }
+  }
+
+  void _scheduleAppRoutingCheck() {
+    final lib = clashLib;
+    final applied = _appliedAndroidSetup;
+    final generation = ++_appRoutingCheckGeneration;
+    if (lib == null || applied == null || !globalState.isStart) return;
+    debouncer.call(FunctionTag.vpnAppRouting, () async {
+      if (generation != _appRoutingCheckGeneration || !globalState.isStart) {
+        return;
+      }
+      final changed = await lib.hasAppRoutingChange(applied.params);
+      if (changed != null &&
+          generation == _appRoutingCheckGeneration &&
+          globalState.isStart) {
+        _updateAppRoutingWarning(pending: changed);
+      }
+    });
+  }
+
+  void _updateAppRoutingWarning({required bool pending}) {
+    if (pending == _appRoutingWarningPending) return;
+    _appRoutingWarningPending = pending;
+    if (pending) {
+      globalState.showNotifier(appLocalizations.vpnTip, id: _appRoutingNotice);
+    } else {
+      globalState.dismissNotifier(_appRoutingNotice);
+    }
+  }
+
+  Future<void> _queueColdStartWrite(Future<void> Function() write) {
+    final operation = _coldStartWrites.then((_) => write());
+    _coldStartWrites = operation.catchError((_) {});
+    return operation;
+  }
+
+  Future<void> _persistColdStartParams(
+    SetupParams applied,
+    bool Function() stillSelected,
+  ) async {
+    final lib = clashLib;
+    if (lib == null) return;
     try {
-      final clashConfig =
-          globalState.config.patchClashConfig.copyWith.tun(enable: false);
-      final setupParams =
-          await globalState.getSetupParams(pathConfig: clashConfig);
       final homeDir = await appPath.homeDirPath;
       final version = await system.version;
-      if (!_sameCompatibilityProfile(selected)) return;
-      await clashLib?.saveParamsForColdStart(
-        initParams: InitParams(homeDir: homeDir, version: version),
-        setupParams: setupParams,
-        state: globalState.getCoreState(),
-      );
+      await _queueColdStartWrite(() async {
+        if (!stillSelected()) return;
+        await lib.saveParamsForColdStart(
+          initParams: InitParams(homeDir: homeDir, version: version),
+          setupParams: applied,
+          state: globalState.getCoreState(),
+        );
+      });
     } catch (e) {
       commonPrint.log('persistColdStartParams: $e');
     }
@@ -1617,7 +1767,9 @@ class AppController {
     if (running) {
       globalState.startUpdateTasks();
       startRunTimeTimer();
+      _scheduleAppRoutingCheck();
     } else {
+      handleVpnRoutingRunState(running: false);
       stopRunTimeTimer();
       globalState.stopUpdateTasks();
       _ref.read(runTimeProvider.notifier).value = null;

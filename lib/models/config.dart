@@ -112,6 +112,16 @@ class AccessControl with _$AccessControl {
 }
 
 extension AccessControlExt on AccessControl {
+  bool sameRoutingAs(AccessControl other) {
+    if (enable != other.enable) return false;
+    if (!enable) return true;
+    if (mode != other.mode) return false;
+    final packages = currentList.toSet();
+    final otherPackages = other.currentList.toSet();
+    return packages.length == otherPackages.length &&
+        packages.containsAll(otherPackages);
+  }
+
   List<String> get currentList => switch (mode) {
         AccessControlMode.acceptSelected => acceptList,
         AccessControlMode.rejectSelected => rejectList,

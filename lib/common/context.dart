@@ -6,8 +6,11 @@ extension BuildContextExtension on BuildContext {
   CommonScaffoldState? get commonScaffoldState =>
       findAncestorStateOfType<CommonScaffoldState>();
 
-  Future<void>? showNotifier(String text) =>
-      findAncestorStateOfType<MessageManagerState>()?.message(text);
+  Future<void>? showNotifier(String text, {String? id}) =>
+      findAncestorStateOfType<MessageManagerState>()?.message(text, id: id);
+
+  void dismissNotifier(String id) =>
+      findAncestorStateOfType<MessageManagerState>()?.dismiss(id);
 
   void showSnackBar(
     String message, {

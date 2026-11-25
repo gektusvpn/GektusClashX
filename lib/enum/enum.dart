@@ -312,6 +312,7 @@ enum FunctionTag {
   handleWill,
   updateDelay,
   vpnTip,
+  vpnAppRouting,
   autoLaunch,
   renderPause,
   updatePageIndex,

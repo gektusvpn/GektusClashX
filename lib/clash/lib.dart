@@ -98,6 +98,12 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
         commonPrint.log('service crash: ${call.arguments}');
         unawaited(_handleCrashRestart());
         return null;
+      case 'vpnPackageChanged':
+        final name = call.arguments;
+        if (name is String && globalState.isAppControllerReady) {
+          globalState.appController.handleVpnPackageChange(name);
+        }
+        return null;
       case 'onStarted':
         return null;
       default:
@@ -255,8 +261,8 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
 
   // --- VPN lifecycle --------------------------------------------------------
 
-  /// Tells the `:remote` service to bring the TUN tunnel up using the current
-  /// Go-provided `AndroidVpnOptions`, merged with UI access control settings.
+  /// Starts the tunnel in `:remote` with the profile lists supplied by Go.
+  /// Send user settings explicitly since the core-state update may still be in flight.
   Future<int> startVpn() async {
     final optionsRaw = await getAndroidVpnOptions();
     if (optionsRaw.isEmpty) {
@@ -266,30 +272,56 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
       commonPrint.log('startVpn aborted: empty AndroidVpnOptions');
       return 0;
     }
-    final merged = _mergeAccessControl(optionsRaw);
+    final Object? options;
+    try {
+      options = jsonDecode(optionsRaw);
+    } on FormatException catch (error) {
+      commonPrint.log('startVpn options: $error');
+      return 0;
+    }
+    if (options is! Map<String, dynamic>) {
+      commonPrint.log('startVpn aborted: expected an AndroidVpnOptions object');
+      return 0;
+    }
+    options['accessControl'] =
+        globalState.config.vpnProps.accessControl.toJson();
     // Defensive backstop: the native side always replies (even on permission
     // denial -> 0), but never block the start flow indefinitely if it doesn't.
-    final res = await _channel.invokeMethod('start', {'data': merged}).timeout(
-        const Duration(seconds: 60),
-        onTimeout: () => 0);
+    final res = await _channel
+        .invokeMethod('start', {'data': jsonEncode(options)}).timeout(
+            const Duration(seconds: 60),
+            onTimeout: () => 0);
     return (res is int) ? res : int.tryParse('$res') ?? 0;
   }
 
-  String _mergeAccessControl(String optionsJson) {
-    if (optionsJson.isEmpty) return optionsJson;
+  Future<bool?> hasAppRoutingChange(SetupParams applied) async {
+    final tun = applied.config['tun'];
     try {
-      final map = json.decode(optionsJson) as Map<String, dynamic>;
-      final ac = globalState.config.vpnProps.accessControl;
-      if (ac.enable) {
-        map['accessControl'] = {
-          'mode': ac.mode.name,
-          'acceptList': ac.acceptList,
-          'rejectList': ac.rejectList,
-        };
-      }
-      return json.encode(map);
-    } catch (_) {
-      return optionsJson;
+      return await _channel
+          .invokeMethod<bool>(
+              'hasAppRoutingChange',
+              jsonEncode({
+                'includePackage': tun is Map ? tun['include-package'] : null,
+                'excludePackage': tun is Map ? tun['exclude-package'] : null,
+                'accessControl': globalState.config.vpnProps.accessControl,
+              }))
+          .timeout(const Duration(seconds: 10));
+    } catch (error) {
+      commonPrint.log('hasAppRoutingChange: $error');
+      return null;
+    }
+  }
+
+  Future<void> updateSavedAccessControl() async {
+    try {
+      await _channel
+          .invokeMethod<bool>(
+            'updateSavedAccessControl',
+            jsonEncode(globalState.config.vpnProps.accessControl),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (error) {
+      commonPrint.log('updateSavedAccessControl: $error');
     }
   }
 
