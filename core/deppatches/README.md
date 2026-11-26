@@ -54,3 +54,15 @@ When updating either module, review the corresponding upstream files and
 remove the patch if upstream includes the fix. Otherwise rebase the patch,
 update the pinned version and checksum in `prepare.go`, and repeat the race
 and bind tests.
+
+## Known issue to verify before a stable release
+
+- **TCP Fast Open read/close race in Mihomo v1.19.34.** A provider health
+  check with `override.tfo: true` reported a data race between
+  `(*tfoConn).Close` and `(*tfoConn).Read` in
+  `component/dialer/tfo.go` when cancellation closed an active connection.
+  The diagnostic log and loopback reproducer are recorded under
+  `$XDG_STATE_HOME/gektusclashx/stage3.1.1/tfo-race` on the development
+  machine (`XDG_STATE_HOME` defaults to `~/.local/state`). Before a stable
+  release, rerun the reproducer under `-race` with TFO enabled and verify
+  connection cancellation. Keep this verification separate from GEO changes.
