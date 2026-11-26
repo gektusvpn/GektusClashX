@@ -42,7 +42,13 @@ Held picks integrations require the patched API and fail to compile without it.
 
 The Held picks patch gives URLTest and Fallback a temporary, per-instance
 choice independent of their manual pin. See `core/held_picks.go` for the profile
-and proxy identity checks that run before the next configuration is applied.
+and proxy identity checks. The provider picks patch extends that choice to
+members after provider overrides. A full apply restores eligible selections
+after provider initialization and before external traffic resumes. An
+independent refresh matches the previous member against the current list when
+the group next selects a route. Unchanged responses retain Mihomo's original
+objects and history. Changed lists get their own native health-check batch
+with the existing interval, timeout and lazy policy.
 
 When updating either module, review the corresponding upstream files and
 remove the patch if upstream includes the fix. Otherwise rebase the patch,

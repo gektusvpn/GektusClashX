@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"maps"
 	"slices"
 	"time"
 
@@ -16,14 +17,17 @@ type automaticGroup interface {
 	Now() string
 	Proxies() []C.Proxy
 	AutomaticTest() outboundgroup.AutoTest
+	AutomaticProxy() C.Proxy
+	AutomaticMemberTest(C.Proxy) (outboundgroup.AutoTest, bool)
 	AutomaticSelection() (string, bool)
 	RestoreAutomaticSelection(string, bool)
 	HoldAutomaticPick(C.Proxy, time.Time)
 }
 
 type pickProfile struct {
-	id      string
-	proxies map[string][sha256.Size]byte
+	id        string
+	proxies   map[string][sha256.Size]byte
+	providers map[string][sha256.Size]byte
 }
 
 // Accessed under runLock, with the matching currentConfig.
@@ -54,6 +58,16 @@ func profileForPicks(params *SetupParams) pickProfile {
 			profile.proxies[name] = sha256.Sum256(data)
 		}
 	}
+	profile.providers = make(map[string][sha256.Size]byte, len(params.Config.ProxyProvider))
+	for name, definition := range params.Config.ProxyProvider {
+		// Content has its own per-member digest. The provider identity covers
+		// the source, overrides, health-check policy and other provider options.
+		definition := maps.Clone(definition)
+		delete(definition, "payload")
+		if data, err := json.Marshal(definition); err == nil {
+			profile.providers[name] = sha256.Sum256(data)
+		}
+	}
 	return profile
 }
 
@@ -72,10 +86,11 @@ func memberNamed(members []C.Proxy, name string) C.Proxy {
 	return nil
 }
 
-// prepareAutomaticPicks runs on a parsed candidate before ApplyConfig exposes
-// the new groups to traffic. Both the Flutter and cold-start paths use it.
-func prepareAutomaticPicks(params *SetupParams, candidate *config.Config) pickProfile {
+// prepareAutomaticPicks captures the live choices while runLock is held.
+// The provider pass needs loaded candidate members, before OnRunning.
+func prepareAutomaticPicks(params *SetupParams, candidate *config.Config) (pickProfile, func()) {
 	nextProfile := profileForPicks(params)
+	var providerPicks []func()
 	sameProfile := currentConfig != nil && nextProfile.id != "" && nextProfile.id == currentPickProfile.id
 	var liveProxies map[string]C.Proxy
 	if sameProfile {
@@ -112,29 +127,44 @@ func prepareAutomaticPicks(params *SetupParams, candidate *config.Config) pickPr
 		if check.URL != oldCheck.URL || !slices.Equal(check.Expected, oldCheck.Expected) || check.Timeout <= 0 {
 			continue
 		}
-		oldMembers := previous.Proxies()
-		picked := previous.Now()
-		if !nextProfile.sameProxy(currentPickProfile, picked) {
+		oldPick := previous.AutomaticProxy()
+		oldProbe, ok := previous.AutomaticMemberTest(oldPick)
+		if !ok || !oldProbe.Healthy(oldPick) || oldProbe.Timeout <= 0 {
 			continue
 		}
-		oldPick := memberNamed(oldMembers, picked)
-		newPick := memberNamed(next.Proxies(), picked)
-		// Use only unchanged concrete inline proxies. Provider entries or a
-		// nested group's current endpoint cannot be identified by name alone.
-		if oldPick == nil || oldPick != liveProxies[picked] || newPick == nil || newPick != candidate.Proxies[picked] ||
-			!oldCheck.Healthy(oldPick) {
+		if provider := oldPick.ProxyInfo().ProviderName; provider != "" {
+			oldIdentity, known := currentPickProfile.providers[provider]
+			newIdentity, found := nextProfile.providers[provider]
+			if known && found && oldIdentity == newIdentity {
+				providerPicks = append(providerPicks, func() {
+					member := outboundgroup.MatchingProviderPick(next.Proxies(), oldPick)
+					if member == nil || !oldProbe.Healthy(oldPick) {
+						return
+					}
+					probe, ok := next.AutomaticMemberTest(member)
+					if ok && probe.URL == oldProbe.URL && slices.Equal(probe.Expected, oldProbe.Expected) && probe.Timeout > 0 {
+						next.HoldAutomaticPick(member, time.Now().Add(probe.HoldDuration()))
+					}
+				})
+			}
 			continue
 		}
 
-		// Allow two native probe timeout windows (10s by default), with a
-		// ceiling of 30s, the minimum app health-check interval.
-		timeout := check.Timeout
-		if timeout > 15*time.Second {
-			timeout = 15 * time.Second
+		picked := oldPick.Name()
+		newPick := memberNamed(next.Proxies(), picked)
+		if nextProfile.sameProxy(currentPickProfile, picked) && oldPick == liveProxies[picked] &&
+			newPick != nil && newPick == candidate.Proxies[picked] {
+			next.HoldAutomaticPick(newPick, time.Now().Add(check.HoldDuration()))
 		}
-		next.HoldAutomaticPick(newPick, time.Now().Add(2*timeout))
 	}
-	return nextProfile
+	if len(providerPicks) == 0 {
+		return nextProfile, nil
+	}
+	return nextProfile, func() {
+		for _, restore := range providerPicks {
+			restore()
+		}
+	}
 }
 
 func clearAutomaticPicks(cfg *config.Config) {

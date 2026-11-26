@@ -90,7 +90,10 @@ func preparePickFixture(t *testing.T, params *SetupParams) *config.Config {
 	t.Helper()
 	candidate := parsePickFixture(t, params)
 	runLock.Lock()
-	prepareAutomaticPicks(params, candidate)
+	_, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
+	if restoreProviderPicks != nil {
+		restoreProviderPicks()
+	}
 	runLock.Unlock()
 	return candidate
 }

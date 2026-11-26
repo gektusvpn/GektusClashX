@@ -435,8 +435,8 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) {
 		candidate.General.Tun.Enable = false
 	}
 	applyStart := time.Now()
-	nextPickProfile := prepareAutomaticPicks(params, candidate)
-	executor.ApplyConfig(candidate, true)
+	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
+	executor.ApplyConfigWithProviderPicks(candidate, true, restoreProviderPicks)
 	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
 	go runtime.GC()
 

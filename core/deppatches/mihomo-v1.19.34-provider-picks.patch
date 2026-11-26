@@ -1,0 +1,681 @@
+diff --git a/adapter/adapter.go b/adapter/adapter.go
+index a06bc70..dc32675 100755
+--- a/adapter/adapter.go
++++ b/adapter/adapter.go
+@@ -3,4 +3,5 @@ package adapter
+ import (
+ 	"context"
++	"crypto/sha256"
+ 	"encoding/json"
+ 	"fmt"
+@@ -41,4 +42,6 @@ type internalProxyState struct {
+ 
+ type Proxy struct {
++	providerPickDigest    [sha256.Size]byte
++	hasProviderPickDigest bool
+ 	C.ProxyAdapter
+ 	alive   atomic.Bool
+@@ -47,4 +50,20 @@ type Proxy struct {
+ }
+ 
++// SetProviderPickIdentity runs in the provider parser before publication.
++func (p *Proxy) SetProviderPickIdentity(mapping map[string]any) {
++	// The health of a separate dialer proxy cannot be identified from this map.
++	if mapping["dialer-proxy"] != nil {
++		return
++	}
++	if data, err := json.Marshal(mapping); err == nil {
++		p.providerPickDigest = sha256.Sum256(data)
++		p.hasProviderPickDigest = true
++	}
++}
++
++func (p *Proxy) ProviderPickIdentity() ([sha256.Size]byte, bool) {
++	return p.providerPickDigest, p.hasProviderPickDigest
++}
++
+ // Adapter implements C.Proxy
+ func (p *Proxy) Adapter() C.ProxyAdapter {
+diff --git a/adapter/outboundgroup/fallback.go b/adapter/outboundgroup/fallback.go
+index b9e517e..e0fd91a 100755
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -106,29 +106,31 @@ func (f *Fallback) Unwrap(metadata *C.Metadata, touch bool) C.Proxy {
+ }
+ 
+-func (f *Fallback) findAliveProxy(touch bool) C.Proxy {
+-	proxies := f.GetProxies(touch)
+-	held, selected, revision := f.pick(proxies, f.check, true)
+-	if held != nil {
++func (f *Fallback) findAliveProxy(touch bool) (chosen C.Proxy) {
++	f.mu.Lock()
++	defer f.mu.Unlock()
++	proxies, generation := f.proxySnapshot(touch)
++	defer func() { f.remember(generation, chosen) }()
++	if held := f.pick(proxies, generation, f.GroupBase, f.check, true); held != nil {
+ 		return held
+ 	}
+-	for _, proxy := range proxies {
+-		if selected == "" && proxy.AliveForTestUrl(f.testUrl) {
+-			return proxy
+-		}
+-		if selected != "" && proxy.Name() == selected {
+-			if proxy.AliveForTestUrl(f.testUrl) {
+-				return proxy
+-			}
+-			f.clearFailedSelection(revision)
+-			// Keep looking from the first member when a pin fails.
+-			for _, candidate := range proxies {
+-				if candidate.AliveForTestUrl(f.testUrl) {
+-					return candidate
++	if f.selected != "" {
++		for _, proxy := range proxies {
++			if proxy.Name() == f.selected {
++				if proxy.AliveForTestUrl(f.testUrl) {
++					return proxy
+ 				}
++				f.selected = ""
++				break
+ 			}
+-			break
++		}
++		if f.selected != "" {
++			return proxies[0]
++		}
++	}
++	for _, proxy := range proxies {
++		if proxy.AliveForTestUrl(f.testUrl) {
++			return proxy
+ 		}
+ 	}
+-
+ 	return proxies[0]
+ }
+@@ -194,2 +196,8 @@ func NewFallback(option GroupCommonOption, fallbackOption FallbackOption, emptyF
+ 
+ func (f *Fallback) AutomaticTest() AutoTest { return f.check }
++
++func (f *Fallback) AutomaticProxy() C.Proxy { return f.findAliveProxy(false) }
++
++func (f *Fallback) AutomaticMemberTest(proxy C.Proxy) (AutoTest, bool) {
++	return f.MemberTest(proxy, f.check)
++}
+diff --git a/adapter/outboundgroup/groupbase.go b/adapter/outboundgroup/groupbase.go
+index eed45e0..3eaa812 100755
+--- a/adapter/outboundgroup/groupbase.go
++++ b/adapter/outboundgroup/groupbase.go
+@@ -17,5 +17,4 @@ import (
+ 
+ 	"github.com/dlclark/regexp2"
+-	"golang.org/x/exp/slices"
+ )
+ 
+@@ -37,7 +36,8 @@ type GroupBase struct {
+ 
+ 	// for GetProxies
+-	getProxiesMutex  sync.Mutex
+-	providerVersions []uint32
+-	providerProxies  []C.Proxy
++	getProxiesMutex    sync.Mutex
++	providerVersions   []uint32
++	providerProxies    []C.Proxy
++	providerGeneration uint64
+ }
+ 
+@@ -121,19 +121,33 @@ func (gb *GroupBase) Touch() {
+ 
+ func (gb *GroupBase) GetProxies(touch bool) []C.Proxy {
+-	providerVersions := make([]uint32, len(gb.providers))
+-	for i, pd := range gb.providers {
+-		if touch { // touch first
+-			pd.Touch()
+-		}
+-		providerVersions[i] = pd.Version()
+-	}
++	proxies, _ := gb.proxySnapshot(touch)
++	return proxies
++}
+ 
+-	// thread safe
++func (gb *GroupBase) proxySnapshot(touch bool) ([]C.Proxy, uint64) {
++	if touch {
++		gb.Touch()
++	}
+ 	gb.getProxiesMutex.Lock()
+ 	defer gb.getProxiesMutex.Unlock()
+ 
+-	// return the cached proxies if version not changed
+-	if slices.Equal(providerVersions, gb.providerVersions) {
+-		return gb.providerProxies
++	// Avoid allocating a versions slice on each lookup. Provider versions only
++	// advance, and the corresponding member slices must stay immutable.
++	current := len(gb.providerVersions) == len(gb.providers)
++	if current {
++		for i, pd := range gb.providers {
++			if pd.Version() != gb.providerVersions[i] {
++				current = false
++				break
++			}
++		}
++	}
++	if current && gb.providerProxies != nil {
++		return gb.providerProxies, gb.providerGeneration
++	}
++
++	providerVersions := make([]uint32, len(gb.providers))
++	for i, pd := range gb.providers {
++		providerVersions[i] = pd.Version()
+ 	}
+ 
+@@ -225,12 +239,10 @@ func (gb *GroupBase) GetProxies(touch bool) []C.Proxy {
+ 
+ 	if len(proxies) == 0 {
+-		return []C.Proxy{gb.EmptyFallback()}
++		proxies = []C.Proxy{gb.EmptyFallback()}
+ 	}
+-
+-	// only cache when proxies not empty
+ 	gb.providerVersions = providerVersions
+ 	gb.providerProxies = proxies
+-
+-	return proxies
++	gb.providerGeneration++
++	return proxies, gb.providerGeneration
+ }
+ 
+diff --git a/adapter/outboundgroup/held_pick.go b/adapter/outboundgroup/held_pick.go
+index e19cafa..de072a5 100644
+--- a/adapter/outboundgroup/held_pick.go
++++ b/adapter/outboundgroup/held_pick.go
+@@ -2,4 +2,5 @@ package outboundgroup
+ 
+ import (
++	"slices"
+ 	"sync"
+ 	"time"
+@@ -7,4 +8,5 @@ import (
+ 	"github.com/metacubex/mihomo/common/utils"
+ 	C "github.com/metacubex/mihomo/constant"
++	P "github.com/metacubex/mihomo/constant/provider"
+ )
+ 
+@@ -28,4 +30,6 @@ type automaticPick struct {
+ 	user       bool
+ 	held       heldPick
++	generation uint64
++	last       C.Proxy
+ }
+ 
+@@ -46,4 +50,5 @@ func (p *automaticPick) RestoreAutomaticSelection(name string, user bool) {
+ 	if name != "" || user {
+ 		p.held = heldPick{}
++		p.last = nil
+ 	}
+ }
+@@ -57,4 +62,5 @@ func (p *automaticPick) RestoreCachedSelection(name string) {
+ 		if name != "" {
+ 			p.held = heldPick{}
++			p.last = nil
+ 		}
+ 	}
+@@ -66,33 +72,48 @@ func (p *automaticPick) HoldAutomaticPick(member C.Proxy, until time.Time) {
+ 	if p.selected == "" {
+ 		p.held = heldPick{member, until}
++		if member == nil {
++			p.last = nil
++		}
+ 	}
+ }
+ 
+-func (p *automaticPick) clearFailedSelection(revision uint64) {
+-	p.mu.Lock()
+-	defer p.mu.Unlock()
+-	if p.revision == revision {
+-		p.selected = ""
++// pick is called with mu held. If a new provider list has displaced the
++// previous automatic choice, match the actual former object to a new member.
++func (p *automaticPick) pick(proxies []C.Proxy, generation uint64, group *GroupBase, check AutoTest, fallback bool) C.Proxy {
++	if generation < p.generation {
++		return nil
++	}
++	if generation != p.generation {
++		p.generation = generation
++		// A full-apply hold may have been installed after providers initialized.
++		if p.held.member != nil && !slices.Contains(proxies, p.held.member) {
++			p.held = heldPick{}
++		}
++		if p.held.member == nil && p.selected == "" {
++			if next := MatchingProviderPick(proxies, p.last); next != nil && next != p.last {
++				probe, ok := group.MemberTest(p.last, check)
++				if ok && probe.Healthy(p.last) && probe.Timeout > 0 {
++					p.held = heldPick{next, time.Now().Add(probe.HoldDuration())}
++				}
++			}
++		}
+ 	}
+-}
+ 
+-// pick considers a hold only on demand. No probe or goroutine is owned by
+-// the hold, and an expired hold can never be returned to a caller.
+-func (p *automaticPick) pick(proxies []C.Proxy, check AutoTest, fallback bool) (C.Proxy, string, uint64) {
+-	p.mu.Lock()
+-	defer p.mu.Unlock()
+ 	held := p.held.member
+ 	if held == nil {
+-		return nil, p.selected, p.revision
++		return nil
+ 	}
+-	checked, healthy := check.result(held)
+-	if !time.Now().Before(p.held.until) || (checked && !healthy) || !held.AliveForTestUrl(check.URL) {
++	heldCheck, available := group.MemberTest(held, check)
++	checked, healthy := heldCheck.result(held)
++	if !available || !time.Now().Before(p.held.until) || (checked && !healthy) || !held.AliveForTestUrl(check.URL) {
+ 		p.held = heldPick{}
+-		return nil, p.selected, p.revision
++		return nil
+ 	}
+ 	present, complete := false, true
+ 	for _, proxy := range proxies {
+ 		if complete {
+-			complete, _ = check.result(proxy)
++			memberCheck, ok := group.MemberTest(proxy, check)
++			complete, _ = memberCheck.result(proxy)
++			complete = complete && ok
+ 		}
+ 		if proxy == held {
+@@ -105,7 +126,7 @@ func (p *automaticPick) pick(proxies []C.Proxy, check AutoTest, fallback bool) (
+ 	if !present || complete {
+ 		p.held = heldPick{}
+-		return nil, p.selected, p.revision
++		return nil
+ 	}
+-	return held, p.selected, p.revision
++	return held
+ }
+ 
+@@ -129,7 +150,69 @@ func newAutoTest(url, status string, timeout int) AutoTest {
+ }
+ 
+-func (p *automaticPick) selection() (string, bool) {
+-	p.mu.Lock()
+-	defer p.mu.Unlock()
+-	return p.selected, p.held.member != nil
++func (p *automaticPick) remember(generation uint64, member C.Proxy) {
++	if generation == p.generation && p.selected == "" {
++		p.last = member
++	}
++}
++
++func (c AutoTest) HoldDuration() time.Duration {
++	// Use two native probe timeout windows, capped at the minimum app
++	// health-check interval so lazy or missing results cannot hold forever.
++	if c.Timeout > 15*time.Second {
++		return 30 * time.Second
++	}
++	return 2 * c.Timeout
++}
++
++type providerPickIdentity interface {
++	ProviderPickIdentity() ([32]byte, bool)
++}
++
++// MatchingProviderPick uses provider origin and the effective parsed
++// configuration. An ambiguous match is left to normal automatic selection.
++func MatchingProviderPick(members []C.Proxy, previous C.Proxy) C.Proxy {
++	old, ok := previous.(providerPickIdentity)
++	if !ok || previous.ProxyInfo().ProviderName == "" {
++		return nil
++	}
++	digest, ok := old.ProviderPickIdentity()
++	if !ok {
++		return nil
++	}
++	var match C.Proxy
++	for _, member := range members {
++		next, ok := member.(providerPickIdentity)
++		if !ok || member.Name() != previous.Name() || member.ProxyInfo().ProviderName != previous.ProxyInfo().ProviderName {
++			continue
++		}
++		nextDigest, ok := next.ProviderPickIdentity()
++		if !ok || nextDigest != digest {
++			continue
++		}
++		if match != nil {
++			return nil
++		}
++		match = member
++	}
++	return match
++}
++
++func (gb *GroupBase) MemberTest(member C.Proxy, check AutoTest) (AutoTest, bool) {
++	name := member.ProxyInfo().ProviderName
++	if name == "" {
++		return check, true
++	}
++	for _, source := range gb.providers {
++		if source.Name() != name || source.VehicleType() == P.Compatible {
++			continue
++		}
++		if provider, ok := source.(interface {
++			PickProbe(string) (utils.IntRanges[uint16], time.Duration, bool)
++		}); ok {
++			expected, timeout, eligible := provider.PickProbe(check.URL)
++			return AutoTest{URL: check.URL, Expected: expected, Timeout: timeout}, eligible
++		}
++		break
++	}
++	return AutoTest{}, false
+ }
+diff --git a/adapter/outboundgroup/urltest.go b/adapter/outboundgroup/urltest.go
+index 7ece435..e8e75cc 100755
+--- a/adapter/outboundgroup/urltest.go
++++ b/adapter/outboundgroup/urltest.go
+@@ -5,10 +5,8 @@ import (
+ 	"encoding/json"
+ 	"errors"
+-	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+ 	N "github.com/metacubex/mihomo/common/net"
+-	"github.com/metacubex/mihomo/common/singledo"
+ 	"github.com/metacubex/mihomo/common/utils"
+ 	C "github.com/metacubex/mihomo/constant"
+@@ -24,5 +22,4 @@ type URLTest struct {
+ 	automaticPick
+ 	check          AutoTest
+-	fastNodeMu     sync.Mutex
+ 	testUrl        string
+ 	expectedStatus string
+@@ -30,5 +27,7 @@ type URLTest struct {
+ 	disableUDP     bool
+ 	fastNode       C.Proxy
+-	fastSingle     *singledo.Single[C.Proxy]
++	fastUntil      time.Time
++	fastGeneration uint64
++	fastRevision   uint64
+ }
+ 
+@@ -54,5 +53,4 @@ func (u *URLTest) Set(name string) error {
+ func (u *URLTest) ForceSet(name string) {
+ 	u.RestoreAutomaticSelection(name, true)
+-	u.fastSingle.Reset()
+ }
+ 
+@@ -99,71 +97,56 @@ func (u *URLTest) Unwrap(metadata *C.Metadata, touch bool) C.Proxy {
+ 
+ func (u *URLTest) healthCheck() {
+-	u.fastSingle.Reset()
++	u.invalidateFastChoice()
+ 	u.GroupBase.healthCheck()
+-	u.fastSingle.Reset()
+-}
+-
+-func (u *URLTest) fast(touch bool) C.Proxy {
+-	// Held and manual choices are evaluated outside the automatic cache so an
+-	// expired hold or a concurrent manual selection cannot poison that cache.
+-	var proxies []C.Proxy
+-	selected, holding := u.selection()
+-	if holding {
+-		proxies = u.GetProxies(touch)
+-		held, name, _ := u.pick(proxies, u.check, false)
+-		if held != nil {
+-			return held
+-		}
+-		selected = name
++	u.invalidateFastChoice()
++}
++
++func (u *URLTest) invalidateFastChoice() {
++	u.mu.Lock()
++	defer u.mu.Unlock()
++	u.fastUntil = time.Time{}
++}
++
++func (u *URLTest) fast(touch bool) (chosen C.Proxy) {
++	u.mu.Lock()
++	defer u.mu.Unlock()
++	proxies, generation := u.proxySnapshot(touch)
++	defer func() { u.remember(generation, chosen) }()
++	if held := u.pick(proxies, generation, u.GroupBase, u.check, false); held != nil {
++		u.fastUntil = time.Time{}
++		return held
+ 	}
+-	if selected != "" {
+-		if proxies == nil {
+-			proxies = u.GetProxies(touch)
+-		}
++	if u.selected != "" {
+ 		for _, proxy := range proxies {
+-			if proxy.Name() == selected && proxy.AliveForTestUrl(u.testUrl) {
++			if proxy.Name() == u.selected && proxy.AliveForTestUrl(u.testUrl) {
++				u.fastUntil = time.Time{}
+ 				return proxy
+ 			}
+ 		}
+ 	}
+-	elm, _, shared := u.fastSingle.Do(func() (C.Proxy, error) {
+-		if proxies == nil {
+-			proxies = u.GetProxies(touch)
+-		}
+-		// Reset may permit overlapping calls to Do.
+-		u.fastNodeMu.Lock()
+-		defer u.fastNodeMu.Unlock()
+-
+-		fast := proxies[0]
+-		minDelay := fast.LastDelayForTestUrl(u.testUrl)
+-		fastNotExist := true
+-
+-		for _, proxy := range proxies[1:] {
+-			if u.fastNode != nil && proxy.Name() == u.fastNode.Name() {
+-				fastNotExist = false
+-			}
+-
+-			if !proxy.AliveForTestUrl(u.testUrl) {
+-				continue
+-			}
+-
+-			delay := proxy.LastDelayForTestUrl(u.testUrl)
+-			if delay < minDelay {
+-				fast = proxy
+-				minDelay = delay
++	now := time.Now()
++	if u.fastNode != nil && u.fastGeneration == generation && u.fastRevision == u.revision && now.Before(u.fastUntil) {
++		return u.fastNode
++	}
++	fast := proxies[0]
++	minDelay := fast.LastDelayForTestUrl(u.testUrl)
++	previousPresent := false
++	for _, proxy := range proxies {
++		previousPresent = previousPresent || proxy == u.fastNode
++		if proxy.AliveForTestUrl(u.testUrl) {
++			if delay := proxy.LastDelayForTestUrl(u.testUrl); delay < minDelay {
++				fast, minDelay = proxy, delay
+ 			}
+-
+ 		}
+-		// tolerance
+-		if u.fastNode == nil || fastNotExist || !u.fastNode.AliveForTestUrl(u.testUrl) || u.fastNode.LastDelayForTestUrl(u.testUrl) > fast.LastDelayForTestUrl(u.testUrl)+u.tolerance {
+-			u.fastNode = fast
+-		}
+-		return u.fastNode, nil
+-	})
+-
+-	if shared && touch && proxies == nil {
+-		u.Touch()
+ 	}
+-	return elm
++	if previousPresent && u.fastNode.AliveForTestUrl(u.testUrl) &&
++		uint32(u.fastNode.LastDelayForTestUrl(u.testUrl)) <= uint32(minDelay)+uint32(u.tolerance) {
++		fast = u.fastNode
++	}
++	if generation == u.generation {
++		u.fastNode, u.fastUntil = fast, now.Add(10*time.Second)
++		u.fastGeneration, u.fastRevision = generation, u.revision
++	}
++	return fast
+ }
+ 
+@@ -231,5 +214,4 @@ func NewURLTest(option GroupCommonOption, urlTestOption URLTestOption, emptyFall
+ 			Providers:      providers,
+ 		}),
+-		fastSingle:     singledo.NewSingle[C.Proxy](time.Second * 10),
+ 		disableUDP:     option.DisableUDP,
+ 		testUrl:        option.URL,
+@@ -243,2 +225,8 @@ func NewURLTest(option GroupCommonOption, urlTestOption URLTestOption, emptyFall
+ 
+ func (u *URLTest) AutomaticTest() AutoTest { return u.check }
++
++func (u *URLTest) AutomaticProxy() C.Proxy { return u.fast(false) }
++
++func (u *URLTest) AutomaticMemberTest(proxy C.Proxy) (AutoTest, bool) {
++	return u.MemberTest(proxy, u.check)
++}
+diff --git a/adapter/provider/healthcheck.go b/adapter/provider/healthcheck.go
+index 822a00d..4f69a1e 100755
+--- a/adapter/provider/healthcheck.go
++++ b/adapter/provider/healthcheck.go
+@@ -27,4 +27,13 @@ type extraOption struct {
+ }
+ 
++type checkBatch struct {
++	proxies []C.Proxy
++	single  *singledo.Single[struct{}]
++}
++
++func newCheckBatch(proxies []C.Proxy) *checkBatch {
++	return &checkBatch{proxies, singledo.NewSingle[struct{}](time.Second)}
++}
++
+ type HealthCheck struct {
+ 	ctx            context.Context
+@@ -33,10 +42,9 @@ type HealthCheck struct {
+ 	extra          map[string]*extraOption
+ 	mu             sync.Mutex
+-	proxies        []C.Proxy
++	batch          atomic.TypedValue[*checkBatch]
+ 	interval       time.Duration
+ 	lazy           bool
+ 	expectedStatus utils.IntRanges[uint16]
+ 	lastTouch      atomic.TypedValue[time.Time]
+-	singleDo       *singledo.Single[struct{}]
+ 	timeout        time.Duration
+ }
+@@ -63,5 +71,6 @@ func (hc *HealthCheck) process() {
+ 
+ func (hc *HealthCheck) setProxies(proxies []C.Proxy) {
+-	hc.proxies = proxies
++	// A coalesced check belongs to one immutable proxy list.
++	hc.batch.Store(newCheckBatch(proxies))
+ }
+ 
+@@ -122,9 +131,9 @@ func (hc *HealthCheck) touch() {
+ 
+ func (hc *HealthCheck) check() {
+-	if len(hc.proxies) == 0 {
++	batch := hc.batch.Load()
++	if len(batch.proxies) == 0 {
+ 		return
+ 	}
+-
+-	_, _, _ = hc.singleDo.Do(func() (struct{}, error) {
++	_, _, _ = batch.single.Do(func() (struct{}, error) {
+ 		id := utils.NewUUIDV4().String()
+ 		log.Debugln("Start New Health Checking {%s}", id)
+@@ -134,10 +143,10 @@ func (hc *HealthCheck) check() {
+ 		// execute default health check
+ 		option := &extraOption{filters: nil, expectedStatus: hc.expectedStatus}
+-		hc.execute(b, hc.url, id, option)
++		hc.execute(b, batch.proxies, hc.url, id, option)
+ 
+ 		// execute extra health check
+ 		if len(hc.extra) != 0 {
+ 			for url, option := range hc.extra {
+-				hc.execute(b, url, id, option)
++				hc.execute(b, batch.proxies, url, id, option)
+ 			}
+ 		}
+@@ -148,5 +157,5 @@ func (hc *HealthCheck) check() {
+ }
+ 
+-func (hc *HealthCheck) execute(b *errgroup.Group, url, uid string, option *extraOption) {
++func (hc *HealthCheck) execute(b *errgroup.Group, proxies []C.Proxy, url, uid string, option *extraOption) {
+ 	url = strings.TrimSpace(url)
+ 	if len(url) == 0 {
+@@ -169,5 +178,5 @@ func (hc *HealthCheck) execute(b *errgroup.Group, url, uid string, option *extra
+ 	}
+ 
+-	for _, proxy := range hc.proxies {
++	for _, proxy := range proxies {
+ 		// skip proxies that do not require health check
+ 		if filterReg != nil {
+@@ -206,5 +215,5 @@ func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint,
+ 		ctx:            ctx,
+ 		ctxCancel:      cancel,
+-		proxies:        proxies,
++		batch:          atomic.NewTypedValue(newCheckBatch(proxies)),
+ 		url:            url,
+ 		timeout:        time.Duration(timeout) * time.Millisecond,
+@@ -213,5 +222,4 @@ func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint,
+ 		lazy:           lazy,
+ 		expectedStatus: expectedStatus,
+-		singleDo:       singledo.NewSingle[struct{}](time.Second),
+ 	}
+ }
+diff --git a/adapter/provider/provider.go b/adapter/provider/provider.go
+index fa7d56b..14b5a8e 100755
+--- a/adapter/provider/provider.go
++++ b/adapter/provider/provider.go
+@@ -97,4 +97,22 @@ func (bp *baseProvider) HealthCheckURL() string {
+ }
+ 
++// PickProbe returns the native probe for this URL. The provider's own
++// criterion wins when a group shares that URL.
++func (bp *baseProvider) PickProbe(url string) (utils.IntRanges[uint16], time.Duration, bool) {
++	hc := bp.healthCheck
++	if url == "" || !hc.auto() {
++		return nil, 0, false
++	}
++	if url == hc.url {
++		return hc.expectedStatus, hc.timeout, true
++	}
++	hc.mu.Lock()
++	defer hc.mu.Unlock()
++	if extra := hc.extra[url]; extra != nil {
++		return extra.expectedStatus, hc.timeout, true
++	}
++	return nil, 0, false
++}
++
+ func (bp *baseProvider) RegisterHealthCheckTask(url string, expectedStatus utils.IntRanges[uint16], filter string, interval uint) {
+ 	bp.healthCheck.registerHealthCheckTask(url, expectedStatus, filter, interval)
+@@ -452,4 +470,5 @@ func NewProxiesParser(pdName string, tunnel C.Tunnel, filter string, excludeFilt
+ 				}
+ 
++				proxy.(*adapter.Proxy).SetProviderPickIdentity(mapping)
+ 				proxiesSet[name] = struct{}{}
+ 				proxies = append(proxies, proxy)
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+index e1e953a..a5a69c0 100755
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -83,4 +83,10 @@ func ParseWithBytes(buf []byte) (*config.Config, error) {
+ // ApplyConfig dispatch configure to all parts without ExternalController
+ func ApplyConfig(cfg *config.Config, force bool) {
++	ApplyConfigWithProviderPicks(cfg, force, nil)
++}
++
++// ApplyConfigWithProviderPicks runs the host's selection transfer after the
++// candidate provider members and manual pins are known and before OnRunning.
++func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks func()) {
+ 	mux.Lock()
+ 	defer mux.Unlock()
+@@ -115,4 +121,7 @@ func ApplyConfig(cfg *config.Config, force bool) {
+ 	loadProvider(cfg.Providers)
+ 	updateProfile(cfg)
++	if restorePicks != nil {
++		restorePicks()
++	}
+ 	loadProvider(cfg.RuleProviders)
+ 	runtime.GC()
