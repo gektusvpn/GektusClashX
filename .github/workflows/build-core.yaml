@@ -94,6 +94,13 @@ jobs:
             -tags="with_gvisor,cmfa" \
             -o "../GektusClashCore-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.ext }}"
 
+      - name: Remove dependency workspace
+        if: ${{ always() && steps.dependency-patches.outputs.workspace != '' }}
+        shell: pwsh
+        env:
+          PATCHED_GO_WORK: ${{ steps.dependency-patches.outputs.workspace }}
+        run: Remove-Item -LiteralPath (Split-Path -Parent $env:PATCHED_GO_WORK) -Recurse -Force
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

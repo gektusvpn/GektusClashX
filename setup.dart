@@ -274,7 +274,6 @@ class Build {
     required String coreVersion,
     Arch? arch,
   }) async {
-    final isLib = mode == Mode.lib;
     final workspace = await Process.run(
       "go",
       ["run", "./deppatches"],
@@ -285,7 +284,35 @@ class Build {
       throw StateError("Dependency patches failed: ${workspace.stderr}");
     }
     final goWork = workspace.stdout.toString().trim();
+    final workspaceFile = File(goWork);
+    final workspaceDirectory = workspaceFile.parent;
+    if (basename(goWork) != "go.work" ||
+        !basename(workspaceDirectory.path).startsWith("gektus-go-work-") ||
+        !workspaceFile.existsSync()) {
+      throw StateError(
+          "Dependency patch preparer returned an invalid workspace");
+    }
+    try {
+      return await _buildCoreWithWorkspace(
+        mode: mode,
+        target: target,
+        coreVersion: coreVersion,
+        arch: arch,
+        goWork: goWork,
+      );
+    } finally {
+      await workspaceDirectory.delete(recursive: true);
+    }
+  }
 
+  static Future<List<String>> _buildCoreWithWorkspace({
+    required Mode mode,
+    required Target target,
+    required String coreVersion,
+    required Arch? arch,
+    required String goWork,
+  }) async {
+    final isLib = mode == Mode.lib;
     final items = buildItems
         .where(
           (element) =>

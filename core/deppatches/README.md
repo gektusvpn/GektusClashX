@@ -1,7 +1,7 @@
 # Local dependency fixes
 
-The build uses the pinned upstream module versions and applies two source
-patches in a temporary Go workspace. The patches contain only differences.
+The build uses the pinned upstream module versions and applies source patches
+in a temporary Go workspace. The patches contain only differences.
 The module copies in the workspace include the original licenses and notices.
 
 | Module | Upstream commit | License |
@@ -10,16 +10,26 @@ The module copies in the workspace include the original licenses and notices.
 | sing-tun v0.4.29 | `e454d9c11e5a41ee348dd22fda93e9bb441ea2d8` | GPL-3.0 |
 
 The preparer requires Git and the project's Go toolchain. It checks the
-selected versions and Go module checksums, copies the modules from the Go
-module cache, and applies the patches to the copies. It prints the path to
-the generated `go.work`. The build via `setup.dart` and the standalone core
-workflow both select that workspace.
+selected versions and checksums, verifies the extracted cached contents,
+and applies the patches to private copies. It prints the path to the generated
+`go.work`. The sibling `patch-manifest.txt` records module checksums and
+the SHA-256 of each applied patch. Preparation fails if source verification
+or patch application fails.
+
+`setup.dart` and the standalone core workflow both create and clean up their
+own workspace. The Makefile and application workflow use `setup.dart`.
+Android Gradle packages prebuilt libraries from `libclash/android` in both
+debug and release. Before invoking Gradle or `flutter build apk` directly,
+regenerate those libraries with `dart setup.dart android --out core`.
+Use `go version -m` on the built core to check its Mihomo and sing-tun workspace
+replacements. Run parallel ABI builds in distinct output directories.
 
 For direct Go testing on Linux or macOS, run from `core`:
 
 ```sh
 GOWORK=off go mod verify
 workspace=$(GOWORK=off go run ./deppatches) || exit 1
+trap 'rm -rf -- "$(dirname "$workspace")"' EXIT
 GOWORK="$workspace" go test ./...
 GOWORK="$workspace" go test -race -tags=with_gvisor ./...
 GOWORK="$workspace" go test -race -count=25 -run '^TestDNSDuringConfigReload$' .
@@ -27,7 +37,7 @@ GOWORK="$workspace" go test -race -count=25 -run '^TestDNSDuringConfigReload$' .
 
 The Linux test for the second TCP bind covers `system` and, with `with_gvisor`,
 `mixed`. The tests use loopback sockets and a synthetic DNS configuration.
-The generated workspace and copies can be removed after use.
+Direct `go build` and `go test` in `core` need the prepared workspace.
 
 When updating either module, review the corresponding upstream files and
 remove the patch if upstream includes the fix. Otherwise rebase the patch,

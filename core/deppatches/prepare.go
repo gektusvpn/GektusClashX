@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -11,15 +12,18 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/sumdb/dirhash"
 )
 
 type dependency struct {
 	path, version, sum string
+	extraPatches       []string
 }
 
 var pinned = []dependency{
-	{"github.com/metacubex/mihomo", "v1.19.34", "h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno="},
-	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs="},
+	{"github.com/metacubex/mihomo", "v1.19.34", "h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno=", nil},
+	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=", nil},
 }
 
 func main() {
@@ -51,16 +55,20 @@ func prepare() (string, error) {
 	if err := goWork(dir, "init", core); err != nil {
 		return "", err
 	}
+	var manifest strings.Builder
 	for _, dep := range pinned {
-		if err := prepareDependency(dir, dep); err != nil {
+		if err := prepareDependency(dir, dep, &manifest); err != nil {
 			return "", fmt.Errorf("%s: %w", dep.path, err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "patch-manifest.txt"), []byte(manifest.String()), 0600); err != nil {
+		return "", err
 	}
 	keep = true
 	return output, nil
 }
 
-func prepareDependency(dir string, dep dependency) error {
+func prepareDependency(dir string, dep dependency, manifest *strings.Builder) error {
 	var selected struct {
 		Version string
 		Replace *json.RawMessage
@@ -80,26 +88,44 @@ func prepareDependency(dir string, dep dependency) error {
 		return fmt.Errorf("unexpected module checksum or directory")
 	}
 
-	name := filepath.Base(dep.path)
-	patch, err := os.ReadFile(filepath.Join("deppatches", name+"-"+dep.version+".patch"))
+	sum, err := dirhash.HashDir(module.Dir, dep.path+"@"+dep.version, dirhash.Hash1)
 	if err != nil {
 		return err
 	}
+	if sum != dep.sum {
+		return fmt.Errorf("cached module contents do not match pinned checksum")
+	}
+	fmt.Fprintf(manifest, "%s %s %s\n", dep.path, dep.version, sum)
+	name := filepath.Base(dep.path)
 	destination := filepath.Join(dir, name)
 	if err := copyModule(module.Dir, destination); err != nil {
 		return err
 	}
 
+	for _, patchName := range append([]string{name + "-" + dep.version + ".patch"}, dep.extraPatches...) {
+		patch, err := os.ReadFile(filepath.Join("deppatches", patchName))
+		if err != nil {
+			return err
+		}
+		if err := applyPatch(dir, destination, patch); err != nil {
+			return fmt.Errorf("%s: %w", patchName, err)
+		}
+		fmt.Fprintf(manifest, "  %x  %s\n", sha256.Sum256(patch), patchName)
+	}
+	return goWork(dir, "edit", "-replace="+dep.path+"@"+dep.version+"="+destination, "go.work")
+}
+
+func applyPatch(workspace, destination string, patch []byte) error {
 	// Work on the copied files. Stop Git discovering the checkout when TMPDIR
 	// resides inside it. No files in the selected module directory are edited.
 	apply := exec.Command("git", "apply", "--whitespace=nowarn", "-")
 	apply.Dir = destination
-	apply.Env = append(os.Environ(), "GIT_CEILING_DIRECTORIES="+dir)
+	apply.Env = append(os.Environ(), "GIT_CEILING_DIRECTORIES="+workspace)
 	apply.Stdin = bytes.NewReader(patch)
 	if output, err := apply.CombinedOutput(); err != nil {
 		return fmt.Errorf("git apply: %w: %s", err, output)
 	}
-	return goWork(dir, "edit", "-replace="+dep.path+"@"+dep.version+"="+destination, "go.work")
+	return nil
 }
 
 func copyModule(source, destination string) error {
