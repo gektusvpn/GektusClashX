@@ -50,6 +50,33 @@ the group next selects a route. Unchanged responses retain Mihomo's original
 objects and history. Changed lists get their own native health-check batch
 with the existing interval, timeout and lazy policy.
 
+## GEO updates
+
+The GEO patch shares one installer between manual, controller, scheduled and
+first-use downloads. It streams through Mihomo's HTTP transport, validates a
+staging file next to the destination, and commits only while the source and
+confirmed GEO requirements still match. A failed first-use repair preserves
+the existing file. Each file commits independently.
+
+DAT validation walks protobuf categories and validates CIDRs or domain
+records. It checks categories in the confirmed profile's routing rules,
+sub-rules and DNS matchers. Independently loaded classical rule-providers
+and the availability of data for a particular attribute or country in an
+MMDB are outside that category check. MMDB validation uses MaxMind's tree
+and record verifier and checks the expected database role. Limits are
+256 MiB per file, 32 MiB per DAT category and 524,288 records per category.
+
+Unix replacement uses an atomic same-directory rename, file synchronization
+and best-effort directory synchronization. Windows uses a write-through
+replacement and reports a busy destination if Windows refuses to replace an
+active mmap. On Unix the candidate is opened before rename and the same mapping
+is published afterwards. An open failure preserves the previous file for a
+cold start. MMDB reader locks drain in-flight lookups before closing the old
+mapping. DAT matcher caches are invalidated after replacement. Existing
+GEOIP and GEOSITE rules, including DNS rules that look up these matchers on
+each call, use the new data on the next match. An already obtained matcher
+remains a snapshot. GEO updates leave proxy groups and VPN state alone.
+
 When updating either module, review the corresponding upstream files and
 remove the patch if upstream includes the fix. Otherwise rebase the patch,
 update the pinned version and checksum in `prepare.go`, and repeat the race

@@ -20,6 +20,7 @@ import (
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/common/observable"
 	"github.com/metacubex/mihomo/common/utils"
+	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/mmdb"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/component/updater"
@@ -808,6 +809,8 @@ func handleUpdateGeoData(geoType string, geoName string, fn func(value string)) 
 			err = updater.UpdateGeoIp()
 		case "GeoSite":
 			err = updater.UpdateGeoSite()
+		default:
+			err = fmt.Errorf("unsupported GEO database type")
 		}
 		if err != nil {
 			fn(err.Error())
@@ -905,7 +908,7 @@ func handleGetCountryCode(ip string, fn func(value string)) {
 		// Look up under runLock, release, then call fn (a JNI upcall) outside the
 		// lock to avoid a re-entrant deadlock through the JVM callback.
 		runLock.Lock()
-		codes := mmdb.IPInstance().LookupCode(net.ParseIP(ip))
+		codes := mmdb.LookupCode(net.ParseIP(ip))
 		runLock.Unlock()
 		if len(codes) == 0 {
 			fn("")
@@ -1111,6 +1114,7 @@ func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
 
 	runLock.Lock()
 	defer runLock.Unlock()
+	defer geodata.LockProfileChange()()
 	next, err := decodeCoreState(stateJSON)
 	if err != nil {
 		return fmt.Sprintf("invalid saved VPN state: %v", err)

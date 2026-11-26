@@ -1,0 +1,1905 @@
+diff --git a/component/geodata/geodata.go b/component/geodata/geodata.go
+index a6ef146..4eed59f 100755
+--- a/component/geodata/geodata.go
++++ b/component/geodata/geodata.go
+@@ -3,4 +3,5 @@ package geodata
+ import (
+ 	"fmt"
++	"path/filepath"
+ 
+ 	"github.com/metacubex/mihomo/component/geodata/router"
+@@ -13,9 +14,9 @@ type loader struct {
+ 
+ func (l *loader) LoadGeoSite(list string) ([]*router.Domain, error) {
+-	return l.LoadSiteByPath(C.GeositeName, list)
++	return l.LoadSiteByPath(filepath.Base(C.Path.GeoSite()), list)
+ }
+ 
+ func (l *loader) LoadGeoIP(country string) ([]*router.CIDR, error) {
+-	return l.LoadIPByPath(C.GeoipName, country)
++	return l.LoadIPByPath(filepath.Base(C.Path.GeoIP()), country)
+ }
+ 
+diff --git a/component/geodata/init.go b/component/geodata/init.go
+index 7b87844..8ed2488 100755
+--- a/component/geodata/init.go
++++ b/component/geodata/init.go
+@@ -3,191 +3,75 @@ package geodata
+ import (
+ 	"context"
+-	"fmt"
+-	"io"
+-	"os"
+ 	"sync"
+-	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/atomic"
+-	mihomoHttp "github.com/metacubex/mihomo/component/http"
+-	"github.com/metacubex/mihomo/component/mmdb"
+-	C "github.com/metacubex/mihomo/constant"
+-	"github.com/metacubex/mihomo/log"
+-
+-	"github.com/metacubex/http"
+ )
+ 
+ var (
+-	initGeoSite bool
+-	initGeoIP   int
+-	initASN     bool
+-
+-	initGeoSiteMutex sync.Mutex
+-	initGeoIPMutex   sync.Mutex
+-	initASNMutex     sync.Mutex
+-
+ 	geoIpEnable   atomic.Bool
+ 	geoSiteEnable atomic.Bool
+ 	asnEnable     atomic.Bool
+-
+-	geoIpUrl   string
+-	mmdbUrl    string
+-	geoSiteUrl string
+-	asnUrl     string
++	initialized   [fileKinds]struct {
++		sync.Mutex
++		path string
++	}
+ )
+ 
+-func GeoIpUrl() string {
+-	return geoIpUrl
+-}
+-
+-func SetGeoIpUrl(url string) {
+-	geoIpUrl = url
+-}
+-
+-func MmdbUrl() string {
+-	return mmdbUrl
+-}
+-
+-func SetMmdbUrl(url string) {
+-	mmdbUrl = url
+-}
+-
+-func GeoSiteUrl() string {
+-	return geoSiteUrl
+-}
+-
+-func SetGeoSiteUrl(url string) {
+-	geoSiteUrl = url
+-}
+-
+-func ASNUrl() string {
+-	return asnUrl
+-}
+-
+-func SetASNUrl(url string) {
+-	asnUrl = url
+-}
+-
+-func downloadToPath(url string, path string) (err error) {
+-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*90)
+-	defer cancel()
+-	resp, err := mihomoHttp.HttpRequest(ctx, url, http.MethodGet, nil, nil)
+-	if err != nil {
+-		return
++func GeoIpUrl() string         { return geoURL(GeoIPFile) }
++func SetGeoIpUrl(url string)   { setGeoURL(GeoIPFile, url) }
++func GeoSiteUrl() string       { return geoURL(GeoSiteFile) }
++func SetGeoSiteUrl(url string) { setGeoURL(GeoSiteFile, url) }
++func MmdbUrl() string          { return geoURL(CountryFile) }
++func SetMmdbUrl(url string)    { setGeoURL(CountryFile, url) }
++func ASNUrl() string           { return geoURL(ASNFile) }
++func SetASNUrl(url string)     { setGeoURL(ASNFile, url) }
++
++func initFile(kind FileKind, category string) error {
++	state := &initialized[kind]
++	state.Lock()
++	defer state.Unlock()
++	path := geoFiles[kind].path()
++	if path != "" && path == state.path {
++		return nil
+ 	}
+-	defer resp.Body.Close()
+-
+-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
+-	if err != nil {
++	if err := installGeo(context.Background(), kind, true, category); err != nil {
+ 		return err
+ 	}
+-	defer f.Close()
+-	_, err = io.Copy(f, resp.Body)
+-
+-	return err
++	state.path = path
++	return nil
+ }
+ 
+-func InitGeoSite() error {
+-	geoSiteEnable.Store(true)
+-	initGeoSiteMutex.Lock()
+-	defer initGeoSiteMutex.Unlock()
+-	if _, err := os.Stat(C.Path.GeoSite()); os.IsNotExist(err) {
+-		log.Infoln("Can't find GeoSite.dat, start download")
+-		if err := downloadToPath(GeoSiteUrl(), C.Path.GeoSite()); err != nil {
+-			return fmt.Errorf("can't download GeoSite.dat: %s", err.Error())
+-		}
+-		log.Infoln("Download GeoSite.dat finish")
+-		initGeoSite = false
++func firstCategory(categories []string) string {
++	if len(categories) == 0 {
++		return ""
+ 	}
+-	if !initGeoSite {
+-		if err := Verify(C.GeositeName); err != nil {
+-			log.Warnln("GeoSite.dat invalid, remove and download: %s", err)
+-			if err := os.Remove(C.Path.GeoSite()); err != nil {
+-				return fmt.Errorf("can't remove invalid GeoSite.dat: %s", err.Error())
+-			}
+-			if err := downloadToPath(GeoSiteUrl(), C.Path.GeoSite()); err != nil {
+-				return fmt.Errorf("can't download GeoSite.dat: %s", err.Error())
+-			}
+-		}
+-		initGeoSite = true
++	return categories[0]
++}
++
++func InitGeoSite(categories ...string) error {
++	if err := initFile(GeoSiteFile, firstCategory(categories)); err != nil {
++		return err
+ 	}
++	geoSiteEnable.Store(true)
+ 	return nil
+ }
+ 
+-func InitGeoIP() error {
+-	geoIpEnable.Store(true)
+-	initGeoIPMutex.Lock()
+-	defer initGeoIPMutex.Unlock()
++func InitGeoIP(categories ...string) error {
++	kind := CountryFile
+ 	if GeodataMode() {
+-		if _, err := os.Stat(C.Path.GeoIP()); os.IsNotExist(err) {
+-			log.Infoln("Can't find GeoIP.dat, start download")
+-			if err := downloadToPath(GeoIpUrl(), C.Path.GeoIP()); err != nil {
+-				return fmt.Errorf("can't download GeoIP.dat: %s", err.Error())
+-			}
+-			log.Infoln("Download GeoIP.dat finish")
+-			initGeoIP = 0
+-		}
+-
+-		if initGeoIP != 1 {
+-			if err := Verify(C.GeoipName); err != nil {
+-				log.Warnln("GeoIP.dat invalid, remove and download: %s", err)
+-				if err := os.Remove(C.Path.GeoIP()); err != nil {
+-					return fmt.Errorf("can't remove invalid GeoIP.dat: %s", err.Error())
+-				}
+-				if err := downloadToPath(GeoIpUrl(), C.Path.GeoIP()); err != nil {
+-					return fmt.Errorf("can't download GeoIP.dat: %s", err.Error())
+-				}
+-			}
+-			initGeoIP = 1
+-		}
+-		return nil
+-	}
+-
+-	if _, err := os.Stat(C.Path.MMDB()); os.IsNotExist(err) {
+-		log.Infoln("Can't find MMDB, start download")
+-		if err := downloadToPath(MmdbUrl(), C.Path.MMDB()); err != nil {
+-			return fmt.Errorf("can't download MMDB: %s", err.Error())
+-		}
++		kind = GeoIPFile
+ 	}
+-
+-	if initGeoIP != 2 {
+-		if !mmdb.Verify(C.Path.MMDB()) {
+-			log.Warnln("MMDB invalid, remove and download")
+-			if err := os.Remove(C.Path.MMDB()); err != nil {
+-				return fmt.Errorf("can't remove invalid MMDB: %s", err.Error())
+-			}
+-			if err := downloadToPath(MmdbUrl(), C.Path.MMDB()); err != nil {
+-				return fmt.Errorf("can't download MMDB: %s", err.Error())
+-			}
+-		}
+-		initGeoIP = 2
++	if err := initFile(kind, firstCategory(categories)); err != nil {
++		return err
+ 	}
++	geoIpEnable.Store(true)
+ 	return nil
+ }
+ 
+ func InitASN() error {
+-	asnEnable.Store(true)
+-	initASNMutex.Lock()
+-	defer initASNMutex.Unlock()
+-	if _, err := os.Stat(C.Path.ASN()); os.IsNotExist(err) {
+-		log.Infoln("Can't find ASN.mmdb, start download")
+-		if err := downloadToPath(ASNUrl(), C.Path.ASN()); err != nil {
+-			return fmt.Errorf("can't download ASN.mmdb: %s", err.Error())
+-		}
+-		log.Infoln("Download ASN.mmdb finish")
+-		initASN = false
+-	}
+-	if !initASN {
+-		if !mmdb.Verify(C.Path.ASN()) {
+-			log.Warnln("ASN invalid, remove and download")
+-			if err := os.Remove(C.Path.ASN()); err != nil {
+-				return fmt.Errorf("can't remove invalid ASN: %s", err.Error())
+-			}
+-			if err := downloadToPath(ASNUrl(), C.Path.ASN()); err != nil {
+-				return fmt.Errorf("can't download ASN: %s", err.Error())
+-			}
+-		}
+-		initASN = true
++	if err := initFile(ASNFile, ""); err != nil {
++		return err
+ 	}
++	asnEnable.Store(true)
+ 	return nil
+ }
+diff --git a/component/geodata/install.go b/component/geodata/install.go
+new file mode 100644
+index 0000000..f9c315f
+--- /dev/null
++++ b/component/geodata/install.go
+@@ -0,0 +1,479 @@
++package geodata
++
++import (
++	"bufio"
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/binary"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"path/filepath"
++	"regexp"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/component/geodata/router"
++	mihomoHTTP "github.com/metacubex/mihomo/component/http"
++	"github.com/metacubex/mihomo/component/mmdb"
++	C "github.com/metacubex/mihomo/constant"
++
++	"github.com/metacubex/http"
++	"github.com/oschwald/maxminddb-golang"
++	"google.golang.org/protobuf/encoding/protowire"
++	"google.golang.org/protobuf/proto"
++)
++
++type FileKind uint8
++
++const (
++	GeoIPFile FileKind = iota
++	GeoSiteFile
++	CountryFile
++	ASNFile
++	fileKinds
++)
++
++const (
++	maxGeoBytes         = 256 << 20
++	maxGeoCategoryBytes = 32 << 20
++)
++
++var geoFiles = [fileKinds]struct {
++	name string
++	path func() string
++}{
++	{"GeoIP.dat", C.Path.GeoIP}, {"GeoSite.dat", C.Path.GeoSite},
++	{"Country MMDB", C.Path.MMDB}, {"ASN.mmdb", C.Path.ASN},
++}
++var fileLocks [fileKinds]sync.Mutex
++var profileChange sync.RWMutex
++
++// LockProfileChange protects the window in which a candidate checks GEO
++// categories but its requirements have not yet been published.
++func LockProfileChange() func() {
++	profileChange.Lock()
++	return profileChange.Unlock
++}
++
++type Requirements struct{ IP, Site []string }
++
++type geoSources struct {
++	mode   bool
++	urls   [fileKinds]string
++	paths  [fileKinds]string
++	needed Requirements
++}
++
++var sourceState struct {
++	sync.Mutex
++	parsing   [fileKinds]string
++	confirmed geoSources
++	version   uint64
++}
++
++func geoURL(kind FileKind) string {
++	sourceState.Lock()
++	defer sourceState.Unlock()
++	return sourceState.parsing[kind]
++}
++
++func setGeoURL(kind FileKind, url string) {
++	sourceState.Lock()
++	defer sourceState.Unlock()
++	sourceState.parsing[kind] = url
++}
++
++// PublishSources is called only when a parsed configuration has been applied.
++func PublishSources(needed Requirements) {
++	sourceState.Lock()
++	defer sourceState.Unlock()
++	next := geoSources{urls: sourceState.parsing, needed: needed, mode: GeodataMode()}
++	for kind, file := range geoFiles {
++		next.paths[kind] = file.path()
++	}
++	if sourceState.confirmed.mode != next.mode || sourceState.confirmed.urls != next.urls || sourceState.confirmed.paths != next.paths ||
++		!slices.Equal(sourceState.confirmed.needed.IP, needed.IP) || !slices.Equal(sourceState.confirmed.needed.Site, needed.Site) {
++		sourceState.version++
++		sourceState.confirmed = next
++	}
++}
++
++// Scheduled updates must ignore the mode temporarily used by the parser.
++func ConfirmedGeodataMode() bool {
++	sourceState.Lock()
++	defer sourceState.Unlock()
++	return sourceState.confirmed.mode
++}
++
++func InvalidateSources() {
++	sourceState.Lock()
++	defer sourceState.Unlock()
++	sourceState.version++
++	sourceState.confirmed = geoSources{}
++}
++
++// UpdateGeoFile is the shared manual, controller and scheduled update path.
++func UpdateGeoFile(ctx context.Context, kind FileKind) error {
++	return installGeo(ctx, kind, false, "")
++}
++
++func installGeo(ctx context.Context, kind FileKind, initial bool, category string) error {
++	sourceState.Lock()
++	sources, version := sourceState.confirmed, sourceState.version
++	if initial {
++		sources.urls[kind] = sourceState.parsing[kind]
++		sources.paths[kind] = geoFiles[kind].path()
++	}
++	sourceState.Unlock()
++	path := sources.paths[kind]
++	if path == "" {
++		return fmt.Errorf("%s: GEO source has not been configured", geoFiles[kind].name)
++	}
++
++	if initial {
++		if validateGeo(path, kind, nil) == nil {
++			return nil
++		}
++		if !fileLocks[kind].TryLock() {
++			return errors.New("GEO database update in progress")
++		}
++	} else {
++		fileLocks[kind].Lock()
++	}
++	defer fileLocks[kind].Unlock()
++	if err := ctx.Err(); err != nil {
++		return err
++	}
++	sourceState.Lock()
++	currentVersion := sourceState.version
++	sourceState.Unlock()
++	if version != currentVersion {
++		return errors.New("GEO configuration changed before download")
++	}
++	if sources.urls[kind] == "" {
++		return fmt.Errorf("%s: missing GEO download URL", geoFiles[kind].name)
++	}
++	var needed []string
++	switch kind {
++	case GeoIPFile:
++		needed = sources.needed.IP
++	case GeoSiteFile:
++		needed = sources.needed.Site
++	}
++	if initial && category != "" {
++		needed = append(slices.Clone(needed), category)
++	}
++	commit := func(candidate string, identical bool) error {
++		if !initial {
++			if !profileChange.TryRLock() {
++				return errors.New("profile changing during GEO download")
++			}
++			defer profileChange.RUnlock()
++		}
++		sourceState.Lock()
++		defer sourceState.Unlock()
++		if err := ctx.Err(); err != nil {
++			return err
++		}
++		if version != sourceState.version {
++			return errors.New("GEO configuration changed during download")
++		}
++		if identical {
++			return nil
++		}
++		replace := func() error { return replaceGeo(candidate, path) }
++		switch kind {
++		case CountryFile:
++			return mmdb.ReplaceIP(candidate, replace)
++		case ASNFile:
++			return mmdb.ReplaceASN(candidate, replace)
++		}
++		if err := replace(); err != nil {
++			return fmt.Errorf("replace database: %w", err)
++		}
++		if kind == GeoIPFile {
++			ClearGeoIPCache()
++		} else {
++			ClearGeoSiteCache()
++		}
++		return nil
++	}
++	if err := downloadGeo(ctx, sources.urls[kind], path, maxGeoBytes, func(candidate string) error {
++		return validateGeo(candidate, kind, needed)
++	}, commit); err != nil {
++		return fmt.Errorf("%s: %w", geoFiles[kind].name, err)
++	}
++	return nil
++}
++
++func downloadGeo(ctx context.Context, url, path string, limit int64, validate func(string) error, commit func(string, bool) error) error {
++	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
++	defer cancel()
++	resp, err := mihomoHTTP.HttpRequest(ctx, url, http.MethodGet, nil, nil)
++	if err != nil {
++		// Request errors can contain private URLs and credentials.
++		switch {
++		case errors.Is(err, context.Canceled):
++			return context.Canceled
++		case errors.Is(err, context.DeadlineExceeded):
++			return context.DeadlineExceeded
++		default:
++			return errors.New("GEO HTTP request failed")
++		}
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != http.StatusOK {
++		return fmt.Errorf("GEO HTTP status %d", resp.StatusCode)
++	}
++	if resp.ContentLength > limit || resp.ContentLength == 0 {
++		return errors.New("invalid GEO download size")
++	}
++
++	dir, base := filepath.Dir(path), filepath.Base(path)
++	prefix := "." + base + ".geo-"
++	// A terminated process may leave a staging file. Leave recent files
++	// alone, including files created by a different process.
++	if entries, err := os.ReadDir(dir); err == nil {
++		for _, entry := range entries {
++			if !entry.IsDir() && strings.HasPrefix(entry.Name(), prefix) {
++				if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > 24*time.Hour {
++					_ = os.Remove(filepath.Join(dir, entry.Name()))
++				}
++			}
++		}
++	}
++	file, err := os.CreateTemp(dir, prefix+"*")
++	if err != nil {
++		return fmt.Errorf("create GEO staging file: %w", err)
++	}
++	defer os.Remove(file.Name())
++	hash := sha256.New()
++	n, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, limit+1))
++	if err == nil && (n == 0 || n > limit || (resp.ContentLength >= 0 && n != resp.ContentLength)) {
++		err = errors.New("invalid GEO download size")
++	}
++	if err == nil {
++		err = file.Sync()
++	}
++	if closeErr := file.Close(); err == nil {
++		err = closeErr
++	}
++	if err != nil {
++		return fmt.Errorf("write GEO staging file: %w", err)
++	}
++	if err := validate(file.Name()); err != nil {
++		return fmt.Errorf("validate GEO candidate: %w", err)
++	}
++	if err := ctx.Err(); err != nil {
++		return err
++	}
++	return commit(file.Name(), sameGeoFile(path, n, hash.Sum(nil)))
++}
++
++func sameGeoFile(path string, size int64, digest []byte) bool {
++	file, err := os.Open(path)
++	if err != nil {
++		return false
++	}
++	defer file.Close()
++	info, err := file.Stat()
++	if err != nil || !info.Mode().IsRegular() || info.Size() != size {
++		return false
++	}
++	hash := sha256.New()
++	n, err := io.Copy(hash, io.LimitReader(file, size+1))
++	return err == nil && n == size && bytes.Equal(hash.Sum(nil), digest)
++}
++
++func validateGeo(path string, kind FileKind, needed []string) error {
++	info, err := os.Stat(path)
++	if err != nil {
++		return err
++	}
++	if !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > maxGeoBytes {
++		return errors.New("invalid GEO file size or type")
++	}
++	if kind == CountryFile || kind == ASNFile {
++		return validateMMDB(path, kind)
++	}
++	return validateDAT(path, kind, needed)
++}
++
++func validateMMDB(path string, kind FileKind) (err error) {
++	defer func() {
++		if recover() != nil {
++			err = errors.New("invalid MMDB structure")
++		}
++	}()
++	reader, err := maxminddb.Open(path)
++	if err != nil {
++		return errors.New("invalid MMDB structure")
++	}
++	defer reader.Close()
++	typ := reader.Metadata.DatabaseType
++	if kind == ASNFile {
++		switch typ {
++		case "GeoLite2-ASN", "DBIP-ASN-Lite (compat=GeoLite2-ASN)", "ipinfo generic_asn_free.mmdb":
++		default:
++			return errors.New("MMDB is not a supported ASN database")
++		}
++	}
++	if reader.Metadata.NodeCount == 0 {
++		return errors.New("empty MMDB search tree")
++	}
++	if err := reader.Verify(); err != nil {
++		return errors.New("invalid MMDB tree or record encoding")
++	}
++	if kind == CountryFile && !isCountryDatabase(reader, typ) {
++		return errors.New("MMDB is not a supported country database")
++	}
++	return nil
++}
++
++func isCountryDatabase(reader *maxminddb.Reader, typ string) bool {
++	lower := strings.ToLower(typ)
++	if strings.Contains(lower, "asn") {
++		return false
++	}
++	if typ == "Meta-geoip0" || typ == "sing-geoip" || typ == "GeoIP2-Enterprise" ||
++		strings.Contains(lower, "country") || strings.Contains(lower, "city") {
++		return true
++	}
++	// Custom labels can use the standard country record schema.
++	networks := reader.Networks()
++	for i := 0; i < 256 && networks.Next(); i++ {
++		var record struct {
++			Country struct {
++				Code string `maxminddb:"iso_code"`
++			} `maxminddb:"country"`
++		}
++		if _, err := networks.Network(&record); err != nil {
++			return false
++		}
++		if len(record.Country.Code) == 2 {
++			return true
++		}
++	}
++	return false
++}
++
++// V2Ray's DAT format is a stream of repeated, length-delimited protobuf
++// entries. Decode one category at a time instead of building the full tree.
++func validateDAT(path string, kind FileKind, needed []string) error {
++	file, err := os.Open(path)
++	if err != nil {
++		return err
++	}
++	defer file.Close()
++	r := bufio.NewReader(file)
++	missing := make(map[string]bool, len(needed))
++	for _, category := range needed {
++		category = strings.TrimSpace(strings.SplitN(strings.TrimPrefix(strings.ToLower(category), "!"), "@", 2)[0])
++		if category != "" && !(kind == GeoIPFile && category == "lan") {
++			missing[category] = true
++		}
++	}
++	var data []byte
++	count := 0
++	for {
++		tag, err := r.ReadByte()
++		if err == io.EOF {
++			break
++		}
++		if err != nil || tag != 0x0a {
++			return errors.New("invalid GEO protobuf list")
++		}
++		length, err := binary.ReadUvarint(r)
++		if err != nil || length == 0 || length > maxGeoCategoryBytes {
++			return errors.New("invalid GEO category size")
++		}
++		if cap(data) < int(length) {
++			data = make([]byte, int(length))
++		} else {
++			data = data[:int(length)]
++		}
++		if _, err := io.ReadFull(r, data); err != nil {
++			return err
++		}
++		if err := boundGeoRecords(data); err != nil {
++			return err
++		}
++		var name string
++		if kind == GeoIPFile {
++			var entry router.GeoIP
++			if proto.Unmarshal(data, &entry) != nil || len(entry.Cidr) == 0 {
++				return errors.New("invalid GeoIP category")
++			}
++			for _, cidr := range entry.Cidr {
++				if (len(cidr.Ip) != 4 && len(cidr.Ip) != 16) || cidr.Prefix > uint32(8*len(cidr.Ip)) {
++					return errors.New("invalid GeoIP CIDR")
++				}
++			}
++			name = entry.CountryCode
++		} else {
++			var entry router.GeoSite
++			if proto.Unmarshal(data, &entry) != nil || len(entry.Domain) == 0 {
++				return errors.New("invalid GeoSite category")
++			}
++			for _, domain := range entry.Domain {
++				if domain.Value == "" || domain.Type < router.Domain_Plain || domain.Type > router.Domain_Full {
++					return errors.New("invalid GeoSite domain")
++				}
++				if domain.Type == router.Domain_Regex {
++					if _, err := regexp.Compile(domain.Value); err != nil {
++						return errors.New("invalid GeoSite regular expression")
++					}
++				}
++			}
++			name = entry.CountryCode
++		}
++		if strings.TrimSpace(name) == "" {
++			return errors.New("missing GEO category name")
++		}
++		delete(missing, strings.ToLower(name))
++		count++
++	}
++	if count == 0 {
++		return errors.New("empty GEO database")
++	}
++	if len(missing) > 0 {
++		names := make([]string, 0, len(missing))
++		for name := range missing {
++			names = append(names, name)
++		}
++		slices.Sort(names)
++		return fmt.Errorf("missing required GEO categories: %s", strings.Join(names, ", "))
++	}
++	return nil
++}
++
++// Limit protobuf allocation amplification from a single category. Field 2
++// holds the repeated CIDR or domain records in both file types.
++func boundGeoRecords(data []byte) error {
++	const maxRecords = 1 << 19
++	count := 0
++	for len(data) > 0 {
++		num, typ, n := protowire.ConsumeTag(data)
++		if n < 0 {
++			return errors.New("invalid GEO category encoding")
++		}
++		data = data[n:]
++		n = protowire.ConsumeFieldValue(num, typ, data)
++		if n < 0 {
++			return errors.New("invalid GEO category encoding")
++		}
++		if num == 2 && typ == protowire.BytesType {
++			count++
++			if count > maxRecords {
++				return errors.New("too many records in GEO category")
++			}
++		}
++		data = data[n:]
++	}
++	return nil
++}
+diff --git a/component/geodata/install_test.go b/component/geodata/install_test.go
+new file mode 100644
+index 0000000..5212715
+--- /dev/null
++++ b/component/geodata/install_test.go
+@@ -0,0 +1,92 @@
++package geodata
++
++import (
++	"bytes"
++	"compress/gzip"
++	"context"
++	"errors"
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/metacubex/mihomo/component/geodata/router"
++	"google.golang.org/protobuf/proto"
++)
++
++func TestGeoStagingFailurePreservesTarget(t *testing.T) {
++	for _, scenario := range []string{"disk write", "replace", "chunked limit", "decompressed limit"} {
++		t.Run(scenario, func(t *testing.T) {
++			path := filepath.Join(t.TempDir(), "GeoSite.dat")
++			old := []byte("working")
++			if err := os.WriteFile(path, old, 0600); err != nil {
++				t.Fatal(err)
++			}
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++				if scenario == "decompressed limit" {
++					w.Header().Set("Content-Encoding", "gzip")
++					gzipWriter := gzip.NewWriter(w)
++					_, _ = gzipWriter.Write(bytes.Repeat([]byte{'a'}, 4096))
++					_ = gzipWriter.Close()
++					return
++				}
++				w.(http.Flusher).Flush()
++				_, _ = w.Write(bytes.Repeat([]byte{'a'}, 64))
++			}))
++			defer server.Close()
++			var validated, committed bool
++			validate := func(string) error { validated = true; return nil }
++			commit := func(string, bool) error { committed = true; return errors.New("injected replacement failure") }
++			staging := path
++			if scenario == "disk write" {
++				// A non-directory parent exercises a real staging-file error.
++				staging = filepath.Join(path, "unwritable")
++			}
++			var limit int64 = 1024
++			if scenario == "chunked limit" {
++				limit = 32
++			}
++			err := downloadGeo(context.Background(), server.URL, staging, limit, validate, commit)
++			if err == nil || validated != (scenario == "replace") || committed != (scenario == "replace") {
++				t.Fatalf("unexpected staging result: %v, validated=%t committed=%t", err, validated, committed)
++			}
++			data, err := os.ReadFile(path)
++			if err != nil || !bytes.Equal(data, old) {
++				t.Fatalf("lost previous file: %v", err)
++			}
++			entries, err := os.ReadDir(filepath.Dir(path))
++			if err != nil || len(entries) != 1 {
++				t.Fatalf("leftover staging files: %v", err)
++			}
++		})
++	}
++}
++
++func BenchmarkGeoDATValidation(b *testing.B) {
++	for _, count := range []int{1000, 10000, 100000} {
++		b.Run(fmt.Sprint(count), func(b *testing.B) {
++			entry := &router.GeoSite{CountryCode: "EXAMPLE"}
++			for i := 0; i < count; i++ {
++				entry.Domain = append(entry.Domain, &router.Domain{Type: router.Domain_Domain, Value: fmt.Sprintf("host-%d.example", i)})
++			}
++			data, err := proto.Marshal(&router.GeoSiteList{Entry: []*router.GeoSite{entry}})
++			if err != nil {
++				b.Fatal(err)
++			}
++			path := filepath.Join(b.TempDir(), "GeoSite.dat")
++			if err := os.WriteFile(path, data, 0600); err != nil {
++				b.Fatal(err)
++			}
++			b.ReportAllocs()
++			b.SetBytes(int64(len(data)))
++			b.ResetTimer()
++			for i := 0; i < b.N; i++ {
++				if err := validateGeo(path, GeoSiteFile, []string{"example"}); err != nil {
++					b.Fatal(err)
++				}
++			}
++		})
++	}
++}
+diff --git a/component/geodata/replace_unix.go b/component/geodata/replace_unix.go
+new file mode 100644
+index 0000000..1416a2d
+--- /dev/null
++++ b/component/geodata/replace_unix.go
+@@ -0,0 +1,21 @@
++//go:build !windows
++
++package geodata
++
++import (
++	"os"
++	"path/filepath"
++)
++
++func replaceGeo(candidate, target string) error {
++	if err := os.Rename(candidate, target); err != nil {
++		return err
++	}
++	// Rename has committed. Directory sync is best-effort and cannot turn
++	// this into a rejected update after readers can already see the file.
++	if dir, err := os.Open(filepath.Dir(target)); err == nil {
++		_ = dir.Sync()
++		_ = dir.Close()
++	}
++	return nil
++}
+diff --git a/component/geodata/replace_windows.go b/component/geodata/replace_windows.go
+new file mode 100644
+index 0000000..fcd9bc3
+--- /dev/null
++++ b/component/geodata/replace_windows.go
+@@ -0,0 +1,17 @@
++package geodata
++
++import "golang.org/x/sys/windows"
++
++func replaceGeo(candidate, target string) error {
++	src, err := windows.UTF16PtrFromString(candidate)
++	if err != nil {
++		return err
++	}
++	dst, err := windows.UTF16PtrFromString(target)
++	if err != nil {
++		return err
++	}
++	// A mapped file can deny replacement. Leave that file and its readers
++	// in place and report the failure instead of closing the active mapping.
++	return windows.MoveFileEx(src, dst, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
++}
+diff --git a/component/geodata/utils.go b/component/geodata/utils.go
+index ee7946a..9862269 100755
+--- a/component/geodata/utils.go
++++ b/component/geodata/utils.go
+@@ -3,4 +3,5 @@ package geodata
+ import (
+ 	"fmt"
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"strings"
+ 
+@@ -12,7 +13,7 @@ import (
+ 
+ var (
+-	geoMode        bool
+-	geoLoaderName  = "memconservative"
+-	geoSiteMatcher = "succinct"
++	geoMode        atomic.Bool
++	geoLoaderName  = atomic.NewTypedValue("memconservative")
++	geoSiteMatcher = atomic.NewTypedValue("succinct")
+ )
+ 
+@@ -20,17 +21,17 @@ var (
+ 
+ func GeodataMode() bool {
+-	return geoMode
++	return geoMode.Load()
+ }
+ 
+ func LoaderName() string {
+-	return geoLoaderName
++	return geoLoaderName.Load()
+ }
+ 
+ func SiteMatcherName() string {
+-	return geoSiteMatcher
++	return geoSiteMatcher.Load()
+ }
+ 
+ func SetGeodataMode(newGeodataMode bool) {
+-	geoMode = newGeodataMode
++	geoMode.Store(newGeodataMode)
+ }
+ 
+@@ -39,5 +40,5 @@ func SetLoader(newLoader string) {
+ 		newLoader = "memconservative"
+ 	}
+-	geoLoaderName = newLoader
++	geoLoaderName.Store(newLoader)
+ }
+ 
+@@ -45,7 +46,7 @@ func SetSiteMatcher(newMatcher string) {
+ 	switch newMatcher {
+ 	case "mph", "hybrid":
+-		geoSiteMatcher = "mph"
++		geoSiteMatcher.Store("mph")
+ 	default:
+-		geoSiteMatcher = "succinct"
++		geoSiteMatcher.Store("succinct")
+ 	}
+ }
+@@ -98,5 +99,5 @@ func LoadGeoSiteMatcher(countryCode string) (router.DomainMatcher, error) {
+ 		log.Infoln("Load GeoSite rule: %s", matcherName)
+ 		domains, err, shared := loadGeoSiteMatcherListSF.Do(listName, func() ([]*router.Domain, error) {
+-			geoLoader, err := GetGeoDataLoader(geoLoaderName)
++			geoLoader, err := GetGeoDataLoader(LoaderName())
+ 			if err != nil {
+ 				return nil, err
+@@ -135,5 +136,5 @@ func LoadGeoSiteMatcher(countryCode string) (router.DomainMatcher, error) {
+ 		mph：minimal perfect hash algorithm
+ 		*/
+-		if geoSiteMatcher == "mph" {
++		if SiteMatcherName() == "mph" {
+ 			return router.NewMphMatcherGroup(domains)
+ 		} else {
+@@ -170,5 +171,5 @@ func LoadGeoIPMatcher(country string) (router.IPMatcher, error) {
+ 	matcher, err, shared := loadGeoIPMatcherSF.Do(country, func() (router.IPMatcher, error) {
+ 		log.Infoln("Load GeoIP rule: %s", country)
+-		geoLoader, err := GetGeoDataLoader(geoLoaderName)
++		geoLoader, err := GetGeoDataLoader(LoaderName())
+ 		if err != nil {
+ 			return nil, err
+diff --git a/component/http/http.go b/component/http/http.go
+index af6ffea..7353981 100755
+--- a/component/http/http.go
++++ b/component/http/http.go
+@@ -10,4 +10,5 @@ import (
+ 	"time"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"github.com/metacubex/mihomo/component/ca"
+ 	"github.com/metacubex/mihomo/component/dialer"
+@@ -19,13 +20,13 @@ import (
+ 
+ var (
+-	ua string
++	ua = atomic.NewTypedValue("")
+ )
+ 
+ func UA() string {
+-	return ua
++	return ua.Load()
+ }
+ 
+ func SetUA(UA string) {
+-	ua = UA
++	ua.Store(UA)
+ }
+ 
+diff --git a/component/mmdb/mmdb.go b/component/mmdb/mmdb.go
+index 81644b0..67ebbe1 100755
+--- a/component/mmdb/mmdb.go
++++ b/component/mmdb/mmdb.go
+@@ -2,10 +2,11 @@ package mmdb
+ 
+ import (
++	"errors"
++	"net"
++	"runtime"
+ 	"sync"
+ 
+-	mihomoOnce "github.com/metacubex/mihomo/common/once"
+ 	C "github.com/metacubex/mihomo/constant"
+ 	"github.com/metacubex/mihomo/log"
+-
+ 	"github.com/oschwald/maxminddb-golang"
+ )
+@@ -22,24 +23,30 @@ var (
+ 	ipReader  IPReader
+ 	asnReader ASNReader
+-	ipOnce    sync.Once
+-	asnOnce   sync.Once
++	ipMu      sync.RWMutex
++	asnMu     sync.RWMutex
+ )
+ 
++func countryReader(reader *maxminddb.Reader) IPReader {
++	result := IPReader{Reader: reader}
++	switch reader.Metadata.DatabaseType {
++	case "sing-geoip":
++		result.databaseType = typeSing
++	case "Meta-geoip0":
++		result.databaseType = typeMetaV0
++	}
++	return result
++}
++
+ func LoadFromBytes(buffer []byte) {
+-	ipOnce.Do(func() {
+-		mmdb, err := maxminddb.FromBytes(buffer)
++	ipMu.Lock()
++	defer ipMu.Unlock()
++	if ipReader.Reader == nil {
++		reader, err := maxminddb.FromBytes(buffer)
+ 		if err != nil {
+-			log.Fatalln("Can't load mmdb: %s", err.Error())
+-		}
+-		ipReader = IPReader{Reader: mmdb}
+-		switch mmdb.Metadata.DatabaseType {
+-		case "sing-geoip":
+-			ipReader.databaseType = typeSing
+-		case "Meta-geoip0":
+-			ipReader.databaseType = typeMetaV0
+-		default:
+-			ipReader.databaseType = typeMaxmind
++			log.Fatalln("Can't load MMDB: %s", err)
++			return
+ 		}
+-	})
++		ipReader = countryReader(reader)
++	}
+ }
+ 
+@@ -47,50 +54,133 @@ func Verify(path string) bool {
+ 	instance, err := maxminddb.Open(path)
+ 	if err == nil {
+-		instance.Close()
++		_ = instance.Close()
+ 	}
+ 	return err == nil
+ }
+ 
+-func IPInstance() IPReader {
+-	ipOnce.Do(func() {
+-		mmdbPath := C.Path.MMDB()
+-		log.Infoln("Load MMDB file: %s", mmdbPath)
+-		mmdb, err := maxminddb.Open(mmdbPath)
++func initIPReader() {
++	ipMu.Lock()
++	defer ipMu.Unlock()
++	if ipReader.Reader == nil {
++		reader, err := maxminddb.Open(C.Path.MMDB())
+ 		if err != nil {
+-			log.Fatalln("Can't load MMDB: %s", err.Error())
+-		}
+-		ipReader = IPReader{Reader: mmdb}
+-		switch mmdb.Metadata.DatabaseType {
+-		case "sing-geoip":
+-			ipReader.databaseType = typeSing
+-		case "Meta-geoip0":
+-			ipReader.databaseType = typeMetaV0
+-		default:
+-			ipReader.databaseType = typeMaxmind
++			log.Fatalln("Can't load MMDB: %s", err)
++			return
+ 		}
+-	})
+-
+-	return ipReader
++		ipReader = countryReader(reader)
++	}
+ }
+ 
+-func ASNInstance() ASNReader {
+-	asnOnce.Do(func() {
+-		ASNPath := C.Path.ASN()
+-		log.Infoln("Load ASN file: %s", ASNPath)
+-		asn, err := maxminddb.Open(ASNPath)
++func initASNReader() {
++	asnMu.Lock()
++	defer asnMu.Unlock()
++	if asnReader.Reader == nil {
++		reader, err := maxminddb.Open(C.Path.ASN())
+ 		if err != nil {
+-			log.Fatalln("Can't load ASN: %s", err.Error())
++			log.Fatalln("Can't load ASN: %s", err)
++			return
+ 		}
+-		asnReader = ASNReader{Reader: asn}
+-	})
++		asnReader = ASNReader{Reader: reader}
++	}
++}
+ 
+-	return asnReader
++// The lifetime of the mmap is confined to the reader lock. Reload waits
++// for active lookups before closing it, even when host GC is disabled.
++func LookupCode(ip net.IP) []string {
++	ipMu.RLock()
++	if ipReader.Reader == nil {
++		ipMu.RUnlock()
++		initIPReader()
++		ipMu.RLock()
++	}
++	defer ipMu.RUnlock()
++	if ipReader.Reader == nil {
++		return nil
++	}
++	return ipReader.LookupCode(ip)
++}
++
++func LookupASN(ip net.IP) (string, string) {
++	asnMu.RLock()
++	if asnReader.Reader == nil {
++		asnMu.RUnlock()
++		initASNReader()
++		asnMu.RLock()
++	}
++	defer asnMu.RUnlock()
++	if asnReader.Reader == nil {
++		return "", ""
++	}
++	return asnReader.LookupASN(ip)
+ }
+ 
+ func ReloadIP() {
+-	mihomoOnce.Reset(&ipOnce)
++	ipMu.Lock()
++	defer ipMu.Unlock()
++	if ipReader.Reader == nil {
++		return
++	}
++	reader, err := maxminddb.Open(C.Path.MMDB())
++	if err != nil {
++		log.Warnln("[GEO] could not reopen the country database; keeping the active reader")
++		return
++	}
++	_ = ipReader.Close()
++	ipReader = countryReader(reader)
+ }
+ 
+ func ReloadASN() {
+-	mihomoOnce.Reset(&asnOnce)
++	asnMu.Lock()
++	defer asnMu.Unlock()
++	if asnReader.Reader == nil {
++		return
++	}
++	reader, err := maxminddb.Open(C.Path.ASN())
++	if err != nil {
++		log.Warnln("[GEO] could not reopen the ASN database; keeping the active reader")
++		return
++	}
++	_ = asnReader.Close()
++	asnReader = ASNReader{Reader: reader}
++}
++
++// ReplaceIP and ReplaceASN open the validated candidate before committing it.
++// Unix mappings follow the inode across rename, so there is no reopen step.
++func ReplaceIP(path string, replace func() error) error {
++	ipMu.Lock()
++	defer ipMu.Unlock()
++	return replaceDatabase(path, ipReader.Reader, replace, maxminddb.Open, func(reader *maxminddb.Reader) {
++		ipReader = countryReader(reader)
++	})
++}
++
++func ReplaceASN(path string, replace func() error) error {
++	asnMu.Lock()
++	defer asnMu.Unlock()
++	return replaceDatabase(path, asnReader.Reader, replace, maxminddb.Open, func(reader *maxminddb.Reader) {
++		asnReader = ASNReader{Reader: reader}
++	})
++}
++
++func replaceDatabase(path string, active *maxminddb.Reader, replace func() error,
++	open func(string) (*maxminddb.Reader, error), publish func(*maxminddb.Reader)) error {
++	if runtime.GOOS == "windows" {
++		if active != nil {
++			return errors.New("MMDB is mapped by the active core")
++		}
++		return replace()
++	}
++	reader, err := open(path)
++	if err != nil {
++		return errors.New("cannot open verified MMDB candidate")
++	}
++	if err := replace(); err != nil {
++		_ = reader.Close()
++		return err
++	}
++	publish(reader)
++	if active != nil {
++		_ = active.Close()
++	}
++	return nil
+ }
+diff --git a/component/mmdb/reader.go b/component/mmdb/reader.go
+index 42e500c..b0a0336 100755
+--- a/component/mmdb/reader.go
++++ b/component/mmdb/reader.go
+@@ -62,5 +62,7 @@ func (r IPReader) LookupCode(ipAddress net.IP) []string {
+ 			result := make([]string, 0, len(record))
+ 			for _, item := range record {
+-				result = append(result, item.(string))
++				if code, ok := item.(string); ok {
++					result = append(result, code)
++				}
+ 			}
+ 			return result
+@@ -82,5 +84,5 @@ func (r ASNReader) LookupASN(ip net.IP) (string, string) {
+ 		var result IPInfo
+ 		_ = r.Lookup(ip, &result)
+-		return result.ASN[2:], result.Name
++		return strings.TrimPrefix(result.ASN, "AS"), result.Name
+ 	default:
+ 		log.Warnln("Unsupported ASN type: %s", r.Metadata.DatabaseType)
+diff --git a/component/mmdb/replace_test.go b/component/mmdb/replace_test.go
+new file mode 100644
+index 0000000..bcb324e
+--- /dev/null
++++ b/component/mmdb/replace_test.go
+@@ -0,0 +1,39 @@
++package mmdb
++
++import (
++	"errors"
++	"os"
++	"path/filepath"
++	"runtime"
++	"testing"
++
++	"github.com/oschwald/maxminddb-golang"
++)
++
++func TestCandidateOpenFailurePreservesColdFile(t *testing.T) {
++	if runtime.GOOS == "windows" {
++		t.Skip("Windows leaves MMDB opening to the first reader")
++	}
++	dir := t.TempDir()
++	target, candidate := filepath.Join(dir, "country.mmdb"), filepath.Join(dir, "candidate")
++	if err := os.WriteFile(target, []byte("old database"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(candidate, []byte("new database"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	replaced := false
++	err := replaceDatabase(candidate, nil, func() error {
++		replaced = true
++		return os.Rename(candidate, target)
++	}, func(string) (*maxminddb.Reader, error) {
++		return nil, errors.New("injected candidate open failure")
++	}, func(*maxminddb.Reader) { t.Fatal("published a failed reader") })
++	if err == nil || replaced {
++		t.Fatalf("candidate open failure reached rename: %v", err)
++	}
++	data, err := os.ReadFile(target)
++	if err != nil || string(data) != "old database" {
++		t.Fatalf("cold reader lost old file: %q, %v", data, err)
++	}
++}
+diff --git a/component/updater/update_geo.go b/component/updater/update_geo.go
+index 63e6d15..de17045 100755
+--- a/component/updater/update_geo.go
++++ b/component/updater/update_geo.go
+@@ -4,263 +4,130 @@ import (
+ 	"context"
+ 	"errors"
+-	"fmt"
++	"math"
+ 	"os"
+-	"runtime"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/atomic"
+-	"github.com/metacubex/mihomo/common/utils"
+ 	"github.com/metacubex/mihomo/component/geodata"
+-	_ "github.com/metacubex/mihomo/component/geodata/standard"
+-	"github.com/metacubex/mihomo/component/mmdb"
+-	"github.com/metacubex/mihomo/component/resource"
+ 	C "github.com/metacubex/mihomo/constant"
+ 	"github.com/metacubex/mihomo/log"
+ 
+-	"github.com/oschwald/maxminddb-golang"
+ 	"golang.org/x/sync/errgroup"
+ )
+ 
+ var (
+-	autoUpdate     bool
+-	updateInterval int
+-
+-	updatingGeo atomic.Bool
++	autoUpdate     atomic.Bool
++	updateInterval atomic.Int32
++	updatingGeo    atomic.Bool
+ )
+ 
+-func GeoAutoUpdate() bool {
+-	return autoUpdate
+-}
+-
+-func GeoUpdateInterval() int {
+-	return updateInterval
+-}
+-
+-func SetGeoAutoUpdate(newAutoUpdate bool) {
+-	autoUpdate = newAutoUpdate
+-}
+-
+-func SetGeoUpdateInterval(newGeoUpdateInterval int) {
+-	updateInterval = newGeoUpdateInterval
+-}
+-
+-func UpdateMMDB() (err error) {
+-	vehicle := resource.NewHTTPVehicle(geodata.MmdbUrl(), C.Path.MMDB(), "", nil, defaultHttpTimeout, 0)
+-	var oldHash utils.HashType
+-	if buf, err := os.ReadFile(vehicle.Path()); err == nil {
+-		oldHash = utils.MakeHash(buf)
+-	}
+-	data, hash, err := vehicle.Read(context.Background(), oldHash)
+-	if err != nil {
+-		return fmt.Errorf("can't download MMDB database file: %w", err)
+-	}
+-	if oldHash.Equal(hash) { // same hash, ignored
+-		return nil
+-	}
+-	if len(data) == 0 {
+-		return fmt.Errorf("can't download MMDB database file: no data")
+-	}
+-
+-	instance, err := maxminddb.FromBytes(data)
+-	if err != nil {
+-		return fmt.Errorf("invalid MMDB database file: %s", err)
+-	}
+-	_ = instance.Close()
+-
+-	defer mmdb.ReloadIP()
+-	mmdb.IPInstance().Reader.Close() //  mmdb is loaded with mmap, so it needs to be closed before overwriting the file
+-	if err = vehicle.Write(data); err != nil {
+-		return fmt.Errorf("can't save MMDB database file: %w", err)
++func GeoAutoUpdate() bool           { return autoUpdate.Load() }
++func GeoUpdateInterval() int        { return int(updateInterval.Load()) }
++func SetGeoAutoUpdate(enabled bool) { autoUpdate.Store(enabled) }
++func SetGeoUpdateInterval(hours int) {
++	if hours <= 0 || int64(hours) > math.MaxInt64/int64(time.Hour) {
++		hours = 0
+ 	}
+-	return nil
++	updateInterval.Store(int32(hours))
+ }
+ 
+-func UpdateASN() (err error) {
+-	vehicle := resource.NewHTTPVehicle(geodata.ASNUrl(), C.Path.ASN(), "", nil, defaultHttpTimeout, 0)
+-	var oldHash utils.HashType
+-	if buf, err := os.ReadFile(vehicle.Path()); err == nil {
+-		oldHash = utils.MakeHash(buf)
+-	}
+-	data, hash, err := vehicle.Read(context.Background(), oldHash)
+-	if err != nil {
+-		return fmt.Errorf("can't download ASN database file: %w", err)
+-	}
+-	if oldHash.Equal(hash) { // same hash, ignored
+-		return nil
+-	}
+-	if len(data) == 0 {
+-		return fmt.Errorf("can't download ASN database file: no data")
+-	}
++func UpdateMMDB() error    { return geodata.UpdateGeoFile(context.Background(), geodata.CountryFile) }
++func UpdateASN() error     { return geodata.UpdateGeoFile(context.Background(), geodata.ASNFile) }
++func UpdateGeoIp() error   { return geodata.UpdateGeoFile(context.Background(), geodata.GeoIPFile) }
++func UpdateGeoSite() error { return geodata.UpdateGeoFile(context.Background(), geodata.GeoSiteFile) }
+ 
+-	instance, err := maxminddb.FromBytes(data)
+-	if err != nil {
+-		return fmt.Errorf("invalid ASN database file: %s", err)
+-	}
+-	_ = instance.Close()
+-
+-	defer mmdb.ReloadASN()
+-	mmdb.ASNInstance().Reader.Close() //  mmdb is loaded with mmap, so it needs to be closed before overwriting the file
+-	if err = vehicle.Write(data); err != nil {
+-		return fmt.Errorf("can't save ASN database file: %w", err)
+-	}
+-	return nil
+-}
+-
+-func UpdateGeoIp() (err error) {
+-	geoLoader, err := geodata.GetGeoDataLoader("standard")
+-
+-	vehicle := resource.NewHTTPVehicle(geodata.GeoIpUrl(), C.Path.GeoIP(), "", nil, defaultHttpTimeout, 0)
+-	var oldHash utils.HashType
+-	if buf, err := os.ReadFile(vehicle.Path()); err == nil {
+-		oldHash = utils.MakeHash(buf)
+-	}
+-	data, hash, err := vehicle.Read(context.Background(), oldHash)
+-	if err != nil {
+-		return fmt.Errorf("can't download GeoIP database file: %w", err)
+-	}
+-	if oldHash.Equal(hash) { // same hash, ignored
+-		return nil
+-	}
+-	if len(data) == 0 {
+-		return fmt.Errorf("can't download GeoIP database file: no data")
+-	}
+-
+-	if _, err = geoLoader.LoadIPByBytes(data, "cn"); err != nil {
+-		return fmt.Errorf("invalid GeoIP database file: %s", err)
+-	}
+-
+-	defer geodata.ClearGeoIPCache()
+-	if err = vehicle.Write(data); err != nil {
+-		return fmt.Errorf("can't save GeoIP database file: %w", err)
+-	}
+-	return nil
+-}
+-
+-func UpdateGeoSite() (err error) {
+-	geoLoader, err := geodata.GetGeoDataLoader("standard")
++var ErrGetDatabaseUpdateSkip = errors.New("GEO database is updating, skip")
+ 
+-	vehicle := resource.NewHTTPVehicle(geodata.GeoSiteUrl(), C.Path.GeoSite(), "", nil, defaultHttpTimeout, 0)
+-	var oldHash utils.HashType
+-	if buf, err := os.ReadFile(vehicle.Path()); err == nil {
+-		oldHash = utils.MakeHash(buf)
+-	}
+-	data, hash, err := vehicle.Read(context.Background(), oldHash)
+-	if err != nil {
+-		return fmt.Errorf("can't download GeoSite database file: %w", err)
+-	}
+-	if oldHash.Equal(hash) { // same hash, ignored
+-		return nil
+-	}
+-	if len(data) == 0 {
+-		return fmt.Errorf("can't download GeoSite database file: no data")
+-	}
++func UpdateGeoDatabases() error { return updateGeoDatabases(context.Background()) }
+ 
+-	if _, err = geoLoader.LoadSiteByBytes(data, "cn"); err != nil {
+-		return fmt.Errorf("invalid GeoSite database file: %s", err)
++func updateGeoDatabases(ctx context.Context) error {
++	if !updatingGeo.CompareAndSwap(false, true) {
++		return ErrGetDatabaseUpdateSkip
+ 	}
+-
+-	defer geodata.ClearGeoSiteCache()
+-	if err = vehicle.Write(data); err != nil {
+-		return fmt.Errorf("can't save GeoSite database file: %w", err)
++	defer updatingGeo.Store(false)
++	var tasks errgroup.Group
++	update := func(kind geodata.FileKind) {
++		tasks.Go(func() error { return geodata.UpdateGeoFile(ctx, kind) })
+ 	}
+-	return nil
+-}
+-
+-func updateGeoDatabases() error {
+-	defer runtime.GC()
+-
+-	b := errgroup.Group{}
+-
+ 	if geodata.GeoIpEnable() {
+-		if geodata.GeodataMode() {
+-			b.Go(UpdateGeoIp)
++		if geodata.ConfirmedGeodataMode() {
++			update(geodata.GeoIPFile)
+ 		} else {
+-			b.Go(UpdateMMDB)
++			update(geodata.CountryFile)
+ 		}
+ 	}
+-
+ 	if geodata.ASNEnable() {
+-		b.Go(UpdateASN)
++		update(geodata.ASNFile)
+ 	}
+-
+ 	if geodata.GeoSiteEnable() {
+-		b.Go(UpdateGeoSite)
++		update(geodata.GeoSiteFile)
+ 	}
+-
+-	return b.Wait()
++	return tasks.Wait()
+ }
+ 
+-var ErrGetDatabaseUpdateSkip = errors.New("GEO database is updating, skip")
+-
+-func UpdateGeoDatabases() error {
+-	log.Infoln("[GEO] Start updating GEO database")
+-
+-	if updatingGeo.Load() {
+-		return ErrGetDatabaseUpdateSkip
+-	}
+-
+-	updatingGeo.Store(true)
+-	defer updatingGeo.Store(false)
+-
+-	log.Infoln("[GEO] Updating GEO database")
+-
+-	if err := updateGeoDatabases(); err != nil {
+-		log.Errorln("[GEO] update GEO database error: %s", err.Error())
+-		return err
+-	}
+-
+-	return nil
++var scheduler struct {
++	sync.Mutex
++	cancel   context.CancelFunc
++	interval time.Duration
+ }
+ 
+-func getUpdateTime() (time time.Time, err error) {
+-	filesToCheck := []string{
+-		C.Path.GeoIP(),
+-		C.Path.MMDB(),
+-		C.Path.ASN(),
+-		C.Path.GeoSite(),
+-	}
+-
+-	for _, file := range filesToCheck {
+-		var fileInfo os.FileInfo
+-		fileInfo, err = os.Stat(file)
+-		if err == nil {
+-			return fileInfo.ModTime(), nil
+-		}
++func StopGeoUpdater() {
++	scheduler.Lock()
++	defer scheduler.Unlock()
++	if scheduler.cancel != nil {
++		scheduler.cancel()
+ 	}
+-
+-	return
++	scheduler.cancel, scheduler.interval = nil, 0
+ }
+ 
+ func RegisterGeoUpdater() {
+-	if updateInterval <= 0 {
+-		log.Errorln("[GEO] Invalid update interval: %d", updateInterval)
++	interval := time.Duration(GeoUpdateInterval()) * time.Hour
++	if !GeoAutoUpdate() || interval <= 0 {
++		StopGeoUpdater()
+ 		return
+ 	}
++	scheduler.Lock()
++	defer scheduler.Unlock()
++	if scheduler.interval == interval {
++		return
++	}
++	if scheduler.cancel != nil {
++		scheduler.cancel()
++	}
++	ctx, cancel := context.WithCancel(context.Background())
++	scheduler.cancel, scheduler.interval = cancel, interval
+ 
+-	go func() {
+-		ticker := time.NewTicker(time.Duration(updateInterval) * time.Hour)
+-		defer ticker.Stop()
+-
+-		lastUpdate, err := getUpdateTime()
+-		if err != nil {
+-			log.Errorln("[GEO] Get GEO database update time error: %s", err.Error())
+-			return
++	// Resolve the first deadline before starting the goroutine: a later
++	// reinitialization may change the core's home directory.
++	first := interval
++	for _, path := range []string{C.Path.GeoIP(), C.Path.MMDB(), C.Path.ASN(), C.Path.GeoSite()} {
++		if info, err := os.Stat(path); err == nil {
++			first = interval - time.Since(info.ModTime())
++			if first < 0 {
++				first = 0
++			}
++			break
+ 		}
++	}
++	go runGeoUpdater(ctx, first, interval)
++}
+ 
+-		log.Infoln("[GEO] last update time %s", lastUpdate)
+-		if lastUpdate.Add(time.Duration(updateInterval) * time.Hour).Before(time.Now()) {
+-			log.Infoln("[GEO] Database has not been updated for %v, update now", time.Duration(updateInterval)*time.Hour)
+-			if err := UpdateGeoDatabases(); err != nil {
+-				log.Errorln("[GEO] Failed to update GEO database: %s", err.Error())
++func runGeoUpdater(ctx context.Context, first, interval time.Duration) {
++	timer := time.NewTimer(first)
++	defer timer.Stop()
++	for {
++		select {
++		case <-ctx.Done():
++			return
++		case <-timer.C:
++			if ctx.Err() != nil {
+ 				return
+ 			}
+-		}
+-
+-		for range ticker.C {
+-			log.Infoln("[GEO] updating database every %d hours", updateInterval)
+-			if err := UpdateGeoDatabases(); err != nil {
+-				log.Errorln("[GEO] Failed to update GEO database: %s", err.Error())
++			if err := updateGeoDatabases(ctx); err != nil {
++				log.Warnln("[GEO] update failed: %s", err)
+ 			}
++			timer.Reset(interval)
+ 		}
+-	}()
++	}
+ }
+diff --git a/config/config.go b/config/config.go
+index cc8c101..35a9c92 100755
+--- a/config/config.go
++++ b/config/config.go
+@@ -194,22 +194,23 @@ type TLS struct {
+ // Config is mihomo config manager
+ type Config struct {
+-	General       *General
+-	Controller    *Controller
+-	Experimental  *Experimental
+-	IPTables      *IPTables
+-	NTP           *NTP
+-	DNS           *DNS
+-	Hosts         *trie.DomainTrie[resolver.HostValue]
+-	Profile       *Profile
+-	Rules         []C.Rule
+-	SubRules      map[string][]C.Rule
+-	Users         []auth.AuthUser
+-	Proxies       map[string]C.Proxy
+-	Listeners     map[string]C.InboundListener
+-	Providers     map[string]P.ProxyProvider
+-	RuleProviders map[string]P.RuleProvider
+-	Tunnels       []LC.Tunnel
+-	Sniffer       *sniffer.Config
+-	TLS           *TLS
++	GeoRequirements geodata.Requirements
++	General         *General
++	Controller      *Controller
++	Experimental    *Experimental
++	IPTables        *IPTables
++	NTP             *NTP
++	DNS             *DNS
++	Hosts           *trie.DomainTrie[resolver.HostValue]
++	Profile         *Profile
++	Rules           []C.Rule
++	SubRules        map[string][]C.Rule
++	Users           []auth.AuthUser
++	Proxies         map[string]C.Proxy
++	Listeners       map[string]C.InboundListener
++	Providers       map[string]P.ProxyProvider
++	RuleProviders   map[string]P.RuleProvider
++	Tunnels         []LC.Tunnel
++	Sniffer         *sniffer.Config
++	TLS             *TLS
+ }
+ 
+@@ -753,4 +754,5 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+ 	log.Infoln("Initial configuration complete, total time: %dms", elapsedTime) //Segment finished in xxm
+ 
++	config.GeoRequirements = geoRequirements(config, rawCfg)
+ 	return config, nil
+ }
+diff --git a/config/geo_requirements.go b/config/geo_requirements.go
+new file mode 100644
+index 0000000..69b90e7
+--- /dev/null
++++ b/config/geo_requirements.go
+@@ -0,0 +1,72 @@
++package config
++
++import (
++	"slices"
++
++	"github.com/metacubex/mihomo/component/geodata"
++	C "github.com/metacubex/mihomo/constant"
++)
++
++// Collect actual parsed GEO rules, including DNS matchers. Rule-provider
++// contents are loaded independently later and are not in this snapshot.
++func geoRequirements(config *Config, raw *RawConfig) geodata.Requirements {
++	ip, site := map[string]bool{}, map[string]bool{}
++	var visit func(any)
++	visit = func(item any) {
++		if wrapper, ok := item.(interface{ Unwrap() C.Rule }); ok {
++			item = wrapper.Unwrap()
++		}
++		if rule, ok := item.(C.Rule); ok {
++			switch rule.RuleType() {
++			case C.GEOIP:
++				if config.General.GeodataMode && rule.Payload() != "lan" {
++					ip[rule.Payload()] = true
++				}
++			case C.GEOSITE:
++				site[rule.Payload()] = true
++			}
++		}
++		if group, ok := item.(interface{ Children() []C.Rule }); ok {
++			for _, child := range group.Children() {
++				visit(child)
++			}
++		}
++	}
++	for _, rule := range config.Rules {
++		visit(rule)
++	}
++	for _, rules := range config.SubRules {
++		for _, rule := range rules {
++			visit(rule)
++		}
++	}
++	for _, policy := range config.DNS.NameServerPolicy {
++		visit(policy.Matcher)
++	}
++	for _, policy := range config.DNS.ProxyServerPolicy {
++		visit(policy.Matcher)
++	}
++	for _, filter := range config.DNS.FallbackDomainFilter {
++		visit(filter)
++	}
++	if config.General.GeodataMode && len(config.DNS.Fallback) > 0 && raw.DNS.FallbackFilter.GeoIP {
++		ip[raw.DNS.FallbackFilter.GeoIPCode] = true
++	}
++	if skipper := config.DNS.FakeIPSkipper; skipper != nil {
++		for _, rule := range skipper.Rules {
++			visit(rule)
++		}
++		for _, matcher := range skipper.Host {
++			visit(matcher)
++		}
++	}
++	keys := func(set map[string]bool) []string {
++		var result []string
++		for category := range set {
++			result = append(result, category)
++		}
++		slices.Sort(result)
++		return result
++	}
++	return geodata.Requirements{IP: keys(ip), Site: keys(site)}
++}
+diff --git a/constant/path.go b/constant/path.go
+index f2463a4..bd6ca08 100755
+--- a/constant/path.go
++++ b/constant/path.go
+@@ -137,5 +137,4 @@ func (p *path) MMDB() string {
+ 				strings.EqualFold(fi.Name(), "geoip.db") ||
+ 				strings.EqualFold(fi.Name(), "geoip.metadb") {
+-				GeoipName = fi.Name()
+ 				return P.Join(p.homeDir, fi.Name())
+ 			}
+@@ -156,5 +155,4 @@ func (p *path) ASN() string {
+ 		} else {
+ 			if strings.EqualFold(fi.Name(), "ASN.mmdb") {
+-				ASNName = fi.Name()
+ 				return P.Join(p.homeDir, fi.Name())
+ 			}
+@@ -202,5 +200,4 @@ func (p *path) GeoIP() string {
+ 		} else {
+ 			if strings.EqualFold(fi.Name(), "GeoIP.dat") {
+-				GeoipName = fi.Name()
+ 				return P.Join(p.homeDir, fi.Name())
+ 			}
+@@ -221,5 +218,4 @@ func (p *path) GeoSite() string {
+ 		} else {
+ 			if strings.EqualFold(fi.Name(), "GeoSite.dat") {
+-				GeositeName = fi.Name()
+ 				return P.Join(p.homeDir, fi.Name())
+ 			}
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+index a5a69c0..711fca9 100755
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -385,4 +385,6 @@ func updateUpdater(cfg *config.Config) {
+ 	updater.SetGeoAutoUpdate(general.GeoAutoUpdate)
+ 	updater.SetGeoUpdateInterval(general.GeoUpdateInterval)
++	geodata.PublishSources(cfg.GeoRequirements)
++	updater.RegisterGeoUpdater()
+ 
+ 	controller := cfg.Controller
+@@ -544,4 +546,6 @@ func updateIPTables(cfg *config.Config) {
+ 
+ func Shutdown() {
++	updater.StopGeoUpdater()
++	geodata.InvalidateSources()
+ 	listener.Cleanup()
+ 	tproxy.CleanupTProxyIPTables()
+diff --git a/hub/route/configs.go b/hub/route/configs.go
+index 846e5c8..1936d6c 100755
+--- a/hub/route/configs.go
++++ b/hub/route/configs.go
+@@ -7,4 +7,5 @@ import (
+ 	"github.com/metacubex/mihomo/adapter/inbound"
+ 	"github.com/metacubex/mihomo/component/dialer"
++	"github.com/metacubex/mihomo/component/geodata"
+ 	"github.com/metacubex/mihomo/component/process"
+ 	"github.com/metacubex/mihomo/component/resolver"
+@@ -414,4 +415,5 @@ func updateConfigs(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 
++	defer geodata.LockProfileChange()()
+ 	force := r.URL.Query().Get("force") == "true"
+ 	var cfg *config.Config
+diff --git a/rules/common/geoip.go b/rules/common/geoip.go
+index 4eacfd7..7e1aa34 100755
+--- a/rules/common/geoip.go
++++ b/rules/common/geoip.go
+@@ -84,5 +84,5 @@ func (g *GEOIP) Match(metadata *C.Metadata, helper C.RuleMatchHelper) (bool, str
+ 		}
+ 	}
+-	codes := mmdb.IPInstance().LookupCode(ip.AsSlice())
++	codes := mmdb.LookupCode(ip.AsSlice())
+ 	if g.isSourceIP {
+ 		metadata.SrcGeoIP = codes
+@@ -114,5 +114,5 @@ func (g *GEOIP) MatchIp(ip netip.Addr) bool {
+ 	}
+ 
+-	codes := mmdb.IPInstance().LookupCode(ip.AsSlice())
++	codes := mmdb.LookupCode(ip.AsSlice())
+ 	return slices.Contains(codes, g.country)
+ }
+@@ -140,5 +140,5 @@ func (g dnsFallbackFilter) MatchIp(ip netip.Addr) bool {
+ 	}
+ 
+-	codes := mmdb.IPInstance().LookupCode(ip.AsSlice())
++	codes := mmdb.LookupCode(ip.AsSlice())
+ 	return !slices.Contains(codes, g.country)
+ }
+@@ -215,5 +215,5 @@ func NewGEOIP(country string, adapter string, isSrc, noResolveIP bool) (*GEOIP,
+ 	}
+ 
+-	if err := geodata.InitGeoIP(); err != nil {
++	if err := geodata.InitGeoIP(country); err != nil {
+ 		log.Errorln("can't initial GeoIP: %s", err)
+ 		return nil, err
+diff --git a/rules/common/geosite.go b/rules/common/geosite.go
+index 58e0217..f6c3966 100755
+--- a/rules/common/geosite.go
++++ b/rules/common/geosite.go
+@@ -63,5 +63,5 @@ func (gs *GEOSITE) GetRecodeSize() int {
+ 
+ func NewGEOSITE(country string, adapter string) (*GEOSITE, error) {
+-	if err := geodata.InitGeoSite(); err != nil {
++	if err := geodata.InitGeoSite(country); err != nil {
+ 		log.Errorln("can't initial GeoSite: %s", err)
+ 		return nil, err
+diff --git a/rules/common/ipasn.go b/rules/common/ipasn.go
+index 651cb7c..0884a44 100755
+--- a/rules/common/ipasn.go
++++ b/rules/common/ipasn.go
+@@ -29,5 +29,5 @@ func (a *ASN) Match(metadata *C.Metadata, helper C.RuleMatchHelper) (bool, strin
+ 	}
+ 
+-	asn, aso := mmdb.ASNInstance().LookupASN(ip.AsSlice())
++	asn, aso := mmdb.LookupASN(ip.AsSlice())
+ 	if a.isSourceIP {
+ 		metadata.SrcIPASN = asn + " " + aso
+diff --git a/rules/logic/logic.go b/rules/logic/logic.go
+index 3c372e0..54a65aa 100755
+--- a/rules/logic/logic.go
++++ b/rules/logic/logic.go
+@@ -184,5 +184,5 @@ func matchSubRules(metadata *C.Metadata, name string, subRules map[string][]C.Ru
+ 			}
+ 			if m && (a == "PASS-RULE" || (helper.CheckPassRule != nil && helper.CheckPassRule(a))) {
+-				continue 
++				continue
+ 			}
+ 			return m, a
+@@ -258,2 +258,5 @@ func (logic *Logic) ProviderNames() (names []string) {
+ 
+ var _ C.Rule = (*Logic)(nil)
++
++// Children exposes the parsed operands. Named sub-rules are collected separately.
++func (logic *Logic) Children() []C.Rule { return logic.rules }
