@@ -9,6 +9,7 @@ part of '../core.dart';
 _$SetupParamsImpl _$$SetupParamsImplFromJson(Map<String, dynamic> json) =>
     _$SetupParamsImpl(
       minCoreVersion: json['min-core-version'] as String?,
+      profileId: json['profile-id'] as String?,
       config: json['config'] as Map<String, dynamic>,
       androidRoutes: json['android-routes'] == null
           ? null
@@ -21,6 +22,7 @@ _$SetupParamsImpl _$$SetupParamsImplFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$$SetupParamsImplToJson(_$SetupParamsImpl instance) =>
     <String, dynamic>{
       'min-core-version': instance.minCoreVersion,
+      if (instance.profileId case final value?) 'profile-id': value,
       'config': instance.config,
       if (instance.androidRoutes case final value?) 'android-routes': value,
       'selected-map': instance.selectedMap,

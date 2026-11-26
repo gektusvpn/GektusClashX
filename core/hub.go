@@ -201,12 +201,14 @@ func handleShutdown() bool {
 	// and guarded by its own logMu (never takes runLock), so calling it here is safe.
 	handleStopLog()
 	stopListeners()
+	clearAutomaticPicks(currentConfig)
 	executor.Shutdown()
 	runtime.GC()
 	isInit.Store(false)
 	isRunning = false
 	tunUp.Store(false)
 	currentConfig = nil
+	currentPickProfile = pickProfile{}
 	return true
 }
 

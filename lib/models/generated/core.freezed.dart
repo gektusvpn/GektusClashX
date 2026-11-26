@@ -22,6 +22,8 @@ SetupParams _$SetupParamsFromJson(Map<String, dynamic> json) {
 mixin _$SetupParams {
   @JsonKey(name: "min-core-version")
   String? get minCoreVersion => throw _privateConstructorUsedError;
+  @JsonKey(name: "profile-id", includeIfNull: false)
+  String? get profileId => throw _privateConstructorUsedError;
   @JsonKey(name: "config")
   Map<String, dynamic> get config => throw _privateConstructorUsedError;
   @JsonKey(name: "android-routes", includeIfNull: false)
@@ -49,6 +51,7 @@ abstract class $SetupParamsCopyWith<$Res> {
   @useResult
   $Res call(
       {@JsonKey(name: "min-core-version") String? minCoreVersion,
+      @JsonKey(name: "profile-id", includeIfNull: false) String? profileId,
       @JsonKey(name: "config") Map<String, dynamic> config,
       @JsonKey(name: "android-routes", includeIfNull: false)
       AndroidRouteSettings? androidRoutes,
@@ -74,6 +77,7 @@ class _$SetupParamsCopyWithImpl<$Res, $Val extends SetupParams>
   @override
   $Res call({
     Object? minCoreVersion = freezed,
+    Object? profileId = freezed,
     Object? config = null,
     Object? androidRoutes = freezed,
     Object? selectedMap = null,
@@ -83,6 +87,10 @@ class _$SetupParamsCopyWithImpl<$Res, $Val extends SetupParams>
       minCoreVersion: freezed == minCoreVersion
           ? _value.minCoreVersion
           : minCoreVersion // ignore: cast_nullable_to_non_nullable
+              as String?,
+      profileId: freezed == profileId
+          ? _value.profileId
+          : profileId // ignore: cast_nullable_to_non_nullable
               as String?,
       config: null == config
           ? _value.config
@@ -128,6 +136,7 @@ abstract class _$$SetupParamsImplCopyWith<$Res>
   @useResult
   $Res call(
       {@JsonKey(name: "min-core-version") String? minCoreVersion,
+      @JsonKey(name: "profile-id", includeIfNull: false) String? profileId,
       @JsonKey(name: "config") Map<String, dynamic> config,
       @JsonKey(name: "android-routes", includeIfNull: false)
       AndroidRouteSettings? androidRoutes,
@@ -152,6 +161,7 @@ class __$$SetupParamsImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? minCoreVersion = freezed,
+    Object? profileId = freezed,
     Object? config = null,
     Object? androidRoutes = freezed,
     Object? selectedMap = null,
@@ -161,6 +171,10 @@ class __$$SetupParamsImplCopyWithImpl<$Res>
       minCoreVersion: freezed == minCoreVersion
           ? _value.minCoreVersion
           : minCoreVersion // ignore: cast_nullable_to_non_nullable
+              as String?,
+      profileId: freezed == profileId
+          ? _value.profileId
+          : profileId // ignore: cast_nullable_to_non_nullable
               as String?,
       config: null == config
           ? _value._config
@@ -187,6 +201,7 @@ class __$$SetupParamsImplCopyWithImpl<$Res>
 class _$SetupParamsImpl implements _SetupParams {
   const _$SetupParamsImpl(
       {@JsonKey(name: "min-core-version") this.minCoreVersion,
+      @JsonKey(name: "profile-id", includeIfNull: false) this.profileId,
       @JsonKey(name: "config") required final Map<String, dynamic> config,
       @JsonKey(name: "android-routes", includeIfNull: false) this.androidRoutes,
       @JsonKey(name: "selected-map")
@@ -201,6 +216,9 @@ class _$SetupParamsImpl implements _SetupParams {
   @override
   @JsonKey(name: "min-core-version")
   final String? minCoreVersion;
+  @override
+  @JsonKey(name: "profile-id", includeIfNull: false)
+  final String? profileId;
   final Map<String, dynamic> _config;
   @override
   @JsonKey(name: "config")
@@ -228,7 +246,7 @@ class _$SetupParamsImpl implements _SetupParams {
 
   @override
   String toString() {
-    return 'SetupParams(minCoreVersion: $minCoreVersion, config: $config, androidRoutes: $androidRoutes, selectedMap: $selectedMap, testUrl: $testUrl)';
+    return 'SetupParams(minCoreVersion: $minCoreVersion, profileId: $profileId, config: $config, androidRoutes: $androidRoutes, selectedMap: $selectedMap, testUrl: $testUrl)';
   }
 
   @override
@@ -238,6 +256,8 @@ class _$SetupParamsImpl implements _SetupParams {
             other is _$SetupParamsImpl &&
             (identical(other.minCoreVersion, minCoreVersion) ||
                 other.minCoreVersion == minCoreVersion) &&
+            (identical(other.profileId, profileId) ||
+                other.profileId == profileId) &&
             const DeepCollectionEquality().equals(other._config, _config) &&
             (identical(other.androidRoutes, androidRoutes) ||
                 other.androidRoutes == androidRoutes) &&
@@ -251,6 +271,7 @@ class _$SetupParamsImpl implements _SetupParams {
   int get hashCode => Object.hash(
       runtimeType,
       minCoreVersion,
+      profileId,
       const DeepCollectionEquality().hash(_config),
       androidRoutes,
       const DeepCollectionEquality().hash(_selectedMap),
@@ -275,6 +296,8 @@ class _$SetupParamsImpl implements _SetupParams {
 abstract class _SetupParams implements SetupParams {
   const factory _SetupParams(
           {@JsonKey(name: "min-core-version") final String? minCoreVersion,
+          @JsonKey(name: "profile-id", includeIfNull: false)
+          final String? profileId,
           @JsonKey(name: "config") required final Map<String, dynamic> config,
           @JsonKey(name: "android-routes", includeIfNull: false)
           final AndroidRouteSettings? androidRoutes,
@@ -289,6 +312,9 @@ abstract class _SetupParams implements SetupParams {
   @override
   @JsonKey(name: "min-core-version")
   String? get minCoreVersion;
+  @override
+  @JsonKey(name: "profile-id", includeIfNull: false)
+  String? get profileId;
   @override
   @JsonKey(name: "config")
   Map<String, dynamic> get config;

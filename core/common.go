@@ -46,6 +46,10 @@ var (
 	minHealthCheckInterval = 5 * time.Second
 )
 
+func init() {
+	route.ProxySelectionLock = &runLock
+}
+
 type ExternalProviders []ExternalProvider
 
 func (a ExternalProviders) Len() int           { return len(a) }
@@ -268,6 +272,10 @@ func patchSelectGroup(mapping map[string]string) {
 		if !ok {
 			continue
 		}
+		if _, ok := selector.(automaticGroup); ok {
+			// Automatic groups are initialized before executor publishes them.
+			continue
+		}
 
 		selected, exist := mapping[name]
 		if !exist {
@@ -330,7 +338,7 @@ func updateConfig(params *UpdateParams) {
 	}
 	if params.IPv6 != nil {
 		general.IPv6 = *params.IPv6
-		resolver.DisableIPv6 = !general.IPv6
+		resolver.DisableIPv6.Store(!general.IPv6)
 	}
 	if params.ExternalController != nil {
 		currentConfig.Controller.ExternalController = *params.ExternalController
@@ -427,6 +435,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) {
 		candidate.General.Tun.Enable = false
 	}
 	applyStart := time.Now()
+	nextPickProfile := prepareAutomaticPicks(params, candidate)
 	executor.ApplyConfig(candidate, true)
 	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
 	go runtime.GC()
@@ -434,6 +443,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) {
 	candidate.General.Tun.Enable = tunEnable
 	pendingTunEnable = tunEnable
 	currentConfig = candidate
+	currentPickProfile = nextPickProfile
 	currentAndroidRoutes = params.androidRoutePlan
 	androidRouteRevision++
 	extractProxyDescriptionsFromRaw(params.Config)

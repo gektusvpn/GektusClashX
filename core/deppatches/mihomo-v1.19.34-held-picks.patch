@@ -1,0 +1,676 @@
+diff --git a/adapter/adapter.go b/adapter/adapter.go
+index 422232b..a06bc70 100755
+--- a/adapter/adapter.go
++++ b/adapter/adapter.go
+@@ -7,5 +7,7 @@ import (
+ 	"net"
+ 	"net/url"
++	"slices"
+ 	"strings"
++	stdatomic "sync/atomic"
+ 	"time"
+ 
+@@ -27,5 +29,11 @@ const (
+ )
+ 
++type completedCheck struct {
++	expected utils.IntRanges[uint16]
++	alive    bool
++}
++
+ type internalProxyState struct {
++	latest  stdatomic.Pointer[completedCheck]
+ 	alive   atomic.Bool
+ 	history *queue.Queue[C.DelayHistory]
+@@ -114,4 +122,18 @@ func (p *Proxy) ExtraDelayHistories() map[string]C.ProxyState {
+ }
+ 
++// HealthCheckResult reports the latest completed check only when it used the
++// same URL and status criterion. An untested proxy is usually marked alive.
++func (p *Proxy) HealthCheckResult(url string, expected utils.IntRanges[uint16]) (bool, bool) {
++	state, ok := p.extra.Load(url)
++	if !ok {
++		return false, false
++	}
++	latest := state.latest.Load()
++	if latest == nil || !slices.Equal(latest.expected, expected) {
++		return false, false
++	}
++	return true, latest.alive
++}
++
+ // LastDelayForTestUrl return last history record of the specified URL. if proxy is not alive, return the max value of uint16.
+ // implements C.Proxy
+@@ -197,4 +219,5 @@ func (p *Proxy) URLTest(ctx context.Context, url string, expectedStatus utils.In
+ 			state.history.Pop()
+ 		}
++		state.latest.Store(&completedCheck{expected: expectedStatus, alive: alive})
+ 
+ 	}()
+diff --git a/adapter/outboundgroup/fallback.go b/adapter/outboundgroup/fallback.go
+index 98aaf20..b9e517e 100755
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -18,7 +18,8 @@ type FallbackOption struct{}
+ type Fallback struct {
+ 	*GroupBase
+-	disableUDP     bool
+-	testUrl        string
+-	selected       string
++	disableUDP bool
++	testUrl    string
++	automaticPick
++	check          AutoTest
+ 	expectedStatus string
+ }
+@@ -84,11 +85,13 @@ func (f *Fallback) MarshalJSON() ([]byte, error) {
+ 		all = append(all, proxy.Name())
+ 	}
++	now := f.Now()
++	selected, _ := f.AutomaticSelection()
+ 	return json.Marshal(map[string]any{
+ 		"type":           f.Type().String(),
+-		"now":            f.Now(),
++		"now":            now,
+ 		"all":            all,
+ 		"testUrl":        f.testUrl,
+ 		"expectedStatus": f.expectedStatus,
+-		"fixed":          f.selected,
++		"fixed":          selected,
+ 		"hidden":         f.Hidden(),
+ 		"icon":           f.Icon(),
+@@ -105,17 +108,24 @@ func (f *Fallback) Unwrap(metadata *C.Metadata, touch bool) C.Proxy {
+ func (f *Fallback) findAliveProxy(touch bool) C.Proxy {
+ 	proxies := f.GetProxies(touch)
++	held, selected, revision := f.pick(proxies, f.check, true)
++	if held != nil {
++		return held
++	}
+ 	for _, proxy := range proxies {
+-		if len(f.selected) == 0 {
++		if selected == "" && proxy.AliveForTestUrl(f.testUrl) {
++			return proxy
++		}
++		if selected != "" && proxy.Name() == selected {
+ 			if proxy.AliveForTestUrl(f.testUrl) {
+ 				return proxy
+ 			}
+-		} else {
+-			if proxy.Name() == f.selected {
+-				if proxy.AliveForTestUrl(f.testUrl) {
+-					return proxy
+-				} else {
+-					f.selected = ""
++			f.clearFailedSelection(revision)
++			// Keep looking from the first member when a pin fails.
++			for _, candidate := range proxies {
++				if candidate.AliveForTestUrl(f.testUrl) {
++					return candidate
+ 				}
+ 			}
++			break
+ 		}
+ 	}
+@@ -137,5 +147,5 @@ func (f *Fallback) Set(name string) error {
+ 	}
+ 
+-	f.selected = name
++	f.RestoreAutomaticSelection(name, true)
+ 	if !p.AliveForTestUrl(f.testUrl) {
+ 		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*time.Duration(5000))
+@@ -149,5 +159,5 @@ func (f *Fallback) Set(name string) error {
+ 
+ func (f *Fallback) ForceSet(name string) {
+-	f.selected = name
++	f.RestoreAutomaticSelection(name, true)
+ }
+ 
+@@ -161,5 +171,5 @@ func (f *Fallback) Proxies() []C.Proxy {
+ 
+ func NewFallback(option GroupCommonOption, fallbackOption FallbackOption, emptyFallback C.Proxy, providers []P.ProxyProvider) (*Fallback, error) {
+-	return &Fallback{
++	fallback := &Fallback{
+ 		GroupBase: NewGroupBase(GroupBaseOption{
+ 			Name:           option.Name,
+@@ -178,4 +188,8 @@ func NewFallback(option GroupCommonOption, fallbackOption FallbackOption, emptyF
+ 		testUrl:        option.URL,
+ 		expectedStatus: option.ExpectedStatus,
+-	}, nil
++	}
++	fallback.check = newAutoTest(option.URL, option.ExpectedStatus, fallback.testTimeout)
++	return fallback, nil
+ }
++
++func (f *Fallback) AutomaticTest() AutoTest { return f.check }
+diff --git a/adapter/outboundgroup/held_pick.go b/adapter/outboundgroup/held_pick.go
+new file mode 100644
+index 0000000..e19cafa
+--- /dev/null
++++ b/adapter/outboundgroup/held_pick.go
+@@ -0,0 +1,135 @@
++package outboundgroup
++
++import (
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/common/utils"
++	C "github.com/metacubex/mihomo/constant"
++)
++
++// AutoTest identifies the check used by an automatic group.
++type AutoTest struct {
++	URL      string
++	Expected utils.IntRanges[uint16]
++	Timeout  time.Duration
++}
++
++type heldPick struct {
++	member C.Proxy
++	until  time.Time
++}
++
++type automaticPick struct {
++	mu         sync.Mutex
++	selected   string
++	revision   uint64
++	configured bool
++	user       bool
++	held       heldPick
++}
++
++// AutomaticSelection reports a manual pin and whether it was set live, including
++// an explicit return to automatic selection.
++func (p *automaticPick) AutomaticSelection() (string, bool) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return p.selected, p.user
++}
++
++func (p *automaticPick) RestoreAutomaticSelection(name string, user bool) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	p.revision++
++	p.configured = true
++	p.selected, p.user = name, user
++	if name != "" || user {
++		p.held = heldPick{}
++	}
++}
++
++// RestoreCachedSelection preserves explicit selections supplied by the host.
++func (p *automaticPick) RestoreCachedSelection(name string) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	if !p.configured {
++		p.selected = name
++		if name != "" {
++			p.held = heldPick{}
++		}
++	}
++}
++
++func (p *automaticPick) HoldAutomaticPick(member C.Proxy, until time.Time) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	if p.selected == "" {
++		p.held = heldPick{member, until}
++	}
++}
++
++func (p *automaticPick) clearFailedSelection(revision uint64) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	if p.revision == revision {
++		p.selected = ""
++	}
++}
++
++// pick considers a hold only on demand. No probe or goroutine is owned by
++// the hold, and an expired hold can never be returned to a caller.
++func (p *automaticPick) pick(proxies []C.Proxy, check AutoTest, fallback bool) (C.Proxy, string, uint64) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	held := p.held.member
++	if held == nil {
++		return nil, p.selected, p.revision
++	}
++	checked, healthy := check.result(held)
++	if !time.Now().Before(p.held.until) || (checked && !healthy) || !held.AliveForTestUrl(check.URL) {
++		p.held = heldPick{}
++		return nil, p.selected, p.revision
++	}
++	present, complete := false, true
++	for _, proxy := range proxies {
++		if complete {
++			complete, _ = check.result(proxy)
++		}
++		if proxy == held {
++			present = true
++			if fallback {
++				break
++			}
++		}
++	}
++	if !present || complete {
++		p.held = heldPick{}
++		return nil, p.selected, p.revision
++	}
++	return held, p.selected, p.revision
++}
++
++func (c AutoTest) result(proxy C.Proxy) (bool, bool) {
++	if proxy, ok := proxy.(interface {
++		HealthCheckResult(string, utils.IntRanges[uint16]) (bool, bool)
++	}); ok {
++		return proxy.HealthCheckResult(c.URL, c.Expected)
++	}
++	return false, false
++}
++
++func (c AutoTest) Healthy(proxy C.Proxy) bool {
++	checked, healthy := c.result(proxy)
++	return checked && healthy && proxy.AliveForTestUrl(c.URL)
++}
++
++func newAutoTest(url, status string, timeout int) AutoTest {
++	expected, _ := utils.NewUnsignedRanges[uint16](status)
++	return AutoTest{URL: url, Expected: expected, Timeout: time.Duration(timeout) * time.Millisecond}
++}
++
++func (p *automaticPick) selection() (string, bool) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return p.selected, p.held.member != nil
++}
+diff --git a/adapter/outboundgroup/urltest.go b/adapter/outboundgroup/urltest.go
+index 64e4def..7ece435 100755
+--- a/adapter/outboundgroup/urltest.go
++++ b/adapter/outboundgroup/urltest.go
+@@ -5,4 +5,5 @@ import (
+ 	"encoding/json"
+ 	"errors"
++	"sync"
+ 	"time"
+ 
+@@ -21,5 +22,7 @@ type URLTestOption struct {
+ type URLTest struct {
+ 	*GroupBase
+-	selected       string
++	automaticPick
++	check          AutoTest
++	fastNodeMu     sync.Mutex
+ 	testUrl        string
+ 	expectedStatus string
+@@ -50,5 +53,5 @@ func (u *URLTest) Set(name string) error {
+ 
+ func (u *URLTest) ForceSet(name string) {
+-	u.selected = name
++	u.RestoreAutomaticSelection(name, true)
+ 	u.fastSingle.Reset()
+ }
+@@ -102,17 +105,33 @@ func (u *URLTest) healthCheck() {
+ 
+ func (u *URLTest) fast(touch bool) C.Proxy {
+-	elm, _, shared := u.fastSingle.Do(func() (C.Proxy, error) {
+-		proxies := u.GetProxies(touch)
+-		if u.selected != "" {
+-			for _, proxy := range proxies {
+-				if !proxy.AliveForTestUrl(u.testUrl) {
+-					continue
+-				}
+-				if proxy.Name() == u.selected {
+-					u.fastNode = proxy
+-					return proxy, nil
+-				}
++	// Held and manual choices are evaluated outside the automatic cache so an
++	// expired hold or a concurrent manual selection cannot poison that cache.
++	var proxies []C.Proxy
++	selected, holding := u.selection()
++	if holding {
++		proxies = u.GetProxies(touch)
++		held, name, _ := u.pick(proxies, u.check, false)
++		if held != nil {
++			return held
++		}
++		selected = name
++	}
++	if selected != "" {
++		if proxies == nil {
++			proxies = u.GetProxies(touch)
++		}
++		for _, proxy := range proxies {
++			if proxy.Name() == selected && proxy.AliveForTestUrl(u.testUrl) {
++				return proxy
+ 			}
+ 		}
++	}
++	elm, _, shared := u.fastSingle.Do(func() (C.Proxy, error) {
++		if proxies == nil {
++			proxies = u.GetProxies(touch)
++		}
++		// Reset may permit overlapping calls to Do.
++		u.fastNodeMu.Lock()
++		defer u.fastNodeMu.Unlock()
+ 
+ 		fast := proxies[0]
+@@ -142,8 +161,8 @@ func (u *URLTest) fast(touch bool) C.Proxy {
+ 		return u.fastNode, nil
+ 	})
+-	if shared && touch { // a shared fastSingle.Do() may cause providers untouched, so we touch them again
++
++	if shared && touch && proxies == nil {
+ 		u.Touch()
+ 	}
+-
+ 	return elm
+ }
+@@ -168,4 +187,5 @@ func (u *URLTest) MarshalJSON() ([]byte, error) {
+ 		all = append(all, proxy.Name())
+ 	}
++	selected, _ := u.AutomaticSelection()
+ 	return json.Marshal(map[string]any{
+ 		"type":           u.Type().String(),
+@@ -174,5 +194,5 @@ func (u *URLTest) MarshalJSON() ([]byte, error) {
+ 		"testUrl":        u.testUrl,
+ 		"expectedStatus": u.expectedStatus,
+-		"fixed":          u.selected,
++		"fixed":          selected,
+ 		"hidden":         u.Hidden(),
+ 		"icon":           u.Icon(),
+@@ -218,4 +238,7 @@ func NewURLTest(option GroupCommonOption, urlTestOption URLTestOption, emptyFall
+ 	}
+ 
++	urlTest.check = newAutoTest(option.URL, option.ExpectedStatus, urlTest.testTimeout)
+ 	return urlTest, nil
+ }
++
++func (u *URLTest) AutomaticTest() AutoTest { return u.check }
+diff --git a/common/queue/queue.go b/common/queue/queue.go
+index c328420..693edcd 100755
+--- a/common/queue/queue.go
++++ b/common/queue/queue.go
+@@ -24,12 +24,12 @@ func (q *Queue[T]) Put(items ...T) {
+ // Pop returns the head of items.
+ func (q *Queue[T]) Pop() (head T) {
++	q.lock.Lock()
++	defer q.lock.Unlock()
+ 	if len(q.items) == 0 {
+ 		return
+ 	}
+ 
+-	q.lock.Lock()
+ 	head = q.items[0]
+ 	q.items = q.items[1:]
+-	q.lock.Unlock()
+ 	return head
+ }
+@@ -37,11 +37,11 @@ func (q *Queue[T]) Pop() (head T) {
+ // Last returns the last of item.
+ func (q *Queue[T]) Last() (last T) {
++	q.lock.RLock()
++	defer q.lock.RUnlock()
+ 	if len(q.items) == 0 {
+ 		return
+ 	}
+ 
+-	q.lock.RLock()
+ 	last = q.items[len(q.items)-1]
+-	q.lock.RUnlock()
+ 	return last
+ }
+diff --git a/component/resolver/resolver.go b/component/resolver/resolver.go
+index 5550c77..d994511 100755
+--- a/component/resolver/resolver.go
++++ b/component/resolver/resolver.go
+@@ -8,4 +8,5 @@ import (
+ 	"time"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"github.com/metacubex/mihomo/common/utils"
+ 
+@@ -29,5 +30,5 @@ var (
+ 	// DisableIPv6 means don't resolve ipv6 host
+ 	// default value is true
+-	DisableIPv6 = true
++	DisableIPv6 = atomic.NewBool(true)
+ 
+ 	// DefaultDNSTimeout defined the default dns request timeout
+@@ -101,5 +102,5 @@ func ResolveIPv4(ctx context.Context, host string) (netip.Addr, error) {
+ // LookupIPv6WithResolver same as LookupIPv6, but with a resolver
+ func LookupIPv6WithResolver(ctx context.Context, host string, r Resolver) ([]netip.Addr, error) {
+-	if DisableIPv6 {
++	if DisableIPv6.Load() {
+ 		return nil, ErrIPv6Disabled
+ 	}
+@@ -155,9 +156,9 @@ func LookupIPWithResolver(ctx context.Context, host string, r Resolver) ([]netip
+ 
+ 	if r != nil && r.Invalid() {
+-		if DisableIPv6 {
++		if DisableIPv6.Load() {
+ 			return r.LookupIPv4(ctx, host)
+ 		}
+ 		return r.LookupIP(ctx, host)
+-	} else if DisableIPv6 {
++	} else if DisableIPv6.Load() {
+ 		return LookupIPv4WithResolver(ctx, host, r)
+ 	}
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+index dd3462d..d87e8be 100755
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -160,5 +160,5 @@ func GetGeneral() *config.General {
+ 		UnifiedDelay: adapter.UnifiedDelay.Load(),
+ 		LogLevel:     log.Level(),
+-		IPv6:         !resolver.DisableIPv6,
++		IPv6:         !resolver.DisableIPv6.Load(),
+ 		Interface:    dialer.DefaultInterface.Load(),
+ 		RoutingMark:  int(dialer.DefaultRoutingMark.Load()),
+@@ -392,5 +392,5 @@ func updateGeneral(general *config.General, logging bool) {
+ 	tunnel.SetMode(general.Mode)
+ 	tunnel.SetFindProcessMode(general.FindProcessMode)
+-	resolver.DisableIPv6 = !general.IPv6
++	resolver.DisableIPv6.Store(!general.IPv6)
+ 
+ 	dialer.SetTcpConcurrent(general.TCPConcurrent)
+@@ -461,5 +461,9 @@ func patchSelectGroup(proxies map[string]C.Proxy) {
+ 		}
+ 
+-		selector.ForceSet(selected)
++		if auto, ok := selector.(interface{ RestoreCachedSelection(string) }); ok {
++			auto.RestoreCachedSelection(selected)
++		} else {
++			selector.ForceSet(selected)
++		}
+ 	}
+ }
+diff --git a/hub/route/configs.go b/hub/route/configs.go
+index 75c2756..846e5c8 100755
+--- a/hub/route/configs.go
++++ b/hub/route/configs.go
+@@ -397,5 +397,5 @@ func patchConfigs(w http.ResponseWriter, r *http.Request) {
+ 
+ 	if general.IPv6 != nil {
+-		resolver.DisableIPv6 = !*general.IPv6
++		resolver.DisableIPv6.Store(!*general.IPv6)
+ 	}
+ 
+diff --git a/hub/route/groups.go b/hub/route/groups.go
+index 5d5e5b8..7791b61 100755
+--- a/hub/route/groups.go
++++ b/hub/route/groups.go
+@@ -52,7 +52,14 @@ func getGroup(w http.ResponseWriter, r *http.Request) {
+ 
+ func getGroupDelay(w http.ResponseWriter, r *http.Request) {
+-	proxy := r.Context().Value(CtxKeyProxy).(C.Proxy)
++	proxy, unlock := lockLiveProxy(r)
++	if proxy == nil {
++		unlock()
++		render.Status(r, http.StatusNotFound)
++		render.JSON(w, r, ErrNotFound)
++		return
++	}
+ 	group, ok := proxy.Adapter().(outboundgroup.ProxyGroup)
+ 	if !ok {
++		unlock()
+ 		render.Status(r, http.StatusNotFound)
+ 		render.JSON(w, r, ErrNotFound)
+@@ -65,4 +72,6 @@ func getGroupDelay(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 
++	unlock()
++
+ 	query := r.URL.Query()
+ 	url := query.Get("url")
+diff --git a/hub/route/proxies.go b/hub/route/proxies.go
+index e8623b5..d848fd8 100755
+--- a/hub/route/proxies.go
++++ b/hub/route/proxies.go
+@@ -5,4 +5,5 @@ import (
+ 	"fmt"
+ 	"strconv"
++	"sync"
+ 	"time"
+ 
+@@ -18,4 +19,17 @@ import (
+ )
+ 
++// ProxySelectionLock serializes mutations with a host application replacing
++// the live groups. It must be installed before serving controller requests.
++var ProxySelectionLock sync.Locker
++
++func lockLiveProxy(r *http.Request) (C.Proxy, func()) {
++	if ProxySelectionLock == nil {
++		return r.Context().Value(CtxKeyProxy).(C.Proxy), func() {}
++	}
++	ProxySelectionLock.Lock()
++	name := r.Context().Value(CtxKeyProxyName).(string)
++	return tunnel.Proxies()[name], ProxySelectionLock.Unlock
++}
++
+ var (
+ 	SwitchProxiesCallback func(sGroup string, sProxy string)
+@@ -82,7 +96,14 @@ func updateProxy(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 
+-	proxy := r.Context().Value(CtxKeyProxy).(C.Proxy)
++	proxy, unlock := lockLiveProxy(r)
++	if proxy == nil {
++		unlock()
++		render.Status(r, http.StatusNotFound)
++		render.JSON(w, r, ErrNotFound)
++		return
++	}
+ 	selector, ok := proxy.Adapter().(outboundgroup.SelectAble)
+ 	if !ok {
++		unlock()
+ 		render.Status(r, http.StatusBadRequest)
+ 		render.JSON(w, r, newError("Must be a Selector"))
+@@ -91,4 +112,5 @@ func updateProxy(w http.ResponseWriter, r *http.Request) {
+ 
+ 	if err := selector.Set(req.Name); err != nil {
++		unlock()
+ 		render.Status(r, http.StatusBadRequest)
+ 		render.JSON(w, r, newError(fmt.Sprintf("Selector update error: %s", err.Error())))
+@@ -97,4 +119,5 @@ func updateProxy(w http.ResponseWriter, r *http.Request) {
+ 
+ 	cachefile.Cache().SetSelected(proxy.Name(), req.Name)
++	unlock()
+ 	if SwitchProxiesCallback != nil {
+ 		// refresh tray menu
+@@ -149,11 +172,19 @@ func getProxyDelay(w http.ResponseWriter, r *http.Request) {
+ 
+ func unfixedProxy(w http.ResponseWriter, r *http.Request) {
+-	proxy := r.Context().Value(CtxKeyProxy).(C.Proxy)
++	proxy, unlock := lockLiveProxy(r)
++	if proxy == nil {
++		unlock()
++		render.Status(r, http.StatusNotFound)
++		render.JSON(w, r, ErrNotFound)
++		return
++	}
+ 	if selectAble, ok := proxy.Adapter().(outboundgroup.SelectAble); ok && proxy.Type() != C.Selector {
+ 		selectAble.ForceSet("")
+ 		cachefile.Cache().SetSelected(proxy.Name(), "")
++		unlock()
+ 		render.NoContent(w, r)
+ 		return
+ 	}
++	unlock()
+ 	render.Status(r, http.StatusBadRequest)
+ 	render.JSON(w, r, ErrBadRequest)
+diff --git a/tunnel/tunnel.go b/tunnel/tunnel.go
+index 2752dda..54ef92c 100755
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -39,15 +39,16 @@ const (
+ 
+ var (
+-	status        = atomic.NewInt32Enum(Suspend)
+-	udpInit       sync.Once
+-	udpQueues     []chan C.PacketAdapter
+-	natTable      = nat.New()
+-	rules         []C.Rule
+-	listeners     = make(map[string]C.InboundListener)
+-	subRules      map[string][]C.Rule
+-	proxies       = make(map[string]C.Proxy)
+-	providers     map[string]P.ProxyProvider
+-	ruleProviders map[string]P.RuleProvider
+-	configMux     sync.RWMutex
++	status            = atomic.NewInt32Enum(Suspend)
++	udpInit           sync.Once
++	udpQueues         []chan C.PacketAdapter
++	natTable          = nat.New()
++	rules             []C.Rule
++	listeners         = make(map[string]C.InboundListener)
++	subRules          map[string][]C.Rule
++	proxies           = make(map[string]C.Proxy)
++	providers         map[string]P.ProxyProvider
++	ruleProviders     map[string]P.RuleProvider
++	configMux         sync.RWMutex
++	publishedProxySet = atomic.NewTypedValue(proxySet{proxies, providers})
+ 
+ 	// for compatibility, lazy init
+@@ -71,4 +72,11 @@ var (
+ )
+ 
++// The controller and DNS can read the current immutable maps without
++// taking configMux while a rule is already matching under a read lock.
++type proxySet struct {
++	proxies   map[string]C.Proxy
++	providers map[string]P.ProxyProvider
++}
++
+ type tunnel struct{}
+ 
+@@ -118,9 +126,9 @@ func (t tunnel) NatTable() C.NatTable {
+ 
+ func (t tunnel) Proxies() map[string]C.Proxy {
+-	return proxies
++	return Proxies()
+ }
+ 
+ func (t tunnel) Providers() map[string]P.ProxyProvider {
+-	return providers
++	return Providers()
+ }
+ 
+@@ -214,10 +222,10 @@ func UpdateRules(newRules []C.Rule, newSubRule map[string][]C.Rule, rp map[strin
+ // Proxies return all proxies
+ func Proxies() map[string]C.Proxy {
+-	return proxies
++	return publishedProxySet.Load().proxies
+ }
+ 
+ // Providers return all compatible providers
+ func Providers() map[string]P.ProxyProvider {
+-	return providers
++	return publishedProxySet.Load().providers
+ }
+ 
+@@ -232,4 +240,5 @@ func UpdateProxies(newProxies map[string]C.Proxy, newProviders map[string]P.Prox
+ 	proxies = newProxies
+ 	providers = newProviders
++	publishedProxySet.Store(proxySet{newProxies, newProviders})
+ 	configMux.Unlock()
+ }

@@ -27,6 +27,7 @@ abstract mixin class AppMessageListener {
 class SetupParams with _$SetupParams {
   const factory SetupParams({
     @JsonKey(name: "min-core-version") String? minCoreVersion,
+    @JsonKey(name: "profile-id", includeIfNull: false) String? profileId,
     @JsonKey(name: "config") required Map<String, dynamic> config,
     @JsonKey(name: "android-routes", includeIfNull: false)
     AndroidRouteSettings? androidRoutes,

@@ -454,12 +454,15 @@ class GlobalState {
   Future<({SetupParams params, VoidCallback publishView})> getSetupParams({
     required ClashConfig pathConfig,
   }) async {
-    final (clashConfig, publishView) = await patchRawConfig(
+    final profile = config.currentProfile;
+    final (clashConfig, publishView) = await _patchRawConfig(
       patchConfig: pathConfig,
+      profile: profile,
     );
     final params = SetupParams(
       minCoreVersion: normalizeMinCoreVersion(
-          config.currentProfile?.providerHeaders[minCoreVersionHeader]),
+          profile?.providerHeaders[minCoreVersionHeader]),
+      profileId: profile?.id,
       config: clashConfig,
       androidRoutes: Platform.isAndroid
           ? AndroidRouteSettings(
@@ -470,7 +473,9 @@ class GlobalState {
                       : const [],
             )
           : null,
-      selectedMap: config.currentProfile?.selectedMap ?? {},
+      selectedMap: config.currentProfile?.id == profile?.id
+          ? config.currentProfile?.selectedMap ?? {}
+          : profile?.selectedMap ?? {},
       testUrl: config.appSetting.testUrl,
     );
     return (params: params, publishView: publishView);
@@ -531,10 +536,10 @@ class GlobalState {
     }
   }
 
-  Future<(Map<String, dynamic>, VoidCallback)> patchRawConfig({
+  Future<(Map<String, dynamic>, VoidCallback)> _patchRawConfig({
     required ClashConfig patchConfig,
+    required Profile? profile,
   }) async {
-    final profile = config.currentProfile;
     if (profile == null) {
       return (<String, dynamic>{}, () {});
     }

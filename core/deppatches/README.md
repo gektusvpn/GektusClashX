@@ -37,7 +37,12 @@ GOWORK="$workspace" go test -race -count=25 -run '^TestDNSDuringConfigReload$' .
 
 The Linux test for the second TCP bind covers `system` and, with `with_gvisor`,
 `mixed`. The tests use loopback sockets and a synthetic DNS configuration.
-Direct `go build` and `go test` in `core` need the prepared workspace.
+Direct `go build` and `go test` in `core` need the prepared workspace. The
+Held picks integrations require the patched API and fail to compile without it.
+
+The Held picks patch gives URLTest and Fallback a temporary, per-instance
+choice independent of their manual pin. See `core/held_picks.go` for the profile
+and proxy identity checks that run before the next configuration is applied.
 
 When updating either module, review the corresponding upstream files and
 remove the patch if upstream includes the fix. Otherwise rebase the patch,

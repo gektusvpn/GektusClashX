@@ -22,7 +22,7 @@ type dependency struct {
 }
 
 var pinned = []dependency{
-	{"github.com/metacubex/mihomo", "v1.19.34", "h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno=", nil},
+	{"github.com/metacubex/mihomo", "v1.19.34", "h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno=", []string{"mihomo-v1.19.34-held-picks.patch"}},
 	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=", nil},
 }
 

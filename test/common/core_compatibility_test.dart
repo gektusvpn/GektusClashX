@@ -122,7 +122,14 @@ void main() {
       'test-url': ''
     });
     expect(old.minCoreVersion, isNull);
-    final updated = old.copyWith(minCoreVersion: '1.19.30');
-    expect(SetupParams.fromJson(updated.toJson()).minCoreVersion, '1.19.30');
+    expect(old.profileId, isNull);
+    expect(old.toJson().containsKey('profile-id'), isFalse);
+    final updated = old.copyWith(
+      minCoreVersion: '1.19.30',
+      profileId: 'local-profile-id',
+    );
+    final restored = SetupParams.fromJson(updated.toJson());
+    expect(restored.minCoreVersion, '1.19.30');
+    expect(restored.profileId, 'local-profile-id');
   });
 }
