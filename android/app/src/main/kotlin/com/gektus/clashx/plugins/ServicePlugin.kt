@@ -144,8 +144,8 @@ class ServicePlugin :
                 val init = args?.get("init") as? String ?: ""
                 val params = args?.get("params") as? String ?: ""
                 val state = args?.get("state") as? String ?: ""
-                withContext(Dispatchers.IO) { SavedParams.saveQuickStartParams(init, params, state) }
-                result.successOnMain(true)
+                val saved = withContext(Dispatchers.IO) { SavedParams.saveQuickStartParams(init, params, state) }
+                result.successOnMain(saved)
             }
             else -> result.notImplemented()
         }

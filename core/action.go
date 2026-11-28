@@ -129,11 +129,16 @@ func handleAction(action *Action, result ActionResult) {
 		return
 	case getConfigMethod:
 		path, ok := action.Data.(string)
-		if !ok {
+		var candidate bool
+		if data, isMap := action.Data.(map[string]any); isMap {
+			path, ok = data["path"].(string)
+			candidate, _ = data["candidate"].(bool)
+		}
+		if !ok || path == "" {
 			result.error("invalid data type")
 			return
 		}
-		config, err := handleGetConfig(path)
+		config, err := handleGetProfileConfig(path, candidate)
 		if err != nil {
 			result.error(err)
 			return

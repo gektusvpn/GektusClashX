@@ -453,11 +453,14 @@ class GlobalState {
 
   Future<({SetupParams params, VoidCallback publishView})> getSetupParams({
     required ClashConfig pathConfig,
+    Profile? candidate,
+    Map<String, dynamic>? evaluatedCandidate,
   }) async {
-    final profile = config.currentProfile;
+    final profile = candidate ?? config.currentProfile;
     final (clashConfig, publishView) = await _patchRawConfig(
       patchConfig: pathConfig,
       profile: profile,
+      evaluatedCandidate: evaluatedCandidate,
     );
     final params = SetupParams(
       minCoreVersion: normalizeMinCoreVersion(
@@ -481,8 +484,8 @@ class GlobalState {
     return (params: params, publishView: publishView);
   }
 
-  Future<ClashConfig> syncNetworkSettingsFromProvider(
-      ClashConfig patchConfig) async {
+  Future<ClashConfig> syncNetworkSettingsFromProvider(ClashConfig patchConfig,
+      {Map<String, dynamic>? evaluatedCandidate}) async {
     if (config.appSetting.overrideNetworkSettings) {
       return patchConfig; // User wants to override, keep current settings
     }
@@ -494,8 +497,8 @@ class GlobalState {
 
     try {
       final profileId = profile.id;
-      final configMap = await getProfileConfig(profileId);
-      final rawConfig = await handleEvaluate(configMap);
+      final rawConfig = evaluatedCandidate ??
+          await handleEvaluate(await getProfileConfig(profileId));
 
       final providerIpv6 = rawConfig['ipv6'] as bool? ?? patchConfig.ipv6;
       final providerAllowLan =
@@ -539,13 +542,14 @@ class GlobalState {
   Future<(Map<String, dynamic>, VoidCallback)> _patchRawConfig({
     required ClashConfig patchConfig,
     required Profile? profile,
+    Map<String, dynamic>? evaluatedCandidate,
   }) async {
     if (profile == null) {
       return (<String, dynamic>{}, () {});
     }
     final profileId = profile.id;
-    final configMap = await getProfileConfig(profileId);
-    final rawConfig = await handleEvaluate(configMap);
+    final rawConfig = evaluatedCandidate ??
+        await handleEvaluate(await getProfileConfig(profileId));
 
     final realPatchConfig = patchConfig.copyWith(
       tun: Platform.isAndroid
@@ -861,8 +865,10 @@ class GlobalState {
     );
   }
 
-  Future<Map<String, dynamic>> getProfileConfig(String profileId) async {
-    final configMap = await clashCore.getConfig(profileId);
+  Future<Map<String, dynamic>> getProfileConfig(String profileId,
+      {String? candidatePath}) async {
+    final configMap =
+        await clashCore.getConfig(profileId, candidatePath: candidatePath);
     configMap["rules"] = configMap["rule"];
     configMap.remove("rule");
     return configMap;

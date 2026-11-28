@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"runtime"
 	"runtime/debug"
 	"sort"
@@ -173,6 +174,7 @@ func handleStartListener() bool {
 func handleStopListener() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
+	cancelPendingSetup()
 	isRunning = false
 	// Keep health-check forwarder running so proxy pings stay fresh in the UI
 	// while the VPN is off. It is torn down only on full shutdown.
@@ -195,6 +197,7 @@ func handleForceGc() {
 func handleShutdown() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
+	cancelPendingSetup()
 	stopHealthCheckForwarder()
 	stopRequestForwarder()
 	// Tear down the log subscription too: handleStartLog's subscription and pump
@@ -203,12 +206,15 @@ func handleShutdown() bool {
 	handleStopLog()
 	stopListeners()
 	clearAutomaticPicks(currentConfig)
+	retireProfileProviders(nil)
 	executor.Shutdown()
 	runtime.GC()
 	isInit.Store(false)
 	isRunning = false
 	tunUp.Store(false)
 	currentConfig = nil
+	appliedOperation = ""
+	rejectedOperation = ""
 	currentPickProfile = pickProfile{}
 	return true
 }
@@ -948,11 +954,17 @@ func decodeCoreState(params string) (state.State, error) {
 }
 
 func handleGetConfig(path string) (*config.RawConfig, error) {
+	return handleGetProfileConfig(path, false)
+}
+
+func handleGetProfileConfig(path string, candidate bool) (*config.RawConfig, error) {
 	bytes, err := readFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return decodeProfileConfig(bytes)
+	runLock.Lock()
+	defer runLock.Unlock()
+	return decodeProfileDocument(bytes, runtime.GOOS == "android", candidate)
 }
 
 func decodeProfileConfig(data []byte) (*config.RawConfig, error) {
@@ -1090,13 +1102,38 @@ func decodeSetupParams(data []byte) (*SetupParams, error) {
 	return params, nil
 }
 
+var setupProcessID = fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
+
 func handleSetupConfig(data []byte) string {
+	var query struct {
+		Query  bool   `json:"query-applied"`
+		Cancel string `json:"cancel-operation"`
+	}
+	if json.Unmarshal(data, &query) == nil && (query.Query || query.Cancel != "") {
+		runLock.Lock()
+		defer runLock.Unlock()
+		if query.Cancel != "" {
+			if appliedOperation != query.Cancel {
+				cancelledSetupOperation = query.Cancel
+				rejectedOperation = query.Cancel
+				if pendingSetupOperation == query.Cancel {
+					cancelPendingSetup()
+				}
+			}
+			return ""
+		}
+		return setupProcessID + "/" + appliedOperation + "/" + rejectedOperation
+	}
 	params, err := decodeSetupParams(data)
 	if err == nil {
 		err = setupConfig(params)
 	}
 	if err != nil {
-		log.Errorln("[Setup] configuration rejected: %v", err)
+		if params != nil && params.OperationID != "" {
+			log.Warnln("[Setup] subscription candidate rejected")
+		} else {
+			log.Errorln("[Setup] configuration rejected: %v", err)
+		}
 		return err.Error()
 	}
 	return ""
@@ -1114,6 +1151,7 @@ func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
 
 	runLock.Lock()
 	defer runLock.Unlock()
+	cancelPendingSetup()
 	defer geodata.LockProfileChange()()
 	next, err := decodeCoreState(stateJSON)
 	if err != nil {

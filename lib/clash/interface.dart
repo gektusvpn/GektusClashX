@@ -20,7 +20,7 @@ mixin ClashInterface {
 
   FutureOr<String> validateConfig(String data);
 
-  FutureOr<Result> getConfig(String path);
+  FutureOr<Result> getConfig(String path, {bool candidate = false});
 
   Future<String> asyncTestDelay(String url, String proxyName);
 
@@ -28,7 +28,11 @@ mixin ClashInterface {
 
   FutureOr<String> updateConfig(UpdateParams updateParams);
 
-  FutureOr<String> setupConfig(SetupParams setupParams);
+  FutureOr<String> setupConfig(SetupParams setupParams, {String? operationId});
+
+  Future<String> getAppliedSetup();
+
+  Future<void> cancelSetup(String operationId);
 
   FutureOr<Map> getProxies();
 
@@ -232,9 +236,10 @@ abstract class ClashHandlerInterface with ClashInterface {
       );
 
   @override
-  Future<Result> getConfig(String path) => invoke<Result>(
+  Future<Result> getConfig(String path, {bool candidate = false}) =>
+      invoke<Result>(
         method: ActionMethod.getConfig,
-        data: path,
+        data: candidate ? {'path': path, 'candidate': true} : path,
         timeout: const Duration(minutes: 2),
         // A timed-out/failed read used to default to Result.success({}), making
         // the caller treat an empty config as a successful load. Yield an error
@@ -243,8 +248,12 @@ abstract class ClashHandlerInterface with ClashInterface {
       );
 
   @override
-  Future<String> setupConfig(SetupParams setupParams) async {
-    final data = await Isolate.run(() => json.encode(setupParams));
+  Future<String> setupConfig(SetupParams setupParams,
+      {String? operationId}) async {
+    final data = await Isolate.run(() => json.encode({
+          ...setupParams.toJson(),
+          if (operationId != null) 'operation-id': operationId,
+        }));
     return invoke<String>(
       method: ActionMethod.setupConfig,
       data: data,
@@ -254,6 +263,22 @@ abstract class ClashHandlerInterface with ClashInterface {
       // recovery re-apply would silently no-op against a still-broken executor.
       onTimeout: () => 'setupConfig timed out',
       defaultValue: 'setupConfig response unavailable',
+    );
+  }
+
+  @override
+  Future<String> getAppliedSetup() => invoke<String>(
+        method: ActionMethod.setupConfig,
+        data: '{"query-applied":true}',
+        timeout: const Duration(seconds: 5),
+      );
+
+  @override
+  Future<void> cancelSetup(String operationId) async {
+    await invoke<String>(
+      method: ActionMethod.setupConfig,
+      data: json.encode({'cancel-operation': operationId}),
+      timeout: const Duration(seconds: 5),
     );
   }
 

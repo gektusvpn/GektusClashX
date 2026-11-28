@@ -17,7 +17,6 @@ import (
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/component/dialer"
-	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
@@ -34,6 +33,8 @@ import (
 
 var (
 	currentConfig          *config.Config
+	appliedOperation       string
+	rejectedOperation      string
 	currentAndroidRoutes   state.AndroidRoutePlan
 	androidRouteRevision   uint64
 	version                atomic.Int32
@@ -374,20 +375,7 @@ func updateConfig(params *UpdateParams) {
 	updateListeners()
 }
 
-func setupConfig(params *SetupParams) error {
-	runLock.Lock()
-	defer runLock.Unlock()
-	defer geodata.LockProfileChange()()
-	candidate, err := parseSetupConfig(params, state.CurrentState.VpnProps.Ipv6)
-	if err != nil {
-		return err
-	}
-	if err := applySetupConfig(params, candidate); err != nil {
-		return err
-	}
-	notifySetupApplied()
-	return nil
-}
+func currentSetupIPv6() bool { return state.CurrentState.VpnProps.Ipv6 }
 
 // Caller holds runLock. Mihomo temporarily changes general settings while parsing.
 func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
@@ -440,19 +428,39 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	}
 	applyStart := time.Now()
 	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
-	if currentConfig == nil && len(candidate.RuleProviders) > 0 {
-		if err := executor.ApplyInitialConfig(candidate, true, restoreProviderPicks); err != nil {
+	retireProfileProviders(candidate)
+
+	var required func(cp.Provider) bool
+	if currentConfig == nil {
+		resources := requiredProfileResources(params, candidate)
+		if len(resources) != 0 {
+			set := map[any]struct{}{}
+			for _, resource := range resources {
+				set[resource] = struct{}{}
+			}
+			required = func(provider cp.Provider) bool {
+				_, required := set[provider]
+				return required
+			}
+		}
+	}
+	if required != nil {
+		if err := executor.ApplyInitialConfig(candidate, true, restoreProviderPicks, required); err != nil {
+			retireProfileProviders(nil)
 			return err
 		}
 	} else {
 		executor.ApplyConfigWithProviderPicks(candidate, true, restoreProviderPicks)
 	}
 	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
-	go runtime.GC()
+	if params.OperationID == "" {
+		go runtime.GC()
+	}
 
 	candidate.General.Tun.Enable = tunEnable
 	pendingTunEnable = tunEnable
 	currentConfig = candidate
+	appliedOperation = params.OperationID
 	currentPickProfile = nextPickProfile
 	currentAndroidRoutes = params.androidRoutePlan
 	androidRouteRevision++

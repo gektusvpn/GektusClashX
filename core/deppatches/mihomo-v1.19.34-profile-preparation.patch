@@ -1,0 +1,349 @@
+diff --git a/adapter/provider/provider.go b/adapter/provider/provider.go
+index 14b5a8e..8eb1738 100644
+--- a/adapter/provider/provider.go
++++ b/adapter/provider/provider.go
+@@ -3,2 +3,3 @@ package provider
+ import (
++	"context"
+ 	"encoding/json"
+@@ -169,2 +170,8 @@ func (pp *proxySetProvider) Update() error {
+ 
++func (pp *proxySetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {
++	return pp.Fetcher.Prepare(ctx, func(proxies []C.Proxy) bool {
++		return len(proxies) != 0
++	}, pp.Count() != 0, allowNetwork)
++}
++
+ func (pp *proxySetProvider) Initial() error {
+diff --git a/component/http/http.go b/component/http/http.go
+index 7353981..85c1b69 100644
+--- a/component/http/http.go
++++ b/component/http/http.go
+@@ -81,4 +81,4 @@ func HttpRequest(ctx context.Context, url, method string, header map[string][]st
+ 			}
+-			if conn, err := inner.HandleTcp(inner.GetTunnel(), address, opt.specialProxy); err == nil {
+-				return conn, nil
++			if conn, err := inner.HandleTcp(inner.GetTunnel(), address, opt.specialProxy); err == nil || opt.requiredTunnel {
++				return conn, err
+ 			}
+@@ -96,5 +96,6 @@ type Option func(opt *option)
+ type option struct {
+-	specialProxy string
+-	dialer       C.Dialer
+-	caOption     ca.Option
++	requiredTunnel bool
++	specialProxy   string
++	dialer         C.Dialer
++	caOption       ca.Option
+ }
+@@ -118 +119,6 @@ func WithCAOption(caOption ca.Option) Option {
+ }
++
++// WithRequiredTunnel prevents candidate resource requests from bypassing the live tunnel.
++func WithRequiredTunnel(required bool) Option {
++	return func(opt *option) { opt.requiredTunnel = required }
++}
+diff --git a/component/resource/fetcher.go b/component/resource/fetcher.go
+index ef93979..2bb1396 100644
+--- a/component/resource/fetcher.go
++++ b/component/resource/fetcher.go
+@@ -5,2 +5,3 @@ import (
+ 	"errors"
++	"fmt"
+ 	"io/fs"
+@@ -41,2 +42,3 @@ type Fetcher[V any] struct {
+ 	backoff      slowdown.Backoff
++	prepared     *preparedResource[V]
+ }
+@@ -78,3 +80,91 @@ func (f *Fetcher[V]) loadInitial(buf []byte, readErr error, write bool, modTime
+ 
++type preparedResource[V any] struct {
++	value    V
++	hash     utils.HashType
++	download []byte
++	modTime  time.Time
++	fallback bool
++}
++
++// Prepare validates a private provider instance. It does not run callbacks,
++// start health checks, replace cache files or publish scheduling state.
++func (f *Fetcher[V]) Prepare(ctx context.Context, usable func(V) bool, hasFallback bool, allowNetwork func(string) bool) error {
++	limit := f.inputLimit
++	if limit == 0 {
++		limit = 64 << 20
++	}
++	parse := func(buf []byte, modTime time.Time, keep bool) bool {
++		value, err := f.parser(buf)
++		if err != nil || !usable(value) {
++			return false
++		}
++		r := &preparedResource[V]{value: value, hash: utils.MakeHash(buf), modTime: modTime}
++		if keep {
++			r.download = buf
++		}
++		f.prepared = r
++		return true
++	}
++	if info, err := os.Stat(f.vehicle.Path()); err == nil && info.Mode().IsRegular() {
++		if buf, err := readBoundedFile(f.vehicle.Path(), limit); err == nil && parse(buf, info.ModTime(), false) {
++			return nil
++		}
++	}
++	if f.bundleFile != nil {
++		if file, err := f.bundleFile(); err == nil {
++			buf, err := readBounded(file, limit)
++			_ = file.Close()
++			if err == nil && parse(buf, time.Now(), true) {
++				return nil
++			}
++		}
++	}
++	if vehicle, ok := f.vehicle.(*HTTPVehicle); ok {
++		if allowNetwork(vehicle.Proxy()) {
++			if buf, _, err := vehicle.read(ctx, utils.HashType{}, true); err == nil && parse(buf, time.Now(), true) {
++				return ctx.Err()
++			}
++		} else if !hasFallback {
++			return fmt.Errorf("provider %q requires a proxy unavailable in the running profile", f.Name())
++		}
++	}
++	if hasFallback {
++		f.prepared = &preparedResource[V]{fallback: true, modTime: time.Now()}
++		return ctx.Err()
++	}
++
++	if err := ctx.Err(); err != nil {
++		return err
++	}
++	return fmt.Errorf("provider %q has no usable resource", f.Name())
++}
++
++func (f *Fetcher[V]) activatePrepared() (V, error) {
++	prepared := f.prepared
++	f.prepared = nil
++	if prepared.download != nil {
++		// The parsed content remains usable in memory if the cache is unwritable.
++		// Leave hash zero so a later update retries saving it.
++		if err := writeAtomic(f.vehicle.Path(), prepared.download); err != nil {
++			prepared.hash = utils.HashType{}
++			log.Warnln("[Provider] %s could not save prepared cache", f.Name())
++		}
++	}
++	if !prepared.fallback {
++		f.hash = prepared.hash
++		if f.onUpdate != nil {
++			f.onUpdate(prepared.value)
++		}
++	}
++	f.updatedAt.Store(prepared.modTime)
++	return prepared.value, f.startPullLoop(false)
++}
++
+ func (f *Fetcher[V]) Initial() (V, error) {
++	f.loadBufMutex.Lock()
++	if f.prepared != nil {
++		defer f.loadBufMutex.Unlock()
++		return f.activatePrepared()
++	}
++	f.loadBufMutex.Unlock()
+ 	if f.inputLimit > 0 {
+@@ -149,8 +239,10 @@ func (f *Fetcher[V]) Update() (V, bool, error) {
+ func (f *Fetcher[V]) update() (V, bool, error) {
+-	if f.inputLimit > 0 {
+-		if err := f.ctx.Err(); err != nil {
+-			return lo.Empty[V](), false, err
+-		}
++	if err := f.ctx.Err(); err != nil {
++		return lo.Empty[V](), false, err
+ 	}
+ 	f.loadBufMutex.Lock()
++	if f.prepared != nil {
++		f.loadBufMutex.Unlock()
++		return lo.Empty[V](), false, errors.New("provider is being initialized")
++	}
+ 	oldHash := f.hash
+@@ -179,7 +271,8 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ 	defer f.loadBufMutex.Unlock()
++	if f.prepared != nil {
++		return lo.Empty[V](), false, errors.New("provider is being initialized")
++	}
+ 
+-	if f.inputLimit > 0 {
+-		if err := f.ctx.Err(); err != nil {
+-			return lo.Empty[V](), false, err
+-		}
++	if err := f.ctx.Err(); err != nil {
++		return lo.Empty[V](), false, err
+ 	}
+@@ -204,6 +297,4 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ 	}
+-	if f.inputLimit > 0 {
+-		if err := f.ctx.Err(); err != nil {
+-			return lo.Empty[V](), false, err
+-		}
++	if err := f.ctx.Err(); err != nil {
++		return lo.Empty[V](), false, err
+ 	}
+@@ -233,7 +324,5 @@ func (f *Fetcher[V]) Close() error {
+ 	f.ctxCancel()
+-	if f.inputLimit > 0 {
+-		// Let an in-progress disk commit finish before a successor can use the path.
+-		f.loadBufMutex.Lock()
+-		f.loadBufMutex.Unlock()
+-	}
++	// Let an in-progress disk commit finish before starting a successor.
++	f.loadBufMutex.Lock()
++	f.loadBufMutex.Unlock()
+ 	f.watcherMutex.Lock()
+diff --git a/component/resource/vehicle.go b/component/resource/vehicle.go
+index b9c3ad8..dfa4ab7 100644
+--- a/component/resource/vehicle.go
++++ b/component/resource/vehicle.go
+@@ -179,3 +179,7 @@ func (h *HTTPVehicle) SetInRead(fn func(response *http.Response)) {
+ 
+-func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []byte, hash utils.HashType, err error) {
++func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) ([]byte, utils.HashType, error) {
++	return h.read(ctx, oldHash, false)
++}
++
++func (h *HTTPVehicle) read(ctx context.Context, oldHash utils.HashType, preparing bool) (buf []byte, hash utils.HashType, err error) {
+ 	ctx, cancel := context.WithTimeout(ctx, h.timeout)
+@@ -196,3 +200,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 	}
+-	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy))
++	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy), mihomoHttp.WithRequiredTunnel(preparing))
+ 	if err != nil {
+@@ -205,3 +209,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 
+-	if h.inRead != nil {
++	if h.inRead != nil && !preparing {
+ 		h.inRead(resp)
+@@ -221,9 +225,16 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 	var reader io.Reader = resp.Body
+-	if h.strictLimit > 0 && resp.ContentLength > h.strictLimit {
++	limit := h.strictLimit
++	if preparing && limit == 0 {
++		limit = 64 << 20
++		if h.sizeLimit > 0 && h.sizeLimit < limit {
++			limit = h.sizeLimit
++		}
++	}
++	if limit > 0 && resp.ContentLength > limit {
+ 		return nil, hash, errors.New("provider Content-Length exceeds compressed size limit")
+ 	}
+-	if h.strictLimit == 0 && h.sizeLimit > 0 {
++	if limit == 0 && h.sizeLimit > 0 {
+ 		reader = io.LimitReader(reader, h.sizeLimit)
+ 	}
+-	buf, err = readBounded(reader, h.strictLimit)
++	buf, err = readBounded(reader, limit)
+ 	if err != nil {
+@@ -232,3 +243,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 	hash = utils.MakeHash(buf)
+-	if ETag() {
++	if ETag() && !preparing {
+ 		cachefile.Cache().SetETagWithHash(h.url, cachefile.EtagWithHash{
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+index c9a9525..ad52025 100644
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -90,17 +90,12 @@ func ApplyConfig(cfg *config.Config, force bool) {
+ func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks func()) {
+-	_ = applyConfig(cfg, force, restorePicks, false)
++	_ = applyConfig(cfg, force, restorePicks, nil)
+ }
+ 
+-// ApplyInitialConfig prevents starting listeners when a first-time MRS provider
+-// has no usable rules. The inner tunnel uses the candidate's proxies and DNS.
+-func ApplyInitialConfig(cfg *config.Config, force bool, restorePicks func()) error {
+-	for _, provider := range cfg.RuleProviders {
+-		if mrs, ok := provider.(interface{ IsMRS() bool }); ok && mrs.IsMRS() {
+-			return applyConfig(cfg, force, restorePicks, true)
+-		}
+-	}
+-	return applyConfig(cfg, force, restorePicks, false)
++// ApplyInitialConfig uses the candidate's inner tunnel for cold provider
++// bootstrap, and checks required resources before starting external listeners.
++func ApplyInitialConfig(cfg *config.Config, force bool, restorePicks func(), required func(P.Provider) bool) error {
++	return applyConfig(cfg, force, restorePicks, required)
+ }
+ 
+-func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS bool) error {
++func applyConfig(cfg *config.Config, force bool, restorePicks func(), required func(P.Provider) bool) error {
+ 	mux.Lock()
+@@ -131,3 +126,3 @@ func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS
+ 	updateNTP(cfg.NTP) // initialize NTP after DNS because an NTP server may be a hostname.
+-	if !requireMRS {
++	if required == nil {
+ 		applyListeners(cfg, force)
+@@ -138,3 +133,3 @@ func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS
+ 	initInnerTcp()
+-	loadProvider(cfg.Providers)
++	proxyErr := loadProvider(cfg.Providers, required)
+ 	updateProfile(cfg)
+@@ -143,3 +138,4 @@ func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS
+ 	}
+-	if err := loadProvider(cfg.RuleProviders); requireMRS && err != nil {
++	ruleErr := loadProvider(cfg.RuleProviders, required)
++	if err := errors.Join(proxyErr, ruleErr); err != nil {
+ 		tunnel.OnSuspend()
+@@ -148,3 +144,3 @@ func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS
+ 	}
+-	if requireMRS {
++	if required != nil {
+ 		applyListeners(cfg, force)
+@@ -365,3 +361,3 @@ func updateRules(rules []C.Rule, subRules map[string][]C.Rule, ruleProviders map
+ 
+-func loadProvider[T P.Provider](providers map[string]T) error {
++func loadProvider[T P.Provider](providers map[string]T, required func(P.Provider) bool) error {
+ 	var requiredError error
+@@ -376,20 +372,17 @@ func loadProvider[T P.Provider](providers map[string]T) error {
+ 
+-		if err := pv.Initial(); err != nil {
+-			switch pv.Type() {
+-			case P.Proxy:
+-				{
+-					log.Errorln("initial proxy provider %s error: %v", name, err)
+-				}
+-			case P.Rule:
+-				{
+-					log.Errorln("initial rule provider %s error: %v", name, err)
+-					if provider, ok := any(pv).(interface{ MissingMRS() bool }); ok && provider.MissingMRS() {
+-						errorMutex.Lock()
+-						requiredError = errors.Join(requiredError, fmt.Errorf("MRS provider %s: %w", name, err))
+-						errorMutex.Unlock()
+-					}
+-
++		err := pv.Initial()
++		if required != nil && required(pv) {
++			if provider, ok := any(pv).(interface{ Count() int }); ok && provider.Count() == 0 {
++				kind := "required"
++				if mrs, ok := any(pv).(interface{ IsMRS() bool }); ok && mrs.IsMRS() {
++					kind = "MRS"
+ 				}
++				errorMutex.Lock()
++				requiredError = errors.Join(requiredError, fmt.Errorf("%s provider %s has no usable resource", kind, name))
++				errorMutex.Unlock()
+ 			}
+ 		}
++		if err != nil {
++			log.Warnln("initial provider %s failed", name)
++		}
+ 	}
+diff --git a/rules/provider/provider.go b/rules/provider/provider.go
+index 3da5e4d..b8bfb89 100644
+--- a/rules/provider/provider.go
++++ b/rules/provider/provider.go
+@@ -4,2 +4,3 @@ import (
+ 	"bytes"
++	"context"
+ 	"encoding/json"
+@@ -98,2 +99,8 @@ type RuleSetProvider struct {
+ 
++func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {
++	return rp.Fetcher.Prepare(ctx, func(strategy ruleStrategy) bool {
++		return strategy.Count() != 0
++	}, rp.Count() != 0, allowNetwork)
++}
++
+ func (rp *ruleSetProvider) Initial() error {

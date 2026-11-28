@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/netip"
 	"strings"
 
@@ -21,6 +23,10 @@ func defaultProfileConfig() *config.RawConfig {
 }
 
 func decodeRawProfileConfig(data []byte, android bool) (*config.RawConfig, error) {
+	return decodeProfileDocument(data, android, false)
+}
+
+func decodeProfileDocument(data []byte, android, subscription bool) (*config.RawConfig, error) {
 	// Match Mihomo's YAML and encrypted-profile decoding. Inspect the same
 	// document before RawTun can discard unknown keys or coerce a float to uint32.
 	data, err := age.DecryptBytes(data)
@@ -28,8 +34,19 @@ func decodeRawProfileConfig(data []byte, android bool) (*config.RawConfig, error
 		return nil, fmt.Errorf("decrypt config error: %w", err)
 	}
 	var document yaml.Node
-	if err := yaml.Unmarshal(data, &document); err != nil {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	if err := decoder.Decode(&document); err != nil {
+		if err == io.EOF && !subscription {
+			return defaultProfileConfig(), nil
+		}
 		return nil, err
+	}
+	if subscription && (len(document.Content) != 1 || document.Content[0].Kind != yaml.MappingNode ||
+		len(document.Content[0].Content) == 0) {
+		return nil, fmt.Errorf("profile requires a nonempty YAML mapping")
+	}
+	if err := decoder.Decode(new(yaml.Node)); err != io.EOF {
+		return nil, fmt.Errorf("profile must contain exactly one YAML document")
 	}
 	var fields struct {
 		Tun struct {

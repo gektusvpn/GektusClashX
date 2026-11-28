@@ -22,6 +22,7 @@ type SetupParams struct {
 	AndroidRoutes    *state.AndroidRouteSettings `json:"android-routes,omitempty"`
 	androidRoutePlan state.AndroidRoutePlan
 	MinCoreVersion   string            `json:"min-core-version,omitempty"`
+	OperationID      string            `json:"operation-id,omitempty"`
 	ProfileID        string            `json:"profile-id,omitempty"`
 	Config           *config.RawConfig `json:"config"`
 	SelectedMap      map[string]string `json:"selected-map"`

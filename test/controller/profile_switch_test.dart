@@ -12,10 +12,15 @@ import 'package:gektusclashx/state.dart';
 class _RecordingController extends AppController {
   _RecordingController(super.context, super.ref);
   final applied = <String?>[];
+  bool confirm = true;
 
   @override
   Future<void> applyProfile({bool silence = false}) async {
+    final profile = globalState.config.currentProfile;
     applied.add(globalState.config.currentProfileId);
+    if (confirm && profile != null) {
+      await applyConfirmedProfileHeaders(profile);
+    }
   }
 }
 
@@ -69,7 +74,8 @@ void main() {
     detection.complete(true);
     await firstSwitch;
     expect(ref.read(appSettingProvider).minimizeOnExit, isFalse);
-    expect(controller.applied, ['b']);
+    await tester.pump();
+    expect(controller.applied, ['a', 'b']);
     expect(tester.takeException(), isNull);
   });
 
@@ -80,9 +86,21 @@ void main() {
     final switching = controller.handleChangeProfile();
     detection.complete(true);
     await switching;
+    await tester.pump();
     expect(ref.read(appSettingProvider).minimizeOnExit, isTrue);
     expect(controller.applied, ['a']);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a rejected profile does not publish its headers',
+      (tester) async {
+    final detection = Completer<bool>()..complete(true);
+    final (controller, ref) = await _mount(tester, detection);
+    controller.confirm = false;
+    await controller.handleChangeProfile();
+    await tester.pump();
+    expect(controller.applied, ['a']);
+    expect(ref.read(appSettingProvider).minimizeOnExit, isFalse);
   });
 
   testWidgets('removing the last profile does not read from an empty list',

@@ -94,8 +94,13 @@ class ClashCore {
   Future<String> updateConfig(UpdateParams updateParams) =>
       clashInterface.updateConfig(updateParams);
 
-  Future<String> setupConfig(SetupParams setupParams) =>
-      clashInterface.setupConfig(setupParams);
+  Future<String> setupConfig(SetupParams setupParams, {String? operationId}) =>
+      clashInterface.setupConfig(setupParams, operationId: operationId);
+
+  Future<String> getAppliedSetup() => clashInterface.getAppliedSetup();
+
+  Future<void> cancelSetup(String operationId) =>
+      clashInterface.cancelSetup(operationId);
 
   Future<List<Group>> getProxiesGroups() async {
     final proxies = await clashInterface.getProxies();
@@ -244,9 +249,11 @@ class ClashCore {
     return Delay.fromJson(json.decode(data));
   }
 
-  Future<Map<String, dynamic>> getConfig(String id) async {
-    final profilePath = await appPath.getProfilePath(id);
-    final res = await clashInterface.getConfig(profilePath);
+  Future<Map<String, dynamic>> getConfig(String id,
+      {String? candidatePath}) async {
+    final profilePath = candidatePath ?? await appPath.getProfilePath(id);
+    final res = await clashInterface.getConfig(profilePath,
+        candidate: candidatePath != null);
     if (res.isSuccess) {
       return Map<String, dynamic>.from(res.data as Map);
     } else {

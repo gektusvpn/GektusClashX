@@ -66,11 +66,10 @@ object SavedParams {
             .getAsJsonObject("vpnProps").getAsJsonObject("accessControl")
     }.getOrNull()
 
-    fun saveQuickStartParams(initParams: String, setupParams: String, stateParams: String) {
+    fun saveQuickStartParams(initParams: String, setupParams: String, stateParams: String): Boolean =
         runCatching {
             withParamsWriteLock { saveQuickStartParams(QuickStartParams(initParams, setupParams, stateParams)) }
-        }.onFailure { GlobalState.log("saveQuickStartParams error: ${it.message}") }
-    }
+        }.onFailure { GlobalState.log("saveQuickStartParams failed") }.isSuccess
 
     fun updateQuickStartAccessControl(accessControl: String) {
         runCatching {
@@ -182,15 +181,14 @@ object SavedParams {
         // Other markers can be written from both processes. Unique temp files
         // prevent writers from racing before the atomic rename.
         val tmp = File(target.parentFile, "${target.name}.${java.util.UUID.randomUUID()}.tmp")
-        FileOutputStream(tmp).use {
-            it.write(content.toByteArray(Charsets.UTF_8))
-            it.fd.sync()
-        }
-        if (!tmp.renameTo(target)) {
+        try {
+            FileOutputStream(tmp).use {
+                it.write(content.toByteArray(Charsets.UTF_8))
+                it.fd.sync()
+            }
+            check(tmp.renameTo(target)) { "atomic rename to ${target.name} failed" }
+        } finally {
             tmp.delete()
-            // Surface the loss: every caller wraps writeAtomic in runCatching+log, so
-            // throwing turns a silently dropped write into a visible log line.
-            error("atomic rename to ${target.name} failed")
         }
     }
 }

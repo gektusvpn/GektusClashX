@@ -399,19 +399,24 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
 
   /// Persist quickStart-equivalent params so tile/widget/Always-on can
   /// cold-start without Flutter via FlVpnService.coldStart().
-  Future<void> saveParamsForColdStart({
+  Future<bool> saveParamsForColdStart({
     required InitParams initParams,
     required SetupParams setupParams,
     required CoreState state,
+    String? operationId,
   }) async {
     try {
-      await _channel.invokeMethod('saveParams', <String, String>{
-        'init': json.encode(initParams),
-        'params': json.encode(setupParams),
-        'state': json.encode(state),
-      }).timeout(const Duration(seconds: 15));
-    } catch (e) {
-      commonPrint.log('saveParamsForColdStart error: $e');
+      return await _channel.invokeMethod<bool>('saveParams', <String, String>{
+            'init': json.encode(initParams),
+            'params': json.encode({
+              ...setupParams.toJson(),
+              if (operationId != null) 'operation-id': operationId,
+            }),
+            'state': json.encode(state),
+          }).timeout(const Duration(seconds: 15)) ??
+          false;
+    } catch (_) {
+      return false;
     }
   }
 }

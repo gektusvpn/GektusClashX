@@ -9,6 +9,7 @@ import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/utils/device_info_service.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../common/profile_candidate.dart';
 import 'clash_config.dart';
 
 part 'generated/profile.freezed.dart';
@@ -169,6 +170,13 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> update({bool shouldSendHeaders = true}) async {
+    final candidate = await download(shouldSendHeaders: shouldSendHeaders);
+    return candidate.profile.saveFile(candidate.bytes);
+  }
+
+  Future<({Profile profile, Uint8List bytes})> download({
+    bool shouldSendHeaders = true,
+  }) async {
     final headers = <String, dynamic>{};
 
     if (shouldSendHeaders) {
@@ -287,13 +295,17 @@ extension ProfileExtension on Profile {
       }
     }
 
-    return copyWith(
-      url: updatedUrl,
-      label: label ?? utils.getFileNameForDisposition(disposition) ?? id,
-      subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-      autoUpdateDuration: durationFromHeader ?? autoUpdateDuration,
-      providerHeaders: providerHeaders,
-    ).saveFile(responseData);
+    return (
+      profile: copyWith(
+        url: updatedUrl,
+        label: label ?? utils.getFileNameForDisposition(disposition) ?? id,
+        subscriptionInfo: SubscriptionInfo.formHString(userinfo),
+        autoUpdateDuration: durationFromHeader ?? autoUpdateDuration,
+        providerHeaders: providerHeaders,
+        lastUpdateDate: DateTime.now(),
+      ),
+      bytes: responseData
+    );
   }
 
   Future<Profile> saveFile(Uint8List bytes) async {
@@ -301,18 +313,11 @@ extension ProfileExtension on Profile {
     if (message.isNotEmpty) {
       throw message;
     }
-    final file = await getFile();
-    await file.writeAsBytes(bytes);
+    final file = File(await appPath.getProfilePath(id));
+    await replaceProfileBytes(file, bytes);
     return copyWith(lastUpdateDate: DateTime.now());
   }
 
-  Future<Profile> saveFileWithString(String value) async {
-    final message = await clashCore.validateConfig(value);
-    if (message.isNotEmpty) {
-      throw message;
-    }
-    final file = await getFile();
-    await file.writeAsString(value);
-    return copyWith(lastUpdateDate: DateTime.now());
-  }
+  Future<Profile> saveFileWithString(String value) =>
+      saveFile(utf8.encode(value));
 }

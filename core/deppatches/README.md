@@ -124,3 +124,30 @@ A full runtime reconfiguration still uses Mihomo's nontransactional apply
 path. The first fetch of a newly introduced HTTP rule-provider on that path
 can fail after the candidate tunnel policy has been installed. Independent
 refreshes of an already initialized provider preserve its last good rules.
+
+## Subscription preparation
+
+On a running core, the host prepares referenced routing and supported DNS
+rule-providers and providers referenced by proxy groups. Each prepared
+resource belongs to the private candidate. The normal provider parser checks
+cache, bundle and download data. Preparation uses the live tunnel and the
+vehicle's HTTP and authentication settings, without its metadata callbacks.
+A missing named proxy that would need the candidate's routing graph prevents
+a network prefetch. A usable cache or explicit provider fallback can satisfy
+that dependency. Conflicting HTTP sources sharing a cache path are rejected.
+Prepared contents are passed to provider initialization once. The existing
+provider update loop takes over afterwards.
+
+Cold startup uses the candidate's inner routing for bootstrap and checks the
+required providers before enabling external listeners. Explicit fallback
+entries remain supported. Unreferenced providers and some indirect
+dependencies still follow native initialization rules. Mihomo's remaining
+listener, DNS, GEO and component updates are not one transaction. A prepared
+resource can be used in memory even when its cache write later fails.
+
+The UI stages each subscription beside the profile YAML with a small
+operation record. It confirms uncertain results with the core, and keeps the
+candidate while Binder cannot resolve the operation. File replacement,
+profile preferences and the autonomous snapshot are individually saved.
+The journal allows finishing a known result after interruption. These files
+do not form a cross-process atomic transaction.

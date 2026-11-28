@@ -61,36 +61,48 @@ class Request {
 
     final dio = _dio;
 
-    final firstResponse = await dio.get<Uint8List>(
-      url,
-      options: Options(
-        responseType: ResponseType.bytes,
-        headers: requestHeaders,
-        followRedirects: false,
-        validateStatus: (status) => status != null && status < 400,
-      ),
-    );
+    Future<Response<ResponseBody>> load(String address,
+            {required bool redirects}) =>
+        dio.get<ResponseBody>(address,
+            options: Options(
+              responseType: ResponseType.stream,
+              headers: requestHeaders,
+              followRedirects: redirects,
+              maxRedirects: 5,
+              validateStatus: (status) => status != null && status < 400,
+            ));
 
-    if (firstResponse.isRedirect) {
-      final newUrl = firstResponse.headers.value('location');
+    var response = await load(url, redirects: false);
+    if (response.isRedirect) {
+      final newUrl = response.headers.value('location');
+      await response.data?.stream.listen((_) {}).cancel();
       if (newUrl == null) {
-        throw Exception('Redirect detected, but no location header was found.');
+        throw StateError('Subscription redirect has no destination');
       }
-
-      commonPrint.log('HTTP redirect received');
-      final finalResponse = await dio.get<Uint8List>(
-        newUrl,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: requestHeaders,
-          followRedirects: true,
-          maxRedirects: 5,
-          validateStatus: (status) => status != null && status < 400,
-        ),
-      );
-      return finalResponse;
+      response = await load(Uri.parse(url).resolve(newUrl).toString(),
+          redirects: true);
     }
-    return firstResponse;
+    final body = response.data;
+    final bytes = BytesBuilder(copy: false);
+    // Large subscriptions can contain thousands of nodes. Bound memory even
+    // when the HTTP body is compressed or has no Content-Length.
+    const maxSubscriptionBytes = 16 * 1024 * 1024;
+    if (body != null) {
+      await for (final chunk in body.stream) {
+        if (chunk.length > maxSubscriptionBytes - bytes.length) {
+          throw StateError('Subscription exceeds 16 MiB');
+        }
+        bytes.add(chunk);
+      }
+    }
+    return Response<Uint8List>(
+      data: bytes.takeBytes(),
+      headers: response.headers,
+      requestOptions: response.requestOptions,
+      statusCode: response.statusCode,
+      statusMessage: response.statusMessage,
+      redirects: response.redirects,
+    );
   }
 
   Future<Response> getTextResponseForUrl(String url) async {
