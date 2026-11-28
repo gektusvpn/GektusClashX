@@ -93,3 +93,34 @@ and bind tests.
   machine (`XDG_STATE_HOME` defaults to `~/.local/state`). Before a stable
   release, rerun the reproducer under `-race` with TFO enabled and verify
   connection cancellation. Keep this verification separate from GEO changes.
+
+## Binary MRS rule-providers
+
+The MRS patch bounds the native Mihomo parser for HTTP refreshes, local files,
+cached and bundled providers, and direct calls to the binary converter. The
+compressed input limit is 64 MiB. A smaller configured HTTP size limit takes
+precedence. The decoded stream is limited to 96 MiB, the Zstandard window to
+32 MiB, and the reserved block to 1 MiB. Domain data is limited to 32 MiB of
+edge labels, with proportional bounds for the bitmaps and a depth limit of
+1,024. IP sets support up to 2,097,152 ordered, disjoint ranges. The header
+count is capped at 16,777,216. Merged ranges and deduplicated domain patterns
+can legitimately number fewer than the header's original input count.
+
+The parser allocates as bytes arrive, verifies the domain trie topology and
+IP range ordering, then reads to the end of the Zstandard stream. These
+bounds apply per parse. The compressed input, decoded structure, decoder
+window, and previous live rule set can overlap in memory.
+
+An MRS refresh validates a private strategy first. Cache writes use a
+same-directory temporary file, file synchronization and rename. The provider
+publishes the new immutable strategy only after the write succeeds.
+A replaced or stopped provider cannot publish from an outstanding fetch.
+Local files written by external tools remain the responsibility of those
+tools. An interrupted process may leave an unreferenced temporary cache file.
+
+QuickStart and initial profile setup report unavailable MRS providers before
+starting external listeners if there is no usable cache or explicit fallback.
+A full runtime reconfiguration still uses Mihomo's nontransactional apply
+path. The first fetch of a newly introduced HTTP rule-provider on that path
+can fail after the candidate tunnel policy has been installed. Independent
+refreshes of an already initialized provider preserve its last good rules.

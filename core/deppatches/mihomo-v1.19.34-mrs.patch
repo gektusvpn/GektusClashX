@@ -1,0 +1,1351 @@
+diff --git a/component/cidr/ipcidr_set_bin.go b/component/cidr/ipcidr_set_bin.go
+index f6a0348..2001d1b 100755
+--- a/component/cidr/ipcidr_set_bin.go
++++ b/component/cidr/ipcidr_set_bin.go
+@@ -36,4 +36,7 @@ func (ss *IpCidrSet) WriteBin(w io.Writer) (err error) {
+ }
+ 
++// RangeCount reports the number of encoded disjoint ranges.
++func (ss *IpCidrSet) RangeCount() int { return len(ss.rr) }
++
+ func ReadIpCidrSet(r io.Reader) (ss *IpCidrSet, err error) {
+ 	// version
+@@ -55,21 +58,21 @@ func ReadIpCidrSet(r io.Reader) (ss *IpCidrSet, err error) {
+ 		return nil, err
+ 	}
+-	if length < 1 {
++	if length < 1 || length > 1<<21 {
+ 		return nil, errors.New("length is invalid")
+ 	}
+-	ss.rr = make([]netipx.IPRange, length)
++	var prior netip.Addr
++	var record [32]byte
+ 	for i := int64(0); i < length; i++ {
+-		var a16 [16]byte
+-		err = binary.Read(r, binary.BigEndian, &a16)
+-		if err != nil {
++		if _, err := io.ReadFull(r, record[:]); err != nil {
+ 			return nil, err
+ 		}
+-		from := netip.AddrFrom16(a16).Unmap()
+-		err = binary.Read(r, binary.BigEndian, &a16)
+-		if err != nil {
+-			return nil, err
++		from := netip.AddrFrom16([16]byte(record[:16])).Unmap()
++		to := netip.AddrFrom16([16]byte(record[16:])).Unmap()
++		rr := netipx.IPRangeFrom(from, to)
++		if !rr.IsValid() || (prior.IsValid() && prior.Compare(from) >= 0) {
++			return nil, errors.New("invalid or unsorted MRS IP range")
+ 		}
+-		to := netip.AddrFrom16(a16).Unmap()
+-		ss.rr[i] = netipx.IPRangeFrom(from, to)
++		ss.rr = append(ss.rr, rr)
++		prior = to
+ 	}
+ 
+diff --git a/component/resource/fetcher.go b/component/resource/fetcher.go
+index 464af2e..ef93979 100755
+--- a/component/resource/fetcher.go
++++ b/component/resource/fetcher.go
+@@ -3,5 +3,5 @@ package resource
+ import (
+ 	"context"
+-	"io"
++	"errors"
+ 	"io/fs"
+ 	"os"
+@@ -9,4 +9,5 @@ import (
+ 	"time"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"github.com/metacubex/mihomo/common/utils"
+ 	"github.com/metacubex/mihomo/component/slowdown"
+@@ -28,5 +29,5 @@ type Fetcher[V any] struct {
+ 	vehicle      P.Vehicle
+ 	bundleFile   BundleFile
+-	updatedAt    time.Time
++	updatedAt    atomic.TypedValue[time.Time]
+ 	hash         utils.HashType
+ 	parser       Parser[V]
+@@ -34,4 +35,7 @@ type Fetcher[V any] struct {
+ 	onUpdate     func(V)
+ 	watcher      *fswatch.Watcher
++	watcherMutex sync.Mutex
++	updateMutex  sync.Mutex
++	inputLimit   int64
+ 	loadBufMutex sync.Mutex
+ 	backoff      slowdown.Backoff
+@@ -51,14 +55,36 @@ func (f *Fetcher[V]) VehicleType() P.VehicleType {
+ 
+ func (f *Fetcher[V]) UpdatedAt() time.Time {
+-	return f.updatedAt
++	return f.updatedAt.Load()
++}
++
++// SetStrictInputLimit configures bounded reads and atomic replacement before use.
++func (f *Fetcher[V]) SetStrictInputLimit(limit int64) {
++	f.inputLimit = limit
++	if vehicle, ok := f.vehicle.(interface{ SetStrictSizeLimit(int64) }); ok {
++		vehicle.SetStrictSizeLimit(limit)
++	}
++}
++
++func (f *Fetcher[V]) loadInitial(buf []byte, readErr error, write bool, modTime time.Time) (V, error) {
++	if readErr != nil {
++		return lo.Empty[V](), readErr
++	}
++	contents, _, err := f.loadBuf(buf, utils.MakeHash(buf), write)
++	if err == nil {
++		f.updatedAt.Store(modTime)
++	}
++	return contents, err
+ }
+ 
+ func (f *Fetcher[V]) Initial() (V, error) {
++	if f.inputLimit > 0 {
++		f.updateMutex.Lock()
++		defer f.updateMutex.Unlock()
++	}
+ 	if stat, fErr := os.Stat(f.vehicle.Path()); fErr == nil {
+ 		// local file exists, use it first
+-		buf, err := os.ReadFile(f.vehicle.Path())
++		buf, readErr := readBoundedFile(f.vehicle.Path(), f.inputLimit)
+ 		modTime := stat.ModTime()
+-		contents, _, err := f.loadBuf(buf, utils.MakeHash(buf), false)
+-		f.updatedAt = modTime // reset updatedAt to file's modTime
++		contents, err := f.loadInitial(buf, readErr, false, modTime)
+ 
+ 		if err == nil {
+@@ -76,11 +102,10 @@ func (f *Fetcher[V]) Initial() (V, error) {
+ 		if file, fErr := f.bundleFile(); fErr == nil {
+ 			defer file.Close()
+-			buf, err := io.ReadAll(file)
++			buf, readErr := readBounded(file, f.inputLimit)
+ 			var modTime time.Time
+ 			if stat, sErr := file.Stat(); sErr == nil {
+ 				modTime = stat.ModTime()
+ 			}
+-			contents, _, err := f.loadBuf(buf, utils.MakeHash(buf), true)
+-			f.updatedAt = modTime // reset updatedAt to file's modTime
++			contents, err := f.loadInitial(buf, readErr, true, modTime)
+ 
+ 			if err == nil {
+@@ -99,5 +124,5 @@ func (f *Fetcher[V]) Initial() (V, error) {
+ 
+ 	// parse local file error, fallback to remote
+-	contents, _, updateErr := f.Update()
++	contents, _, updateErr := f.update()
+ 
+ 	// start the pull loop even if f.Update() failed
+@@ -115,5 +140,21 @@ func (f *Fetcher[V]) Initial() (V, error) {
+ 
+ func (f *Fetcher[V]) Update() (V, bool, error) {
+-	buf, hash, err := f.vehicle.Read(f.ctx, f.hash)
++	if f.inputLimit > 0 {
++		f.updateMutex.Lock()
++		defer f.updateMutex.Unlock()
++	}
++	return f.update()
++}
++
++func (f *Fetcher[V]) update() (V, bool, error) {
++	if f.inputLimit > 0 {
++		if err := f.ctx.Err(); err != nil {
++			return lo.Empty[V](), false, err
++		}
++	}
++	f.loadBufMutex.Lock()
++	oldHash := f.hash
++	f.loadBufMutex.Unlock()
++	buf, hash, err := f.vehicle.Read(f.ctx, oldHash)
+ 	if err != nil {
+ 		f.backoff.AddAttempt() // add a failed attempt to backoff
+@@ -124,4 +165,11 @@ func (f *Fetcher[V]) Update() (V, bool, error) {
+ 
+ func (f *Fetcher[V]) SideUpdate(buf []byte) (V, bool, error) {
++	if f.inputLimit > 0 {
++		if int64(len(buf)) > f.inputLimit {
++			return lo.Empty[V](), false, errors.New("provider exceeds compressed size limit")
++		}
++		f.updateMutex.Lock()
++		defer f.updateMutex.Unlock()
++	}
+ 	return f.loadBuf(buf, utils.MakeHash(buf), true)
+ }
+@@ -131,4 +179,9 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ 	defer f.loadBufMutex.Unlock()
+ 
++	if f.inputLimit > 0 {
++		if err := f.ctx.Err(); err != nil {
++			return lo.Empty[V](), false, err
++		}
++	}
+ 	now := time.Now()
+ 	if f.hash.Equal(hash) {
+@@ -136,5 +189,5 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ 			_ = os.Chtimes(f.vehicle.Path(), now, now)
+ 		}
+-		f.updatedAt = now
++		f.updatedAt.Store(now)
+ 		f.backoff.Reset() // no error, reset backoff
+ 		return lo.Empty[V](), true, nil
+@@ -150,12 +203,22 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ 		return lo.Empty[V](), false, err
+ 	}
+-	f.backoff.Reset() // no error, reset backoff
++	if f.inputLimit > 0 {
++		if err := f.ctx.Err(); err != nil {
++			return lo.Empty[V](), false, err
++		}
++	}
+ 
+ 	if updateFile {
+-		if err = f.vehicle.Write(buf); err != nil {
++		if f.inputLimit > 0 {
++			err = writeAtomic(f.vehicle.Path(), buf)
++		} else {
++			err = f.vehicle.Write(buf)
++		}
++		if err != nil {
+ 			return lo.Empty[V](), false, err
+ 		}
+ 	}
+-	f.updatedAt = now
++	f.backoff.Reset()
++	f.updatedAt.Store(now)
+ 	f.hash = hash
+ 
+@@ -169,6 +232,15 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+ func (f *Fetcher[V]) Close() error {
+ 	f.ctxCancel()
+-	if f.watcher != nil {
+-		_ = f.watcher.Close()
++	if f.inputLimit > 0 {
++		// Let an in-progress disk commit finish before a successor can use the path.
++		f.loadBufMutex.Lock()
++		f.loadBufMutex.Unlock()
++	}
++	f.watcherMutex.Lock()
++	watcher := f.watcher
++	f.watcher = nil
++	f.watcherMutex.Unlock()
++	if watcher != nil {
++		_ = watcher.Close()
+ 	}
+ 	return nil
+@@ -176,5 +248,5 @@ func (f *Fetcher[V]) Close() error {
+ 
+ func (f *Fetcher[V]) pullLoop(forceUpdate bool) {
+-	initialInterval := f.interval - time.Since(f.updatedAt)
++	initialInterval := f.interval - time.Since(f.UpdatedAt())
+ 	if initialInterval > f.interval {
+ 		initialInterval = f.interval
+@@ -213,4 +285,9 @@ func (f *Fetcher[V]) startPullLoop(forceUpdate bool) (err error) {
+ 	// pull contents automatically
+ 	if f.vehicle.Type() == P.File {
++		f.watcherMutex.Lock()
++		defer f.watcherMutex.Unlock()
++		if err := f.ctx.Err(); err != nil {
++			return err
++		}
+ 		f.watcher, err = fswatch.NewWatcher(fswatch.Options{
+ 			Path:     []string{f.vehicle.Path()},
+diff --git a/component/resource/vehicle.go b/component/resource/vehicle.go
+index 86fb394..b9c3ad8 100755
+--- a/component/resource/vehicle.go
++++ b/component/resource/vehicle.go
+@@ -4,7 +4,9 @@ import (
+ 	"context"
+ 	"errors"
++	"fmt"
+ 	"io"
+ 	"os"
+ 	"path/filepath"
++	"sync/atomic"
+ 	"time"
+ 
+@@ -24,14 +26,12 @@ const (
+ )
+ 
+-var (
+-	etag = false
+-)
++var etag atomic.Bool
+ 
+ func ETag() bool {
+-	return etag
++	return etag.Load()
+ }
+ 
+ func SetETag(b bool) {
+-	etag = b
++	etag.Store(b)
+ }
+ 
+@@ -48,6 +48,56 @@ func safeWrite(path string, buf []byte) error {
+ }
+ 
++func readBounded(r io.Reader, limit int64) ([]byte, error) {
++	if limit <= 0 {
++		return io.ReadAll(r)
++	}
++	buf, err := io.ReadAll(io.LimitReader(r, limit+1))
++	if int64(len(buf)) > limit {
++		return nil, errors.New("provider exceeds compressed size limit")
++	}
++	return buf, err
++}
++
++func readBoundedFile(path string, limit int64) ([]byte, error) {
++	if limit <= 0 {
++		return os.ReadFile(path)
++	}
++	f, err := os.Open(path)
++	if err != nil {
++		return nil, err
++	}
++	defer f.Close()
++	return readBounded(f, limit)
++}
++
++// Keep the previous file reachable until the complete candidate has been synced.
++func writeAtomic(path string, buf []byte) error {
++	dir := filepath.Dir(path)
++	if err := os.MkdirAll(dir, dirMode); err != nil {
++		return err
++	}
++	f, err := os.CreateTemp(dir, ".mrs-*.tmp")
++	if err != nil {
++		return err
++	}
++	defer os.Remove(f.Name())
++	_, err = f.Write(buf)
++	if err == nil {
++		err = f.Sync()
++	}
++	closeErr := f.Close()
++	if err = errors.Join(err, closeErr); err != nil {
++		return err
++	}
++	return os.Rename(f.Name(), path)
++}
++
+ type FileVehicle struct {
+-	path string
++	path        string
++	strictLimit int64
++}
++
++func (f *FileVehicle) SetStrictSizeLimit(limit int64) {
++	f.strictLimit = limit
+ }
+ 
+@@ -65,5 +115,5 @@ func (f *FileVehicle) Url() string {
+ 
+ func (f *FileVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []byte, hash utils.HashType, err error) {
+-	buf, err = os.ReadFile(f.path)
++	buf, err = readBoundedFile(f.path, f.strictLimit)
+ 	if err != nil {
+ 		return
+@@ -86,12 +136,13 @@ func NewFileVehicle(path string) *FileVehicle {
+ 
+ type HTTPVehicle struct {
+-	url       string
+-	path      string
+-	proxy     string
+-	header    http.Header
+-	timeout   time.Duration
+-	sizeLimit int64
+-	inRead    func(response *http.Response)
+-	provider  P.ProxyProvider
++	url         string
++	path        string
++	proxy       string
++	header      http.Header
++	timeout     time.Duration
++	sizeLimit   int64
++	strictLimit int64
++	inRead      func(response *http.Response)
++	provider    P.ProxyProvider
+ }
+ 
+@@ -116,4 +167,11 @@ func (h *HTTPVehicle) Write(buf []byte) error {
+ }
+ 
++func (h *HTTPVehicle) SetStrictSizeLimit(limit int64) {
++	if h.sizeLimit > 0 && h.sizeLimit < limit {
++		limit = h.sizeLimit
++	}
++	h.strictLimit = limit
++}
++
+ func (h *HTTPVehicle) SetInRead(fn func(response *http.Response)) {
+ 	h.inRead = fn
+@@ -125,5 +183,5 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 	header := h.header
+ 	setIfNoneMatch := false
+-	if etag && oldHash.IsValid() {
++	if ETag() && oldHash.IsValid() {
+ 		etagWithHash := cachefile.Cache().GetETagWithHash(h.url)
+ 		if oldHash.Equal(etagWithHash.Hash) && etagWithHash.ETag != "" {
+@@ -139,4 +197,7 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy))
+ 	if err != nil {
++		if h.strictLimit > 0 {
++			err = errors.New("MRS HTTP request failed")
++		}
+ 		return
+ 	}
+@@ -151,17 +212,24 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+ 			return nil, oldHash, nil
+ 		}
+-		err = errors.New(resp.Status)
++		if h.strictLimit > 0 {
++			err = fmt.Errorf("MRS HTTP status %d", resp.StatusCode)
++		} else {
++			err = errors.New(resp.Status)
++		}
+ 		return
+ 	}
+ 	var reader io.Reader = resp.Body
+-	if h.sizeLimit > 0 {
++	if h.strictLimit > 0 && resp.ContentLength > h.strictLimit {
++		return nil, hash, errors.New("provider Content-Length exceeds compressed size limit")
++	}
++	if h.strictLimit == 0 && h.sizeLimit > 0 {
+ 		reader = io.LimitReader(reader, h.sizeLimit)
+ 	}
+-	buf, err = io.ReadAll(reader)
++	buf, err = readBounded(reader, h.strictLimit)
+ 	if err != nil {
+ 		return
+ 	}
+ 	hash = utils.MakeHash(buf)
+-	if etag {
++	if ETag() {
+ 		cachefile.Cache().SetETagWithHash(h.url, cachefile.EtagWithHash{
+ 			Hash: hash,
+diff --git a/component/trie/domain_set_bin.go b/component/trie/domain_set_bin.go
+index 27d1580..3c22b2c 100755
+--- a/component/trie/domain_set_bin.go
++++ b/component/trie/domain_set_bin.go
+@@ -5,4 +5,5 @@ import (
+ 	"errors"
+ 	"io"
++	"math/bits"
+ )
+ 
+@@ -51,65 +52,133 @@ func (ss *DomainSet) WriteBin(w io.Writer) (err error) {
+ }
+ 
+-func ReadDomainSetBin(r io.Reader) (ds *DomainSet, err error) {
+-	// version
+-	version := make([]byte, 1)
+-	_, err = io.ReadFull(r, version)
+-	if err != nil {
++const maxDomainSetLabels = 32 << 20
++
++func ReadDomainSetBin(r io.Reader) (*DomainSet, error) {
++	var version [1]byte
++	if _, err := io.ReadFull(r, version[:]); err != nil {
+ 		return nil, err
+ 	}
+ 	if version[0] != 1 {
+-		return nil, errors.New("version is invalid")
++		return nil, errors.New("invalid domain set version")
++	}
++	leaves, err := readDomainWords(r, (maxDomainSetLabels+64)/64)
++	if err != nil {
++		return nil, err
++	}
++	bitmap, err := readDomainWords(r, (2*maxDomainSetLabels+64)/64)
++	if err != nil {
++		return nil, err
+ 	}
+-
+-	ds = &DomainSet{}
+ 	var length int64
+-
+-	// leaves
+-	err = binary.Read(r, binary.BigEndian, &length)
++	if err := binary.Read(r, binary.BigEndian, &length); err != nil {
++		return nil, err
++	}
++	if length < 1 || length > maxDomainSetLabels {
++		return nil, errors.New("invalid domain label count")
++	}
++	labels, err := io.ReadAll(io.LimitReader(r, length))
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	if length < 1 {
+-		return nil, errors.New("length is invalid")
++	if int64(len(labels)) != length {
++		return nil, io.ErrUnexpectedEOF
+ 	}
+-	ds.leaves = make([]uint64, length)
+-	for i := int64(0); i < length; i++ {
+-		err = binary.Read(r, binary.BigEndian, &ds.leaves[i])
+-		if err != nil {
+-			return nil, err
+-		}
++	set := &DomainSet{leaves: leaves, labelBitmap: bitmap, labels: labels}
++	if err := set.validateBinary(); err != nil {
++		return nil, err
+ 	}
++	set.init()
++	return set, nil
++}
+ 
+-	// labelBitmap
+-	err = binary.Read(r, binary.BigEndian, &length)
+-	if err != nil {
++// Read populated blocks before extending the allocation.
++func readDomainWords(r io.Reader, max int64) ([]uint64, error) {
++	var length int64
++	if err := binary.Read(r, binary.BigEndian, &length); err != nil {
+ 		return nil, err
+ 	}
+-	if length < 1 {
+-		return nil, errors.New("length is invalid")
++	if length < 1 || length > max {
++		return nil, errors.New("invalid domain bitmap size")
+ 	}
+-	ds.labelBitmap = make([]uint64, length)
+-	for i := int64(0); i < length; i++ {
+-		err = binary.Read(r, binary.BigEndian, &ds.labelBitmap[i])
+-		if err != nil {
++	var words []uint64
++	var block [4096]byte
++	for length > 0 {
++		count := int64(len(block) / 8)
++		if length < count {
++			count = length
++		}
++		chunk := block[:count*8]
++		if _, err := io.ReadFull(r, chunk); err != nil {
+ 			return nil, err
+ 		}
++		for len(chunk) > 0 {
++			words = append(words, binary.BigEndian.Uint64(chunk))
++			chunk = chunk[8:]
++		}
++		length -= count
+ 	}
++	return words, nil
++}
+ 
+-	// labels
+-	err = binary.Read(r, binary.BigEndian, &length)
+-	if err != nil {
+-		return nil, err
++// TerminalCount reports the number of distinct encoded patterns.
++func (s *DomainSet) TerminalCount() int {
++	count := 0
++	for _, word := range s.leaves {
++		count += bits.OnesCount64(word)
+ 	}
+-	if length < 1 {
+-		return nil, errors.New("length is invalid")
++	return count
++}
++
++func (s *DomainSet) validateBinary() error {
++	if getBit(s.leaves, 0) != 0 {
++		return errors.New("empty domain trie pattern")
++	}
++	nodes := len(s.labels) + 1
++	bits := nodes + len(s.labels)
++	if len(s.leaves) != (nodes+63)/64 || len(s.labelBitmap) != (bits+63)/64 {
++		return errors.New("inconsistent domain bitmap dimensions")
++	}
++	bit, labels, levelEnd, depth := 0, 0, 1, 0
++	for node := 0; node < nodes; node++ {
++		if node >= labels+1 {
++			return errors.New("unreachable domain trie node")
++		}
++		if node == levelEnd {
++			levelEnd = labels + 1
++			depth++
++		}
++		if depth > 1024 {
++			return errors.New("domain trie depth exceeds limit")
++		}
++		previous := -1
++		for bit < bits && getBit(s.labelBitmap, bit) == 0 {
++			if labels >= len(s.labels) || int(s.labels[labels]) <= previous {
++				return errors.New("invalid domain trie edge")
++			}
++			previous = int(s.labels[labels])
++			labels++
++			bit++
++		}
++		if bit >= bits {
++			return errors.New("unterminated domain trie node")
++		}
++		if previous < 0 && getBit(s.leaves, node) == 0 {
++			return errors.New("empty terminal domain trie node")
++		}
++		bit++
+ 	}
+-	ds.labels = make([]byte, length)
+-	_, err = io.ReadFull(r, ds.labels)
+-	if err != nil {
+-		return nil, err
++	if bit != bits || labels != len(s.labels) {
++		return errors.New("incomplete domain trie")
+ 	}
+-
+-	ds.init()
+-	return ds, nil
++	for padding := bits; padding < len(s.labelBitmap)*64; padding++ {
++		if getBit(s.labelBitmap, padding) != 0 {
++			return errors.New("invalid domain trie padding")
++		}
++	}
++	for padding := nodes; padding < len(s.leaves)*64; padding++ {
++		if getBit(s.leaves, padding) != 0 {
++			return errors.New("invalid domain leaf padding")
++		}
++	}
++	return nil
+ }
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+index 711fca9..722b33d 100755
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -2,4 +2,5 @@ package executor
+ 
+ import (
++	"errors"
+ 	"fmt"
+ 	"net"
+@@ -89,4 +90,19 @@ func ApplyConfig(cfg *config.Config, force bool) {
+ // candidate provider members and manual pins are known and before OnRunning.
+ func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks func()) {
++	_ = applyConfig(cfg, force, restorePicks, false)
++}
++
++// ApplyInitialConfig prevents starting listeners when a first-time MRS provider
++// has no usable rules. The inner tunnel uses the candidate's proxies and DNS.
++func ApplyInitialConfig(cfg *config.Config, force bool, restorePicks func()) error {
++	for _, provider := range cfg.RuleProviders {
++		if mrs, ok := provider.(interface{ IsMRS() bool }); ok && mrs.IsMRS() {
++			return applyConfig(cfg, force, restorePicks, true)
++		}
++	}
++	return applyConfig(cfg, force, restorePicks, false)
++}
++
++func applyConfig(cfg *config.Config, force bool, restorePicks func(), requireMRS bool) error {
+ 	mux.Lock()
+ 	defer mux.Unlock()
+@@ -111,8 +127,7 @@ func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks f
+ 	updateDNS(cfg.DNS, cfg.General.IPv6)
+ 	updateNTP(cfg.NTP) // initialize NTP after DNS because an NTP server may be a hostname.
+-	updateListeners(cfg.General, cfg.Listeners, force)
+-	updateTun(cfg.General) // tun should not care "force"
+-	updateIPTables(cfg)
+-	updateTunnels(cfg.Tunnels)
++	if !requireMRS {
++		applyListeners(cfg, force)
++	}
+ 
+ 	tunnel.OnInnerLoading()
+@@ -124,5 +139,12 @@ func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks f
+ 		restorePicks()
+ 	}
+-	loadProvider(cfg.RuleProviders)
++	if err := loadProvider(cfg.RuleProviders); requireMRS && err != nil {
++		tunnel.OnSuspend()
++		retireMRSProviders(nil)
++		return err
++	}
++	if requireMRS {
++		applyListeners(cfg, force)
++	}
+ 	runtime.GC()
+ 	tunnel.OnRunning()
+@@ -130,4 +152,12 @@ func ApplyConfigWithProviderPicks(cfg *config.Config, force bool, restorePicks f
+ 
+ 	resolver.ResetConnection()
++	return nil
++}
++
++func applyListeners(cfg *config.Config, force bool) {
++	updateListeners(cfg.General, cfg.Listeners, force)
++	updateTun(cfg.General) // tun should not care "force"
++	updateIPTables(cfg)
++	updateTunnels(cfg.Tunnels)
+ }
+ 
+@@ -321,9 +351,22 @@ func updateProxies(proxies map[string]C.Proxy, providers map[string]P.ProxyProvi
+ }
+ 
++func retireMRSProviders(replacement map[string]P.RuleProvider) {
++	for name, previous := range tunnel.RuleProviders() {
++		if previous != replacement[name] {
++			if provider, ok := previous.(interface{ RetireMRS() }); ok {
++				provider.RetireMRS()
++			}
++		}
++	}
++}
++
+ func updateRules(rules []C.Rule, subRules map[string][]C.Rule, ruleProviders map[string]P.RuleProvider) {
++	retireMRSProviders(ruleProviders)
+ 	tunnel.UpdateRules(rules, subRules, ruleProviders)
+ }
+ 
+-func loadProvider[T P.Provider](providers map[string]T) {
++func loadProvider[T P.Provider](providers map[string]T) error {
++	var requiredError error
++	var errorMutex sync.Mutex
+ 	load := func(pv T) {
+ 		name := pv.Name()
+@@ -343,4 +386,10 @@ func loadProvider[T P.Provider](providers map[string]T) {
+ 				{
+ 					log.Errorln("initial rule provider %s error: %v", name, err)
++					if provider, ok := any(pv).(interface{ MissingMRS() bool }); ok && provider.MissingMRS() {
++						errorMutex.Lock()
++						requiredError = errors.Join(requiredError, fmt.Errorf("MRS provider %s: %w", name, err))
++						errorMutex.Unlock()
++					}
++
+ 				}
+ 			}
+@@ -360,4 +409,5 @@ func loadProvider[T P.Provider](providers map[string]T) {
+ 	}
+ 	wg.Wait()
++	return requiredError
+ }
+ 
+@@ -546,4 +596,7 @@ func updateIPTables(cfg *config.Config) {
+ 
+ func Shutdown() {
++	mux.Lock()
++	defer mux.Unlock()
++	retireMRSProviders(nil)
+ 	updater.StopGeoUpdater()
+ 	geodata.InvalidateSources()
+diff --git a/rules/provider/domain_strategy.go b/rules/provider/domain_strategy.go
+index 567b08e..518c303 100755
+--- a/rules/provider/domain_strategy.go
++++ b/rules/provider/domain_strategy.go
+@@ -60,4 +60,8 @@ func (d *domainStrategy) FromMrs(r io.Reader, count int) error {
+ 		return err
+ 	}
++	// The writer counts inputs before deduplication, and +. can emit two patterns.
++	if domainSet.TerminalCount() > count*2 {
++		return errors.New("MRS domain pattern count exceeds declared count")
++	}
+ 	d.count = count
+ 	d.domainSet = domainSet
+diff --git a/rules/provider/ipcidr_strategy.go b/rules/provider/ipcidr_strategy.go
+index 78a56cb..cc05895 100755
+--- a/rules/provider/ipcidr_strategy.go
++++ b/rules/provider/ipcidr_strategy.go
+@@ -61,4 +61,7 @@ func (i *ipcidrStrategy) FromMrs(r io.Reader, count int) error {
+ 		return err
+ 	}
++	if cidrSet.RangeCount() > count {
++		return errors.New("MRS range count exceeds declared count")
++	}
+ 	i.count = count
+ 	i.cidrSet = cidrSet
+diff --git a/rules/provider/mrs_reader.go b/rules/provider/mrs_reader.go
+index 66f6212..1f05bbf 100755
+--- a/rules/provider/mrs_reader.go
++++ b/rules/provider/mrs_reader.go
+@@ -11,13 +11,29 @@ import (
+ )
+ 
++const (
++	maxMRSInput   = 64 << 20
++	maxMRSDecoded = 96 << 20
++	maxMRSWindow  = 32 << 20
++	maxMRSCount   = 16 << 20
++)
++
+ var MrsMagicBytes = [4]byte{'M', 'R', 'S', 1} // MRSv1
+ 
+ func rulesMrsParse(buf []byte, strategy ruleStrategy) (ruleStrategy, error) {
++	return rulesMrsParseLimited(buf, strategy, maxMRSDecoded)
++}
++
++func rulesMrsParseLimited(buf []byte, strategy ruleStrategy, decodedLimit int64) (ruleStrategy, error) {
+ 	if _strategy, ok := strategy.(mrsRuleStrategy); ok {
+-		reader, err := zstd.NewReader(bytes.NewReader(buf))
++		if len(buf) == 0 || len(buf) > maxMRSInput {
++			return nil, errors.New("MRS compressed size is invalid")
++		}
++		decoder, err := zstd.NewReader(bytes.NewReader(buf), zstd.WithDecoderConcurrency(1),
++			zstd.WithDecoderMaxMemory(maxMRSWindow), zstd.WithDecoderMaxWindow(maxMRSWindow))
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-		defer reader.Close()
++		defer decoder.Close()
++		reader := &io.LimitedReader{R: decoder, N: decodedLimit + 1}
+ 
+ 		// header
+@@ -54,10 +70,12 @@ func rulesMrsParse(buf []byte, strategy ruleStrategy) (ruleStrategy, error) {
+ 			return nil, err
+ 		}
+-		if length < 0 {
+-			return nil, errors.New("length is invalid")
++		if count < 1 || count > maxMRSCount {
++			return nil, errors.New("MRS rule count outside supported bounds")
++		}
++		if length < 0 || length > 1<<20 {
++			return nil, errors.New("MRS reserved block exceeds size limit")
+ 		}
+ 		if length > 0 {
+-			extra := make([]byte, length)
+-			_, err = io.ReadFull(reader, extra)
++			_, err = io.CopyN(io.Discard, reader, length)
+ 			if err != nil {
+ 				return nil, err
+@@ -65,6 +83,12 @@ func rulesMrsParse(buf []byte, strategy ruleStrategy) (ruleStrategy, error) {
+ 		}
+ 
+-		err = _strategy.FromMrs(reader, int(count))
+-		return strategy, err
++		if err := _strategy.FromMrs(reader, int(count)); err != nil {
++			return nil, err
++		}
++		var trailing [1]byte
++		if n, err := io.ReadFull(reader, trailing[:]); n != 0 || err != io.EOF || reader.N == 0 {
++			return nil, errors.New("MRS trailing data, checksum failure or decoded size limit")
++		}
++		return strategy, nil
+ 	} else {
+ 		return nil, ErrInvalidFormat
+diff --git a/rules/provider/mrs_safety_test.go b/rules/provider/mrs_safety_test.go
+new file mode 100644
+index 0000000..3d407de
+--- /dev/null
++++ b/rules/provider/mrs_safety_test.go
+@@ -0,0 +1,315 @@
++package provider
++
++import (
++	"bytes"
++	"encoding/binary"
++	"fmt"
++	"io"
++	"math"
++	"net/http"
++	"net/http/httptest"
++	"net/netip"
++	"os"
++	"path/filepath"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/klauspost/compress/zstd"
++	"github.com/metacubex/mihomo/component/resource"
++	C "github.com/metacubex/mihomo/constant"
++	P "github.com/metacubex/mihomo/constant/provider"
++)
++
++func testMRS(t testing.TB, behavior P.RuleBehavior, rules string) []byte {
++	t.Helper()
++	var buf bytes.Buffer
++	if err := ConvertToMrs([]byte(rules), behavior, P.TextRule, &buf); err != nil {
++		t.Fatal(err)
++	}
++	return buf.Bytes()
++}
++
++func encodeTestMRS(t testing.TB, data []byte) []byte {
++	t.Helper()
++	w, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer w.Close()
++	return w.EncodeAll(data, nil)
++}
++
++func testMRSPayload(t testing.TB, data []byte) []byte {
++	t.Helper()
++	r, err := zstd.NewReader(nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer r.Close()
++	result, err := r.DecodeAll(data, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return result
++}
++
++func TestMRSReadAndMatch(t *testing.T) {
++	for _, tc := range []struct {
++		behavior  P.RuleBehavior
++		rules     string
++		hit, miss []C.Metadata
++	}{
++		{P.Domain, "+.example.test\nexact.test\n*.other.test\nexact.test\n",
++			[]C.Metadata{{Host: "a.example.test"}, {Host: "example.test"}, {Host: "exact.test"}, {Host: "a.other.test"}},
++			[]C.Metadata{{Host: "a.exact.test"}, {Host: "unrelated.test"}}},
++		{P.IPCIDR, "203.0.113.0/25\n203.0.113.128/25\n2001:db8::/48\n",
++			[]C.Metadata{{DstIP: netip.MustParseAddr("203.0.113.255")}, {DstIP: netip.MustParseAddr("2001:db8::1")}},
++			[]C.Metadata{{DstIP: netip.MustParseAddr("192.0.2.1")}, {DstIP: netip.MustParseAddr("2001:db9::1")}}},
++	} {
++		t.Run(tc.behavior.String(), func(t *testing.T) {
++			data := testMRS(t, tc.behavior, tc.rules)
++			strategy, err := rulesMrsParse(data, newStrategy(tc.behavior, nil))
++			if err != nil {
++				t.Fatal(err)
++			}
++			for _, tc := range []struct {
++				match    bool
++				metadata []C.Metadata
++			}{{true, tc.hit}, {false, tc.miss}} {
++				for _, m := range tc.metadata {
++					if strategy.Match(&m, C.RuleMatchHelper{}) != tc.match {
++						t.Fatalf("unexpected match for %+v", m)
++					}
++				}
++			}
++		})
++	}
++}
++
++func TestMRSRejectInvalid(t *testing.T) {
++	valid := testMRS(t, P.Domain, "a.test\nb.test\nc.test\n")
++	payload := testMRSPayload(t, valid)
++	ip := testMRSPayload(t, testMRS(t, P.IPCIDR, "203.0.113.1/32\n"))
++	mutate := func(input []byte, fn func([]byte) []byte) []byte {
++		return encodeTestMRS(t, fn(bytes.Clone(input)))
++	}
++	setWord := func(at int, value uint64) func([]byte) []byte {
++		return func(b []byte) []byte { binary.BigEndian.PutUint64(b[at:], value); return b }
++	}
++	setByte := func(at int, value byte) func([]byte) []byte {
++		return func(b []byte) []byte { b[at] = value; return b }
++	}
++	junk := bytes.Clone(valid)
++	junk[len(junk)-1] ^= 0xff
++	const innerLength = 22
++	const nestedBitmap = 38
++	const labelLength = 46
++	for _, tc := range []struct {
++		name     string
++		data     []byte
++		behavior P.RuleBehavior
++	}{
++		{"empty", nil, P.Domain},
++		{"HTML", []byte("<html>unavailable</html>"), P.Domain},
++		{"zstd truncation", valid[:len(valid)-1], P.Domain},
++		{"checksum", junk, P.Domain},
++		{"signature", mutate(payload, setByte(0, 'X')), P.Domain},
++		{"version", mutate(payload, setByte(3, 2)), P.Domain},
++		{"behavior", valid, P.IPCIDR},
++		{"classical", valid, P.Classical},
++		{"header count", mutate(payload, setWord(5, math.MaxUint64)), P.Domain},
++		{"low count", mutate(payload, setWord(5, 1)), P.Domain},
++		{"extension", mutate(payload, setWord(13, 1<<31)), P.Domain},
++		{"huge leaf table", mutate(payload, setWord(innerLength, math.MaxInt64)), P.Domain},
++		{"no domain branch", mutate(payload, setWord(nestedBitmap, math.MaxUint64)), P.Domain},
++		{"label length", mutate(payload, setWord(labelLength, math.MaxInt64)), P.Domain},
++		{"negative leaves", mutate(payload, setWord(innerLength, math.MaxUint64)), P.Domain},
++		{"excessive ranges", mutate(ip, setWord(innerLength, 1<<31)), P.IPCIDR},
++		{"inverted IP range", mutate(ip, setByte(45, 10)), P.IPCIDR},
++		{"short body", mutate(payload, func(b []byte) []byte { return b[:len(b)-1] }), P.Domain},
++		{"trailing body", mutate(payload, func(b []byte) []byte { return append(b, 0) }), P.Domain},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			if _, err := rulesMrsParse(tc.data, newStrategy(tc.behavior, nil)); err == nil {
++				t.Fatal("invalid MRS was accepted")
++			}
++		})
++	}
++	if _, err := rulesMrsParseLimited(valid, NewDomainStrategy(), int64(len(payload)-1)); err == nil {
++		t.Fatal("decoded size limit was ignored")
++	}
++}
++
++func TestMRSProviderKeepsLastGoodRules(t *testing.T) {
++	old := testMRS(t, P.Domain, "+.old.test\n")
++	next := testMRS(t, P.Domain, "+.next.test\n")
++	var mu sync.Mutex
++	response := old
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		mu.Lock()
++		defer mu.Unlock()
++		_, _ = w.Write(response)
++	}))
++	defer server.Close()
++	path := filepath.Join(t.TempDir(), "remote.mrs")
++	newProvider := func(limit int64) *RuleSetProvider {
++		p := NewRuleSetProvider("test", P.Domain, P.MrsRule, 0,
++			resource.NewHTTPVehicle(server.URL, path, "", nil, time.Second, limit), nil, nil, nil).(*RuleSetProvider)
++		t.Cleanup(func() { _ = p.Close() })
++		return p
++	}
++	setResponse := func(body []byte) {
++		mu.Lock()
++		defer mu.Unlock()
++		response = body
++	}
++	match := func(p *RuleSetProvider, host string) bool {
++		return p.Match(&C.Metadata{Host: host}, C.RuleMatchHelper{})
++	}
++	checkFile := func(expected []byte) {
++		t.Helper()
++		actual, err := os.ReadFile(path)
++		if err != nil || !bytes.Equal(actual, expected) {
++			t.Fatalf("cached rules changed unexpectedly: %v", err)
++		}
++	}
++	p := newProvider(128)
++	if err := p.Initial(); err != nil || !match(p, "a.old.test") {
++		t.Fatalf("initial load failed: %v", err)
++	}
++	for _, body := range [][]byte{[]byte("<html>bad</html>"), make([]byte, 200)} {
++		setResponse(body)
++		if err := p.Update(); err == nil || !match(p, "a.old.test") || match(p, "a.next.test") {
++			t.Fatalf("invalid update replaced routing or was accepted: %v", err)
++		}
++		checkFile(old)
++	}
++	cold := newProvider(0)
++	if err := cold.Initial(); err != nil || !match(cold, "a.old.test") {
++		t.Fatalf("reopening cache failed: %v", err)
++	}
++	setResponse(next)
++	var wg sync.WaitGroup
++	wg.Add(1)
++	go func() {
++		defer wg.Done()
++		for i := 0; i < 1000; i++ {
++			if p.Count() != 1 {
++				t.Error("partially published rule set")
++			}
++			_ = match(p, "a.old.test")
++		}
++	}()
++	err := p.Update()
++	wg.Wait()
++	if err != nil || !match(p, "a.next.test") || match(p, "a.old.test") {
++		t.Fatalf("valid refresh did not update routing: %v", err)
++	}
++	checkFile(next)
++}
++
++func TestMRSRetirementCancelsStaleDownload(t *testing.T) {
++	old := testMRS(t, P.Domain, "old.test\n")
++	entered, released := make(chan struct{}), make(chan struct{})
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		close(entered)
++		select {
++		case <-released:
++			_, _ = w.Write(old)
++		case <-r.Context().Done():
++		}
++	}))
++	defer server.Close()
++	path := filepath.Join(t.TempDir(), "remote.mrs")
++	p := NewRuleSetProvider("test", P.Domain, P.MrsRule, 0,
++		resource.NewHTTPVehicle(server.URL, path, "", nil, 3*time.Second, 0), nil, nil, nil).(*RuleSetProvider)
++	t.Cleanup(func() { _ = p.Close() })
++	done := make(chan error, 1)
++	go func() { done <- p.Update() }()
++	select {
++	case <-entered:
++	case <-time.After(time.Second):
++		t.Fatal("provider never started fetching")
++	}
++	p.RetireMRS()
++	close(released)
++	if err := <-done; err == nil || p.Count() != 0 {
++		t.Fatalf("retired candidate was published: %v", err)
++	}
++	if _, err := os.Stat(path); !os.IsNotExist(err) {
++		t.Fatalf("retired candidate was written: %v", err)
++	}
++}
++
++func TestMRSTextAndYAMLProviders(t *testing.T) {
++	for _, tc := range []struct {
++		format P.RuleFormat
++		data   string
++	}{
++		{P.TextRule, "+.example.test\n"},
++		{P.YamlRule, "payload:\n  - '+.example.test'\n"},
++	} {
++		s, err := rulesParse([]byte(tc.data), NewDomainStrategy(), tc.format)
++		if err != nil || !s.Match(&C.Metadata{Host: "a.example.test"}, C.RuleMatchHelper{}) {
++			t.Fatalf("existing provider format lost match: %v", err)
++		}
++	}
++}
++
++func FuzzMRS(f *testing.F) {
++	f.Add(testMRS(f, P.Domain, "+.example.test\n"), false)
++	f.Add(testMRS(f, P.IPCIDR, "2001:db8::/32\n"), true)
++	f.Fuzz(func(t *testing.T, data []byte, cidr bool) {
++		if len(data) > 256<<10 {
++			return
++		}
++		behavior := P.Domain
++		if cidr {
++			behavior = P.IPCIDR
++		}
++		s, err := rulesMrsParseLimited(data, newStrategy(behavior, nil), 1<<20)
++		if err == nil {
++			s.Match(&C.Metadata{Host: "example.test", DstIP: netip.IPv6Loopback()}, C.RuleMatchHelper{})
++		}
++	})
++}
++
++func BenchmarkMRSDecode(b *testing.B) {
++	for _, size := range []int{10000, 100000} {
++		b.Run(fmt.Sprint(size), func(b *testing.B) {
++			var rules bytes.Buffer
++			for i := 0; i < size; i++ {
++				fmt.Fprintf(&rules, "+.n%06d.example.test\n", i)
++			}
++			data := testMRS(b, P.Domain, rules.String())
++			b.SetBytes(int64(len(data)))
++			b.ReportAllocs()
++			b.ResetTimer()
++			for i := 0; i < b.N; i++ {
++				if _, err := rulesMrsParse(data, NewDomainStrategy()); err != nil {
++					b.Fatal(err)
++				}
++			}
++		})
++	}
++}
++
++func TestMRSCompressedBodyLimit(t *testing.T) {
++	// A flushed response has no Content-Length, so the streaming cap is exercised.
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.(http.Flusher).Flush()
++		_, _ = io.Copy(w, bytes.NewReader(make([]byte, 128)))
++	}))
++	defer server.Close()
++	path := filepath.Join(t.TempDir(), "remote.mrs")
++	p := NewRuleSetProvider("test", P.Domain, P.MrsRule, 0,
++		resource.NewHTTPVehicle(server.URL, path, "", nil, time.Second, 64), nil, nil, nil).(*RuleSetProvider)
++	defer p.Close()
++	if err := p.Initial(); err == nil || p.Count() != 0 {
++		t.Fatalf("oversized stream was accepted: %v", err)
++	}
++	if _, err := os.Stat(path); !os.IsNotExist(err) {
++		t.Fatalf("invalid first download left a cache: %v", err)
++	}
++}
+diff --git a/rules/provider/parse.go b/rules/provider/parse.go
+index 3ddfab8..e472bcd 100755
+--- a/rules/provider/parse.go
++++ b/rules/provider/parse.go
+@@ -2,8 +2,10 @@ package provider
+ 
+ import (
++	"context"
+ 	"fmt"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/structure"
++	"github.com/metacubex/mihomo/common/utils"
+ 	"github.com/metacubex/mihomo/component/resource"
+ 	C "github.com/metacubex/mihomo/constant"
+@@ -41,4 +43,7 @@ func ParseRuleProvider(name string, mapping map[string]any, parse common.ParseRu
+ 	}
+ 
++	if format == P.MrsRule && behavior != P.Domain && behavior != P.IPCIDR && schema.Type != "inline" {
++		return nil, fmt.Errorf("MRS requires domain or ipcidr behavior")
++	}
+ 	var vehicle P.Vehicle
+ 	switch schema.Type {
+@@ -48,5 +53,18 @@ func ParseRuleProvider(name string, mapping map[string]any, parse common.ParseRu
+ 			return nil, C.Path.ErrNotSafePath(path)
+ 		}
+-		vehicle = resource.NewFileVehicle(path)
++		file := resource.NewFileVehicle(path)
++		// A mandatory local MRS must be usable before applying a new profile.
++		// An explicitly configured bundle or inline fallback still goes through Initial.
++		if format == P.MrsRule && schema.PathInBundle == "" && len(schema.Payload) == 0 {
++			file.SetStrictSizeLimit(maxMRSInput)
++			buf, _, err := file.Read(context.Background(), utils.HashType{})
++			if err != nil {
++				return nil, fmt.Errorf("local MRS: %w", err)
++			}
++			if _, err := rulesMrsParse(buf, newStrategy(behavior, parse)); err != nil {
++				return nil, fmt.Errorf("local MRS: %w", err)
++			}
++		}
++		vehicle = file
+ 	case "http":
+ 		path := C.Path.GetPathByHash("rules", schema.URL)
+diff --git a/rules/provider/provider.go b/rules/provider/provider.go
+index 2e7829a..3da5e4d 100755
+--- a/rules/provider/provider.go
++++ b/rules/provider/provider.go
+@@ -10,4 +10,5 @@ import (
+ 	"time"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"github.com/metacubex/mihomo/common/pool"
+ 	"github.com/metacubex/mihomo/common/yaml"
+@@ -62,5 +63,5 @@ type mrsRuleStrategy interface {
+ type baseProvider struct {
+ 	behavior P.RuleBehavior
+-	strategy ruleStrategy
++	strategy atomic.TypedValue[ruleStrategy]
+ }
+ 
+@@ -74,13 +75,14 @@ func (bp *baseProvider) Behavior() P.RuleBehavior {
+ 
+ func (bp *baseProvider) Count() int {
+-	return bp.strategy.Count()
++	return bp.strategy.Load().Count()
+ }
+ 
+ func (bp *baseProvider) Match(metadata *C.Metadata, helper C.RuleMatchHelper) bool {
+-	return bp.strategy != nil && bp.strategy.Match(metadata, helper)
++	strategy := bp.strategy.Load()
++	return strategy != nil && strategy.Match(metadata, helper)
+ }
+ 
+ func (bp *baseProvider) Strategy() any {
+-	return bp.strategy
++	return bp.strategy.Load()
+ }
+ 
+@@ -111,5 +113,5 @@ func (rp *ruleSetProvider) MarshalJSON() ([]byte, error) {
+ 			Format:      rp.format.String(),
+ 			Name:        rp.Fetcher.Name(),
+-			RuleCount:   rp.strategy.Count(),
++			RuleCount:   rp.Count(),
+ 			Type:        rp.Type().String(),
+ 			UpdatedAt:   rp.UpdatedAt(),
+@@ -118,4 +120,20 @@ func (rp *ruleSetProvider) MarshalJSON() ([]byte, error) {
+ }
+ 
++func (rp *RuleSetProvider) IsMRS() bool {
++	return rp.format == P.MrsRule
++}
++
++func (rp *RuleSetProvider) MissingMRS() bool {
++	return rp.IsMRS() && rp.Count() == 0
++}
++
++// RetireMRS cancels pending downloads from the previous configuration before
++// the replacement provider can publish to the same cache path.
++func (rp *RuleSetProvider) RetireMRS() {
++	if rp.format == P.MrsRule {
++		_ = rp.Close()
++	}
++}
++
+ func (rp *RuleSetProvider) Close() error {
+ 	runtime.SetFinalizer(rp, nil)
+@@ -132,16 +150,23 @@ func NewRuleSetProvider(name string, behavior P.RuleBehavior, format P.RuleForma
+ 
+ 	onUpdate := func(strategy ruleStrategy) {
+-		rp.strategy = strategy
+-		tunnel.RuleUpdateCallback().Emit(rp)
++		rp.strategy.Store(strategy)
++		if tunnel != nil {
++			tunnel.RuleUpdateCallback().Emit(rp)
++		}
+ 	}
+ 
+-	rp.strategy = newStrategy(behavior, parse)
++	strategy := newStrategy(behavior, parse)
+ 	if len(payload) > 0 { // using as fallback rules
+-		rp.strategy = rulesParseInline(payload, rp.strategy)
++		strategy = rulesParseInline(payload, strategy)
+ 	}
++	rp.strategy.Store(strategy)
+ 	rp.Fetcher = resource.NewFetcher(name, interval, vehicle, bundleFile, func(bytes []byte) (ruleStrategy, error) {
+ 		return rulesParse(bytes, newStrategy(behavior, parse), format)
+ 	}, onUpdate)
+ 
++	if format == P.MrsRule {
++		rp.Fetcher.SetStrictInputLimit(maxMRSInput)
++	}
++
+ 	wrapper := &RuleSetProvider{
+ 		rp,
+@@ -312,5 +337,5 @@ func (i *inlineProvider) MarshalJSON() ([]byte, error) {
+ 			Behavior:    i.behavior.String(),
+ 			Name:        i.Name(),
+-			RuleCount:   i.strategy.Count(),
++			RuleCount:   i.Count(),
+ 			Type:        i.Type().String(),
+ 			VehicleType: i.VehicleType().String(),
+@@ -324,5 +349,4 @@ func NewInlineProvider(name string, behavior P.RuleBehavior, payload []string, p
+ 		baseProvider: baseProvider{
+ 			behavior: behavior,
+-			strategy: newStrategy(behavior, parse),
+ 		},
+ 		payload:  payload,
+@@ -330,5 +354,5 @@ func NewInlineProvider(name string, behavior P.RuleBehavior, payload []string, p
+ 		updateAt: time.Now(),
+ 	}
+-	ip.strategy = rulesParseInline(payload, ip.strategy)
++	ip.strategy.Store(rulesParseInline(payload, newStrategy(behavior, parse)))
+ 
+ 	wrapper := &InlineProvider{
+diff --git a/tunnel/tunnel.go b/tunnel/tunnel.go
+index 54ef92c..b7783a8 100644
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -39,16 +39,17 @@ const (
+ 
+ var (
+-	status            = atomic.NewInt32Enum(Suspend)
+-	udpInit           sync.Once
+-	udpQueues         []chan C.PacketAdapter
+-	natTable          = nat.New()
+-	rules             []C.Rule
+-	listeners         = make(map[string]C.InboundListener)
+-	subRules          map[string][]C.Rule
+-	proxies           = make(map[string]C.Proxy)
+-	providers         map[string]P.ProxyProvider
+-	ruleProviders     map[string]P.RuleProvider
+-	configMux         sync.RWMutex
+-	publishedProxySet = atomic.NewTypedValue(proxySet{proxies, providers})
++	status                 = atomic.NewInt32Enum(Suspend)
++	udpInit                sync.Once
++	udpQueues              []chan C.PacketAdapter
++	natTable               = nat.New()
++	rules                  []C.Rule
++	listeners              = make(map[string]C.InboundListener)
++	subRules               map[string][]C.Rule
++	proxies                = make(map[string]C.Proxy)
++	providers              map[string]P.ProxyProvider
++	ruleProviders          map[string]P.RuleProvider
++	configMux              sync.RWMutex
++	publishedRuleProviders = atomic.NewTypedValue(ruleProviders)
++	publishedProxySet      = atomic.NewTypedValue(proxySet{proxies, providers})
+ 
+ 	// for compatibility, lazy init
+@@ -134,5 +135,5 @@ func (t tunnel) Providers() map[string]P.ProxyProvider {
+ 
+ func (t tunnel) RuleProviders() map[string]P.RuleProvider {
+-	return ruleProviders
++	return publishedRuleProviders.Load()
+ }
+ 
+@@ -216,4 +217,5 @@ func UpdateRules(newRules []C.Rule, newSubRule map[string][]C.Rule, rp map[strin
+ 	rules = newRules
+ 	ruleProviders = rp
++	publishedRuleProviders.Store(rp)
+ 	subRules = newSubRule
+ 	configMux.Unlock()
+@@ -232,4 +234,4 @@ func Providers() map[string]P.ProxyProvider {
+ // RuleProviders return all loaded rule providers
+ func RuleProviders() map[string]P.RuleProvider {
+-	return ruleProviders
++	return publishedRuleProviders.Load()
+ }

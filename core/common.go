@@ -382,7 +382,9 @@ func setupConfig(params *SetupParams) error {
 	if err != nil {
 		return err
 	}
-	applySetupConfig(params, candidate)
+	if err := applySetupConfig(params, candidate); err != nil {
+		return err
+	}
 	notifySetupApplied()
 	return nil
 }
@@ -431,14 +433,20 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 }
 
 // Caller holds runLock and has successfully parsed the candidate.
-func applySetupConfig(params *SetupParams, candidate *config.Config) {
+func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	tunEnable := candidate.General.Tun.Enable
 	if runtime.GOOS == "android" || !isRunning {
 		candidate.General.Tun.Enable = false
 	}
 	applyStart := time.Now()
 	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
-	executor.ApplyConfigWithProviderPicks(candidate, true, restoreProviderPicks)
+	if currentConfig == nil && len(candidate.RuleProviders) > 0 {
+		if err := executor.ApplyInitialConfig(candidate, true, restoreProviderPicks); err != nil {
+			return err
+		}
+	} else {
+		executor.ApplyConfigWithProviderPicks(candidate, true, restoreProviderPicks)
+	}
 	log.Infoln("[Setup] executor.ApplyConfig took %s", time.Since(applyStart))
 	go runtime.GC()
 
@@ -470,6 +478,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) {
 	// profile loads, without waiting for each provider's health-check interval.
 	runInitialProviderHealthChecks()
 	startHealthCheckForwarder()
+	return nil
 }
 
 func notifySetupApplied() {

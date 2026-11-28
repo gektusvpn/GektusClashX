@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/adapter"
-	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
+	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/common/observable"
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/geodata"
@@ -34,17 +34,17 @@ import (
 )
 
 var (
-	isInit              atomic.Bool
-	externalProviders   = map[string]cp.Provider{}
-	logSubscriber       observable.Subscription[log.Event]
-	healthCheckStopCh   chan struct{}
-	healthCheckChMu     sync.Mutex
-	healthCheckMu       sync.Mutex
-	healthCheckSeen     = map[string]string{}
-	requestStopCh       chan struct{}
-	requestChMu         sync.Mutex
-	requestMu           sync.Mutex
-	requestSeen         = map[string]bool{}
+	isInit            atomic.Bool
+	externalProviders = map[string]cp.Provider{}
+	logSubscriber     observable.Subscription[log.Event]
+	healthCheckStopCh chan struct{}
+	healthCheckChMu   sync.Mutex
+	healthCheckMu     sync.Mutex
+	healthCheckSeen   = map[string]string{}
+	requestStopCh     chan struct{}
+	requestChMu       sync.Mutex
+	requestMu         sync.Mutex
+	requestSeen       = map[string]bool{}
 	// uiActive reflects whether the Flutter UI is in the foreground. When false
 	// (app backgrounded) the request forwarder is paused and the health-check
 	// forwarder slows to backgroundHealthCheckInterval, so the core stops pinging
@@ -1139,7 +1139,12 @@ func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
 	}
 	// Publish saved state only after parsing has succeeded. Getters and UI
 	// state changes share runLock with this apply.
-	applySetupConfig(params, candidate)
+	if err := applySetupConfig(params, candidate); err != nil {
+		if cold {
+			isInit.Store(false)
+		}
+		return err.Error()
+	}
 	*state.CurrentState = next
 	notifySetupApplied()
 	return ""

@@ -26,6 +26,7 @@ var pinned = []dependency{
 		"mihomo-v1.19.34-held-picks.patch",
 		"mihomo-v1.19.34-provider-picks.patch",
 		"mihomo-v1.19.34-geo-update.patch",
+		"mihomo-v1.19.34-mrs.patch",
 	}},
 	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=", nil},
 }
