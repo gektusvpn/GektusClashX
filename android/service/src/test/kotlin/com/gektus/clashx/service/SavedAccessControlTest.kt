@@ -57,6 +57,19 @@ class SavedAccessControlTest {
         assertEquals(true, state.getAsJsonObject("vpn-props").get("allowBypass").asBoolean)
     }
 
+    @Test
+    fun savedReceiptRequiresTheExactOperationAndProfile() {
+        val snapshot = QuickStartParams(
+            "init", """{"operation-id":"op","profile-id":"profile","config":{}}""",
+            """{"vpn-props":{"accessControl":{"enable":true}}}""",
+        )
+        assertEquals(true, snapshot.matchesOperation("op", "profile"))
+        assertEquals(false, snapshot.matchesOperation("op", "other-profile"))
+        assertEquals(false, snapshot.matchesOperation("earlier-op", "profile"))
+        assertEquals(false, snapshot.copy(setup = """{"config":{}}""").matchesOperation("op", "profile"))
+        assertEquals(true, snapshot.withAccessControl(reject).matchesOperation("op", "profile"))
+    }
+
     private fun accessControl(params: QuickStartParams) = JsonParser.parseString(params.state)
         .asJsonObject.getAsJsonObject("vpn-props").getAsJsonObject("accessControl")
 }

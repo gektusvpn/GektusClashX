@@ -149,5 +149,9 @@ The UI stages each subscription beside the profile YAML with a small
 operation record. It confirms uncertain results with the core, and keeps the
 candidate while Binder cannot resolve the operation. File replacement,
 profile preferences and the autonomous snapshot are individually saved.
-The journal allows finishing a known result after interruption. These files
-do not form a cross-process atomic transaction.
+Android confirms the autonomous snapshot before Flutter replaces the YAML.
+The journal then records publication of the profile and provider settings
+before cleanup. A private Android snapshot receipt can resume Flutter's
+work after the core process has changed. Live setup replay protection covers
+the most recent 64 operation IDs in one Go process. These files do not form
+a cross-process atomic transaction.

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"core/state"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -1099,6 +1100,9 @@ func decodeSetupParams(data []byte) (*SetupParams, error) {
 	if err := UnmarshalJson(payload.Config, params.Config); err != nil {
 		return nil, err
 	}
+	if params.OperationID != "" {
+		params.operationDigest = sha256.Sum256(data)
+	}
 	return params, nil
 }
 
@@ -1106,15 +1110,16 @@ var setupProcessID = fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
 
 func handleSetupConfig(data []byte) string {
 	var query struct {
-		Query  bool   `json:"query-applied"`
-		Cancel string `json:"cancel-operation"`
+		Query   bool    `json:"query-applied"`
+		Cancel  string  `json:"cancel-operation"`
+		Profile *string `json:"query-profile-id"`
 	}
 	if json.Unmarshal(data, &query) == nil && (query.Query || query.Cancel != "") {
 		runLock.Lock()
 		defer runLock.Unlock()
 		if query.Cancel != "" {
 			if appliedOperation != query.Cancel {
-				cancelledSetupOperation = query.Cancel
+				rememberSetupOperation(query.Cancel, operationReceipt{})
 				rejectedOperation = query.Cancel
 				if pendingSetupOperation == query.Cancel {
 					cancelPendingSetup()
@@ -1122,7 +1127,11 @@ func handleSetupConfig(data []byte) string {
 			}
 			return ""
 		}
-		return setupProcessID + "/" + appliedOperation + "/" + rejectedOperation
+		applied := appliedOperation
+		if query.Profile != nil && *query.Profile != currentPickProfile.id {
+			applied = ""
+		}
+		return setupProcessID + "/" + applied + "/" + rejectedOperation
 	}
 	params, err := decodeSetupParams(data)
 	if err == nil {

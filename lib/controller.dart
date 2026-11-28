@@ -880,7 +880,9 @@ class AppController {
       candidate =
           Profile.fromJson(Map<String, dynamic>.from(staged['profile'] as Map))
               .copyWith(overrideData: requested!.overrideData);
-      if (staged['source'] != requested.url && candidate.url != requested.url) {
+      if (candidate.id != requested.id ||
+          (staged['source'] != requested.url &&
+              candidate.url != requested.url)) {
         await pending.clear();
         staged = null;
         candidate = null;
@@ -906,8 +908,13 @@ class AppController {
             selected?.lastUpdateDate &&
         _ref.read(currentProfileProvider)?.url == selected?.url;
     final effectiveProfile = candidate ?? selected;
-    Map<String, dynamic>? evaluatedCandidate;
-    if (candidate != null) {
+    final submitted = staged?['operation'] as String?;
+    final savedSetup = submitted == null
+        ? null
+        : SetupParams.fromJson(
+            Map<String, dynamic>.from(staged!['setup'] as Map));
+    Map<String, dynamic>? evaluatedCandidate = savedSetup?.config;
+    if (candidate != null && savedSetup == null) {
       try {
         evaluatedCandidate = await globalState.handleEvaluate(
           await globalState.getProfileConfig(candidate.id,
@@ -944,50 +951,63 @@ class AppController {
             'true';
     if (secure) patchConfig = patchConfig.copyWith(mixedPort: 0);
 
-    final res = await _requestAdmin(patchConfig.tun.enable);
-    if (res.isError) {
-      return;
+    final ({SetupParams params, VoidCallback publishView}) setup;
+    if (savedSetup == null) {
+      final res = await _requestAdmin(patchConfig.tun.enable);
+      if (res.isError) return;
+      final realTunEnable = _ref.read(realTunEnableProvider);
+      setup = await globalState.getSetupParams(
+        pathConfig: patchConfig.copyWith.tun(enable: realTunEnable),
+        candidate: candidate,
+        evaluatedCandidate: evaluatedCandidate,
+      );
+    } else {
+      setup = (params: savedSetup, publishView: () {});
     }
-    final realTunEnable = _ref.read(realTunEnableProvider);
-    final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);
-    final setup = await globalState.getSetupParams(
-      pathConfig: realPatchConfig,
-      candidate: candidate,
-      evaluatedCandidate: evaluatedCandidate,
-    );
-    var params = setup.params;
+    final params = setup.params;
     String? confirmedOperation;
+    var liveReceipt = true;
     if (!stillSelected()) {
       throw const _ProfileCompatibilityCheckSuperseded();
     }
     if (staged != null && candidate != null) {
-      final previousOperation = staged['operation'] as String?;
+      final previousOperation = submitted;
       if (previousOperation != null) {
-        var fields = (await clashCore.getAppliedSetup()).split('/');
-        if (fields.length == 3 &&
+        final requestProfile = candidate.id;
+        if (params.profileId != requestProfile) {
+          throw StateError(
+              'Subscription journal refers to a different profile');
+        }
+        Future<List<String>> readReceipt() async =>
+            (await clashCore.getAppliedSetup(profileId: requestProfile))
+                .split('/');
+        var fields = await readReceipt();
+        final saved = staged['snapshot-saved'] == true
+            ? true
+            : staged['confirmed'] == true
+                ? await clashLib?.hasSavedSetup(
+                    previousOperation, requestProfile)
+                : false;
+        if (staged['complete'] == true) {
+          await pending!.clear();
+          if (fields.length == 3 && fields[1] == previousOperation) return;
+          return _applyClashConfig(usePending: false);
+        }
+        if (saved != true &&
+            fields.length == 3 &&
             fields[0] == staged['core'] &&
             fields[1] != previousOperation &&
             fields[2] != previousOperation) {
-          // Cancellation and confirmation are serialized by the core. If the
-          // update already committed, cancelling can't undo its receipt.
           await clashCore.cancelSetup(previousOperation);
-          fields = (await clashCore.getAppliedSetup()).split('/');
+          fields = await readReceipt();
         }
-        if (fields.length == 3 && fields[1] == previousOperation) {
+        liveReceipt = fields.length == 3 && fields[1] == previousOperation;
+        if (liveReceipt || saved == true) {
           confirmedOperation = previousOperation;
-          params = SetupParams.fromJson(
-              Map<String, dynamic>.from(staged['setup'] as Map));
         } else {
           if (fields.length == 3 &&
-              (fields[2] == previousOperation || fields[0] != staged['core'])) {
-            if (staged['confirmed'] == true && fields[0] != staged['core']) {
-              final retry = Map<String, dynamic>.from(staged)
-                ..remove('operation')
-                ..remove('setup')
-                ..remove('confirmed');
-              await _writeProfileCandidate(pending!, retry);
-              return _applyClashConfig();
-            }
+              (fields[2] == previousOperation || fields[0] != staged['core']) &&
+              (clashLib == null || saved == false)) {
             await _restoreSubscription(pending!, staged);
             await pending.clear();
             return _applyClashConfig(usePending: false);
@@ -1023,8 +1043,11 @@ class AppController {
         }
         if (message.isNotEmpty) {
           if (message == 'setupConfig timed out' ||
-              message == 'setupConfig response unavailable') {
-            final actual = (await clashCore.getAppliedSetup()).split('/');
+              message == 'setupConfig response unavailable' ||
+              message == 'setupConfig operation in progress') {
+            final actual =
+                (await clashCore.getAppliedSetup(profileId: candidate.id))
+                    .split('/');
             if (actual.length == 3 && actual[2] == operation) {
               await _restoreSubscription(
                   pending, await _readProfileCandidate(pending));
@@ -1038,33 +1061,80 @@ class AppController {
             await _restoreSubscription(
                 pending, await _readProfileCandidate(pending));
             await pending.clear();
-            throw parseCoreCompatibilityError(message) ??
-                StateError('Core rejected the subscription update');
+            final compatibility = parseCoreCompatibilityError(message);
+            if (compatibility != null) throw compatibility;
+            throw StateError('Core rejected the subscription update');
           }
+        }
+        final receipt =
+            (await clashCore.getAppliedSetup(profileId: candidate.id))
+                .split('/');
+        if (receipt.length != 3 || receipt[1] != operation) {
+          throw StateError('Subscription update outcome is unknown');
         }
       }
       final live = _ref.read(profilesProvider).getProfile(candidate.id);
       if (live == null || live.url != selected?.url) {
         throw const _ProfileCompatibilityCheckSuperseded();
       }
-      final journal = await _readProfileCandidate(pending!);
-      await _writeProfileCandidate(pending, {...journal, 'confirmed': true});
-      await pending.commit();
-      _publishSubscription(candidate);
-      if (!await preferences.saveConfig(globalState.config)) {
-        await _restoreSubscription(pending, journal);
-        throw StateError('Could not save subscription metadata');
-      }
-      if (_ref.read(currentProfileIdProvider) == candidate.id) {
-        if ((selected?.providerHeaders.containsKey('gektusclashx-settings') ??
-                false) &&
-            !candidate.providerHeaders.containsKey('gektusclashx-settings')) {
-          applySubscriptionSettings(null);
-        }
-        await applyConfirmedProfileHeaders(
-          _ref.read(profilesProvider).getProfile(candidate.id)!,
-        );
-      }
+      final journal = {
+        ...await _readProfileCandidate(pending!),
+        'confirmed': true
+      };
+      await _writeProfileCandidate(pending, journal);
+      final approved = candidate;
+      await finishProfilePublication(
+        saveSnapshot: () async {
+          if (journal['snapshot-saved'] == true) return;
+          if (!stillSelected()) {
+            throw const _ProfileCompatibilityCheckSuperseded();
+          }
+          if (liveReceipt) {
+            await _persistColdStartParams(
+              params,
+              stillSelected,
+              operationId: confirmedOperation,
+              state: globalState.getCoreState().copyWith(
+                    currentProfileName:
+                        live.label ?? approved.label ?? approved.id,
+                  ),
+            );
+          }
+          journal['snapshot-saved'] = true;
+          await _writeProfileCandidate(pending, journal);
+        },
+        replaceYaml: pending.commit,
+        saveMetadata: () async {
+          _publishSubscription(approved);
+          if (!await preferences.saveConfig(globalState.config)) {
+            await _restoreSubscription(pending, journal);
+            throw StateError('Could not save subscription metadata');
+          }
+        },
+        saveSettings: () async {
+          if (_ref.read(currentProfileIdProvider) != approved.id) {
+            throw const _ProfileCompatibilityCheckSuperseded();
+          }
+          final original = journal['original'];
+          final originalHeaders =
+              original is Map ? original['providerHeaders'] : null;
+          if (originalHeaders is Map &&
+              originalHeaders.containsKey('gektusclashx-settings') &&
+              !approved.providerHeaders.containsKey('gektusclashx-settings')) {
+            applySubscriptionSettings(null);
+          }
+          await applyConfirmedProfileHeaders(
+            _ref.read(profilesProvider).getProfile(approved.id)!,
+          );
+          if (!await preferences.saveConfig(globalState.config)) {
+            throw StateError('Could not save provider settings');
+          }
+        },
+        markComplete: () =>
+            _writeProfileCandidate(pending, {...journal, 'complete': true}),
+        clearJournal: pending.clear,
+      );
+      if (!liveReceipt) return _applyClashConfig(usePending: false);
       if (candidate.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
           'true') {
         _showHwidNotSupportedNotice();
@@ -1074,7 +1144,9 @@ class AppController {
     } else {
       final message = await clashCore.setupConfig(params);
       if (message.isNotEmpty) {
-        throw parseCoreCompatibilityError(message) ?? StateError(message);
+        final compatibility = parseCoreCompatibilityError(message);
+        if (compatibility != null) throw compatibility;
+        throw StateError(message);
       }
       if (selected != null && stillSelected()) {
         await applyConfirmedProfileHeaders(selected);
@@ -1121,16 +1193,10 @@ class AppController {
       if (!appliedProfileStillSelected()) {
         throw const _ProfileCompatibilityCheckSuperseded();
       }
-      await _persistColdStartParams(
-        params,
-        appliedProfileStillSelected,
-        operationId: confirmedOperation,
-      );
-      if (!appliedProfileStillSelected()) {
-        throw const _ProfileCompatibilityCheckSuperseded();
+      if (candidate == null) {
+        await _persistColdStartParams(params, appliedProfileStillSelected);
       }
     }
-    if (candidate != null) await pending!.clear();
     lastProfileModified = modified;
   }
 
@@ -1857,25 +1923,46 @@ class AppController {
 
   Future<void> _persistColdStartParams(
       SetupParams applied, bool Function() stillSelected,
-      {String? operationId}) async {
+      {String? operationId, CoreState? state}) async {
     final lib = clashLib;
     if (lib == null) return;
     try {
       final homeDir = await appPath.homeDirPath;
       final version = await system.version;
       await _queueColdStartWrite(() async {
-        if (!stillSelected()) return;
+        if (!stillSelected()) {
+          if (operationId != null) {
+            throw const _ProfileCompatibilityCheckSuperseded();
+          }
+          return;
+        }
         final saved = await lib.saveParamsForColdStart(
           operationId: operationId,
           initParams: InitParams(homeDir: homeDir, version: version),
           setupParams: applied,
-          state: globalState.getCoreState(),
+          state: state ?? globalState.getCoreState(),
         );
         if (!saved) throw StateError("Could not save autonomous configuration");
       });
     } catch (e) {
       if (operationId != null) rethrow;
       commonPrint.log('Could not save autonomous configuration');
+    }
+  }
+
+  Future<void> _recoverSelectedSubscription() async {
+    final selected = _ref.read(currentProfileIdProvider);
+    if (selected == null) return;
+    try {
+      final candidate =
+          ProfileCandidate(File(await appPath.getProfilePath(selected)));
+      if (await candidate.exists &&
+          (await _readProfileCandidate(candidate))['operation'] != null &&
+          _ref.read(currentProfileIdProvider) == selected) {
+        await _setupClashConfig();
+      }
+    } catch (_) {
+      commonPrint.log('Subscription recovery is pending');
     }
   }
 
@@ -1926,6 +2013,7 @@ class AppController {
         unawaited(_showCoreCompatibilityNotice(error, background: true));
       }
     }
+    await _recoverSelectedSubscription();
     await startupStage('status.init', _initStatus);
     autoLaunch?.updateStatus(
       _ref.read(appSettingProvider).autoLaunch,

@@ -139,6 +139,13 @@ class ServicePlugin :
                 withContext(Dispatchers.IO) { SavedParams.updateQuickStartAccessControl(accessControl) }
                 result.successOnMain(true)
             }
+            "hasSavedSetup" -> launch {
+                val args = call.arguments as? Map<*, *>
+                val id = args?.get("operation") as? String ?: ""
+                val profile = args?.get("profile") as? String ?: ""
+                val saved = withContext(Dispatchers.IO) { SavedParams.hasSavedOperation(id, profile) }
+                result.successOnMain(saved)
+            }
             "saveParams" -> launch {
                 val args = call.arguments as? Map<*, *>
                 val init = args?.get("init") as? String ?: ""

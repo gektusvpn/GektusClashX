@@ -97,7 +97,8 @@ class ClashCore {
   Future<String> setupConfig(SetupParams setupParams, {String? operationId}) =>
       clashInterface.setupConfig(setupParams, operationId: operationId);
 
-  Future<String> getAppliedSetup() => clashInterface.getAppliedSetup();
+  Future<String> getAppliedSetup({String? profileId}) =>
+      clashInterface.getAppliedSetup(profileId: profileId);
 
   Future<void> cancelSetup(String operationId) =>
       clashInterface.cancelSetup(operationId);

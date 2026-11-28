@@ -81,8 +81,9 @@ func (n *providerPickNode) block(t *testing.T) func() {
 }
 
 type providerPickFeed struct {
-	server  *httptest.Server
-	content atomic.Value
+	server   *httptest.Server
+	content  atomic.Value
+	requests atomic.Int32
 }
 
 func newProviderPickFeed(t *testing.T) *providerPickFeed {
@@ -90,6 +91,7 @@ func newProviderPickFeed(t *testing.T) *providerPickFeed {
 	feed := &providerPickFeed{}
 	feed.content.Store([]byte(nil))
 	feed.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		feed.requests.Add(1)
 		_, _ = w.Write(feed.content.Load().([]byte))
 	}))
 	t.Cleanup(feed.server.Close)
@@ -454,4 +456,44 @@ func TestProviderHeldPicksConcurrentCheckAndUpdate(t *testing.T) {
 		go func(worker func()) { defer wg.Done(); worker() }(worker)
 	}
 	wg.Wait()
+}
+
+func TestLTEProviderUsesOnePreparedDownloadAndOfflineCache(t *testing.T) {
+	f := newProviderPickFixture(t)
+	if result := handleSetupConfig([]byte(workingSetup)); result != "" {
+		t.Fatal(result)
+	}
+	_, _, old := f.previous(t, f.params("fallback"))
+	if got := f.feed.requests.Load(); got != 1 {
+		t.Fatalf("initial preparation downloaded LTE %d times", got)
+	}
+	releaseA, releaseB := f.a.block(t), f.b.block(t)
+	cfg, group := applyProviderPickFixture(t, f.params("fallback"))
+	if group.AutomaticProxy() == old || group.Now() != "B" || f.feed.requests.Load() != 1 {
+		t.Fatal("full reload did not use the cache and hold the working LTE member")
+	}
+	releaseA()
+	releaseB()
+	f.feed.set(f.a.config("A"), f.b.config("B"), f.c.config("C"))
+	if err := cfg.Providers["lte"].Update(); err != nil || f.feed.requests.Load() != 2 {
+		t.Fatalf("native independent refresh failed: %v", err)
+	}
+	f.feed.server.Close()
+	applyProviderPickFixture(t, f.params("fallback"))
+	handleShutdown()
+	request, err := json.Marshal(f.params("fallback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := json.Marshal(InitParams{HomeDir: f.home, Version: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := handleQuickStart(string(start), request, "{}"); result != "" {
+		t.Fatal(result)
+	}
+	restored := currentConfig.Providers["lte"]
+	if len(restored.Proxies()) != 3 || f.feed.requests.Load() != 2 {
+		t.Fatal("offline QuickStart lost the file committed by independent refresh")
+	}
 }

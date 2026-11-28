@@ -461,6 +461,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	pendingTunEnable = tunEnable
 	currentConfig = candidate
 	appliedOperation = params.OperationID
+	rememberSetupOperation(params.OperationID, operationReceipt{params.operationDigest, true})
 	currentPickProfile = nextPickProfile
 	currentAndroidRoutes = params.androidRoutePlan
 	androidRouteRevision++

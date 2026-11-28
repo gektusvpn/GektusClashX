@@ -21,6 +21,7 @@ type InitParams struct {
 type SetupParams struct {
 	AndroidRoutes    *state.AndroidRouteSettings `json:"android-routes,omitempty"`
 	androidRoutePlan state.AndroidRoutePlan
+	operationDigest  [32]byte
 	MinCoreVersion   string            `json:"min-core-version,omitempty"`
 	OperationID      string            `json:"operation-id,omitempty"`
 	ProfileID        string            `json:"profile-id,omitempty"`

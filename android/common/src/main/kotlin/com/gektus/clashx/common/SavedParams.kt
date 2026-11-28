@@ -35,6 +35,13 @@ object SavedParams {
     }
 
     data class QuickStartParams(val init: String, val setup: String, val state: String) {
+        fun matchesOperation(id: String, profileId: String): Boolean = runCatching {
+            val params = JsonParser.parseString(setup).asJsonObject
+            id.isNotEmpty() && profileId.isNotEmpty() &&
+                params.get("operation-id")?.asString == id &&
+                params.get("profile-id")?.asString == profileId
+        }.getOrDefault(false)
+
         fun withAccessControl(accessControl: JsonObject): QuickStartParams {
             val root = JsonParser.parseString(state.ifBlank { "{}" }).asJsonObject
             val vpn = root.get("vpn-props")?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject().also {
@@ -97,6 +104,15 @@ object SavedParams {
         RandomAccessFile(lockFile, "rw").use { file ->
             file.channel.lock().use { block() }
         }
+    }
+
+    fun hasSavedOperation(id: String, profileId: String): Boolean? {
+        if (!paramsFile.exists()) return false
+        return runCatching {
+            val json = JSONObject(paramsFile.readText())
+            QuickStartParams(json.getString("init"), json.getString("setup"), json.getString("state"))
+                .matchesOperation(id, profileId)
+        }.getOrNull()
     }
 
     fun loadQuickStartParams(): QuickStartParams? {

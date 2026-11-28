@@ -397,6 +397,17 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     }
   }
 
+  Future<bool?> hasSavedSetup(String operation, String profile) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+        'hasSavedSetup',
+        {'operation': operation, 'profile': profile},
+      ).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Persist quickStart-equivalent params so tile/widget/Always-on can
   /// cold-start without Flutter via FlVpnService.coldStart().
   Future<bool> saveParamsForColdStart({

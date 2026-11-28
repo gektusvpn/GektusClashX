@@ -19,6 +19,7 @@ type profileResource interface {
 	Name() string
 	Vehicle() P.Vehicle
 	PrepareProfileResource(context.Context, func(string) bool) error
+	SavePreparedProfileResource() error
 }
 
 // Access to the setup generation is protected by runLock. Network preparation
@@ -26,10 +27,36 @@ type profileResource interface {
 var pendingSetupCancel context.CancelFunc
 var setupGeneration uint64
 var pendingSetupOperation string
-var cancelledSetupOperation string
+var pendingSetupDigest [32]byte
+
+type operationReceipt struct {
+	digest  [32]byte
+	applied bool
+}
+
+// Protected by runLock. Retain a bounded replay window across profile switches.
+var recentSetupOperations = make(map[string]operationReceipt)
+var setupOperationOrder [64]string
+var nextSetupOperation int
+
+func rememberSetupOperation(id string, receipt operationReceipt) {
+	if id == "" {
+		return
+	}
+	if _, exists := recentSetupOperations[id]; !exists {
+		delete(recentSetupOperations, setupOperationOrder[nextSetupOperation])
+		setupOperationOrder[nextSetupOperation] = id
+		nextSetupOperation = (nextSetupOperation + 1) % len(setupOperationOrder)
+	}
+	recentSetupOperations[id] = receipt
+}
 
 func cancelPendingSetup() {
 	setupGeneration++
+	if pendingSetupOperation != "" {
+		rememberSetupOperation(pendingSetupOperation, operationReceipt{})
+		pendingSetupOperation = ""
+	}
 	if pendingSetupCancel != nil {
 		pendingSetupCancel()
 		pendingSetupCancel = nil
@@ -96,11 +123,20 @@ func requiredProfileResources(params *SetupParams, candidate *config.Config) []p
 	return result
 }
 
-func providerVehicles(cfg *config.Config) []P.Vehicle {
-	result := make([]P.Vehicle, 0, len(cfg.RuleProviders)+len(cfg.Providers))
+type providerCache struct {
+	vehicle P.Vehicle
+	format  string
+}
+
+func providerVehicles(cfg *config.Config) []providerCache {
+	result := make([]providerCache, 0, len(cfg.RuleProviders)+len(cfg.Providers))
 	add := func(value any) {
 		if resource, ok := value.(interface{ Vehicle() P.Vehicle }); ok {
-			result = append(result, resource.Vehicle())
+			cache := providerCache{vehicle: resource.Vehicle(), format: "proxy"}
+			if provider, ok := value.(interface{ ProfileCacheFormat() string }); ok {
+				cache.format = provider.ProfileCacheFormat()
+			}
+			result = append(result, cache)
 		}
 	}
 	for _, provider := range cfg.RuleProviders {
@@ -117,15 +153,22 @@ func prepareProfileResources(ctx context.Context, resources []profileResource, a
 	// by Flutter to a profile and URL. Refuse aliases from raw/legacy snapshots
 	// where an HTTP cache would have two different sources.
 	type source struct {
-		url  string
-		kind P.VehicleType
+		request string
+		kind    P.VehicleType
+		format  string
 	}
 	paths := map[string]source{}
 	for _, cfg := range []*config.Config{active, candidate} {
-		for _, vehicle := range providerVehicles(cfg) {
+		for _, cache := range providerVehicles(cfg) {
+			vehicle := cache.vehicle
 			path := filepath.Clean(vehicle.Path())
-			key := source{vehicle.Url(), vehicle.Type()}
-			if previous, ok := paths[path]; ok && previous != key {
+			request := vehicle.Url()
+			if http, ok := vehicle.(interface{ ProfileCacheIdentity() string }); ok {
+				request = http.ProfileCacheIdentity()
+			}
+			key := source{request, vehicle.Type(), cache.format}
+			if previous, ok := paths[path]; ok && previous != key &&
+				(previous.kind == P.HTTP || key.kind == P.HTTP) {
 				return errors.New("providers share a cache path across different sources")
 			}
 			paths[path] = key
@@ -148,13 +191,28 @@ func prepareProfileResources(ctx context.Context, resources []profileResource, a
 
 func setupConfig(params *SetupParams) (result error) {
 	runLock.Lock()
-	if params.OperationID != "" && params.OperationID == cancelledSetupOperation {
-		runLock.Unlock()
-		return errors.New("profile setup was cancelled")
+	if params.OperationID != "" {
+		if receipt, seen := recentSetupOperations[params.OperationID]; seen {
+			activeOperation := appliedOperation
+			runLock.Unlock()
+			if receipt.applied && receipt.digest == params.operationDigest && params.OperationID == activeOperation {
+				return nil
+			}
+			return errors.New("profile setup operation was already used")
+		}
+		if params.OperationID == pendingSetupOperation {
+			matches := params.operationDigest == pendingSetupDigest
+			runLock.Unlock()
+			if matches {
+				return errors.New("setupConfig operation in progress")
+			}
+			return errors.New("profile setup operation payload differs")
+		}
 	}
 	cancelPendingSetup()
 	generation := setupGeneration
 	pendingSetupOperation = params.OperationID
+	pendingSetupDigest = params.operationDigest
 	releaseGeo := geodata.LockProfileChange()
 	defer func() {
 		if generation == setupGeneration {
@@ -162,6 +220,7 @@ func setupConfig(params *SetupParams) (result error) {
 			if result != nil && params.OperationID != "" {
 				rejectedOperation = params.OperationID
 			}
+			rememberSetupOperation(params.OperationID, operationReceipt{params.operationDigest, result == nil})
 		}
 		releaseGeo()
 		runLock.Unlock()
@@ -188,6 +247,11 @@ func setupConfig(params *SetupParams) (result error) {
 			pendingSetupCancel = nil
 			if err != nil {
 				return fmt.Errorf("profile resource preparation: %w", err)
+			}
+			for _, resource := range resources {
+				if err := resource.SavePreparedProfileResource(); err != nil {
+					return err
+				}
 			}
 		}
 	}

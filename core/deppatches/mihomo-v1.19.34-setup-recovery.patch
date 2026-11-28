@@ -1,0 +1,60 @@
+diff --git a/component/resource/fetcher.go b/component/resource/fetcher.go
+index 2bb1396..043482c 100644
+--- a/component/resource/fetcher.go
++++ b/component/resource/fetcher.go
+@@ -141,2 +141,15 @@ func (f *Fetcher[V]) Prepare(ctx context.Context, usable func(V) bool, hasFallba
+ 
++// SavePreparedProfileResource makes the verified download available to a
++// cold start before publishing the candidate configuration.
++func (f *Fetcher[V]) SavePreparedProfileResource() error {
++	if f.prepared == nil || f.prepared.download == nil {
++		return nil
++	}
++	if err := writeAtomic(f.vehicle.Path(), f.prepared.download); err != nil {
++		return fmt.Errorf("provider %q could not save the prepared cache", f.Name())
++	}
++	f.prepared.download = nil
++	return nil
++}
++
+ func (f *Fetcher[V]) activatePrepared() (V, error) {
+@@ -144,10 +157,2 @@ func (f *Fetcher[V]) activatePrepared() (V, error) {
+ 	f.prepared = nil
+-	if prepared.download != nil {
+-		// The parsed content remains usable in memory if the cache is unwritable.
+-		// Leave hash zero so a later update retries saving it.
+-		if err := writeAtomic(f.vehicle.Path(), prepared.download); err != nil {
+-			prepared.hash = utils.HashType{}
+-			log.Warnln("[Provider] %s could not save prepared cache", f.Name())
+-		}
+-	}
+ 	if !prepared.fallback {
+diff --git a/component/resource/vehicle.go b/component/resource/vehicle.go
+index dfa4ab7..afcfe34 100644
+--- a/component/resource/vehicle.go
++++ b/component/resource/vehicle.go
+@@ -4,2 +4,3 @@ import (
+ 	"context"
++	"encoding/json"
+ 	"errors"
+@@ -148,2 +149,9 @@ type HTTPVehicle struct {
+ 
++// ProfileCacheIdentity includes request credentials without exposing them to
++// diagnostics. Map serialization orders the header names.
++func (h *HTTPVehicle) ProfileCacheIdentity() string {
++	data, _ := json.Marshal([]any{h.url, h.proxy, h.header})
++	return string(data)
++}
++
+ func (h *HTTPVehicle) Url() string {
+diff --git a/rules/provider/provider.go b/rules/provider/provider.go
+index b8bfb89..6c8e412 100644
+--- a/rules/provider/provider.go
++++ b/rules/provider/provider.go
+@@ -99,2 +99,6 @@ type RuleSetProvider struct {
+ 
++func (rp *ruleSetProvider) ProfileCacheFormat() string {
++	return rp.behavior.String() + "/" + rp.format.String()
++}
++
+ func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {

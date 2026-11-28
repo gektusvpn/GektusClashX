@@ -30,7 +30,7 @@ mixin ClashInterface {
 
   FutureOr<String> setupConfig(SetupParams setupParams, {String? operationId});
 
-  Future<String> getAppliedSetup();
+  Future<String> getAppliedSetup({String? profileId});
 
   Future<void> cancelSetup(String operationId);
 
@@ -267,9 +267,12 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  Future<String> getAppliedSetup() => invoke<String>(
+  Future<String> getAppliedSetup({String? profileId}) => invoke<String>(
         method: ActionMethod.setupConfig,
-        data: '{"query-applied":true}',
+        data: json.encode({
+          'query-applied': true,
+          if (profileId != null) 'query-profile-id': profileId,
+        }),
         timeout: const Duration(seconds: 5),
       );
 

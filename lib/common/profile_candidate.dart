@@ -1,3 +1,6 @@
+// Keep filesystem metadata checks asynchronous on the UI isolate.
+// ignore_for_file: avoid_slow_async_io
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -68,4 +71,22 @@ Future<void> _copyAndFlush(File source, File destination) async {
   } finally {
     await handle.close();
   }
+}
+
+/// Each successful action can be retried after a process or disk failure.
+/// The caller retains the confirmed journal until every durable write returned.
+Future<void> finishProfilePublication({
+  required Future<void> Function() saveSnapshot,
+  required Future<void> Function() replaceYaml,
+  required Future<void> Function() saveMetadata,
+  required Future<void> Function() saveSettings,
+  required Future<void> Function() markComplete,
+  required Future<void> Function() clearJournal,
+}) async {
+  await saveSnapshot();
+  await replaceYaml();
+  await saveMetadata();
+  await saveSettings();
+  await markComplete();
+  await clearJournal();
 }

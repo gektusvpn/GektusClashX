@@ -40,4 +40,65 @@ void main() {
     expect(await sentinel.readAsString(), 'keep');
     expect(await root.list().length, 1);
   });
+
+  for (final failed in [
+    'snapshot',
+    'yaml',
+    'metadata',
+    'settings',
+    'complete',
+    'cleanup'
+  ]) {
+    test('interrupted publication at $failed can resume', () async {
+      final root =
+          await Directory.systemTemp.createTemp('profile-publication-');
+      addTearDown(() => root.delete(recursive: true));
+      final yaml = File('${root.path}/profile.yaml');
+      await yaml.writeAsString('A');
+      final pending = ProfileCandidate(yaml);
+      await replaceProfileBytes(
+          pending.yaml, Uint8List.fromList('B'.codeUnits));
+      await replaceProfileBytes(
+          pending.metadata, Uint8List.fromList('confirmed'.codeUnits));
+      final completed = <String>{};
+
+      Future<void> run({String? fail}) {
+        Future<void> step(String name,
+            [Future<void> Function()? action]) async {
+          if (name == fail) throw FileSystemException('injected $name failure');
+          await action?.call();
+          completed.add(name);
+        }
+
+        return finishProfilePublication(
+          saveSnapshot: () => step('snapshot'),
+          replaceYaml: () => step('yaml', pending.commit),
+          saveMetadata: () => step('metadata'),
+          saveSettings: () => step('settings'),
+          markComplete: () => step(
+              'complete',
+              () => replaceProfileBytes(
+                    pending.metadata,
+                    Uint8List.fromList('complete'.codeUnits),
+                  )),
+          clearJournal: () => step('cleanup', pending.clear),
+        );
+      }
+
+      await expectLater(run(fail: failed), throwsA(isA<FileSystemException>()));
+      expect(await pending.exists, true);
+      expect(await yaml.readAsString(), completed.contains('yaml') ? 'B' : 'A');
+      expect(completed.contains('settings'),
+          ['complete', 'cleanup'].contains(failed));
+      expect(await pending.metadata.readAsString(),
+          failed == 'cleanup' ? 'complete' : 'confirmed');
+
+      // A restarted caller can finish without contacting the subscription
+      // server or replacing the preserved predecessor.
+      await run();
+      expect(await pending.exists, false);
+      expect(await yaml.readAsString(), 'B');
+      expect(completed.length, 6);
+    });
+  }
 }
