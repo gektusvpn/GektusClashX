@@ -120,7 +120,7 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 	if !activeRoutes.IPv4 || activeRoutes.IPv6 || len(activeRoutes.RouteAddress) != 9 || activeRoutes.MTU != 1400 {
 		t.Fatalf("unexpected committed Android route plan: %+v", activeRoutes)
 	}
-	activeDNS := resolver.DefaultResolver
+	activeDNS := resolver.DefaultResolver()
 	if activeDNS == nil {
 		t.Fatal("working setup did not install a resolver")
 	}
@@ -140,7 +140,7 @@ func TestSetupConfigPreservesRunningConfiguration(t *testing.T) {
 		}
 		if !reflect.DeepEqual(active.General.Tun.IncludePackage, []string{"working.app"}) ||
 			!reflect.DeepEqual(active.General.Tun.ExcludePackage, []string{"excluded.app"}) ||
-			!active.DNS.Enable || resolver.DefaultResolver != activeDNS {
+			!active.DNS.Enable || resolver.DefaultResolver() != activeDNS {
 			t.Fatal("rejected profile changed package or DNS options")
 		}
 		if androidRouteRevision != activeRouteRevision || !reflect.DeepEqual(currentAndroidRoutes, activeRoutes) {

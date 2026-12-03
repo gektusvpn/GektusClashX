@@ -70,6 +70,26 @@ class SavedAccessControlTest {
         assertEquals(true, snapshot.withAccessControl(reject).matchesOperation("op", "profile"))
     }
 
+    @Test
+    fun updatingProxySelectionRequiresTheSameSnapshotAndPreservesItsConfiguration() {
+        val original = QuickStartParams("init",
+            """{"profile-id":"p","operation-id":"old-op","snapshot-key":"v1","selected-map":{"other":"old"},"config":{"tun":{"mtu":1500}}}""",
+            """{"vpn-props":{"accessControl":{"enable":true}}}""")
+        val updated = original.withProxySelection("p", "v1", "group", "new")!!
+        assertEquals(original.state, updated.state)
+        assertEquals(original.init, updated.init)
+        val fields = JsonParser.parseString(updated.setup).asJsonObject
+        assertEquals(1500, fields.getAsJsonObject("config").getAsJsonObject("tun").get("mtu").asInt)
+        assertEquals("old", fields.getAsJsonObject("selected-map").get("other").asString)
+        assertEquals("new", fields.getAsJsonObject("selected-map").get("group").asString)
+        assertEquals(true, updated.matchesOperation("old-op", "p"))
+        assertEquals(null, updated.withProxySelection("p", "v0", "group", "late"))
+        assertEquals(null, updated.withProxySelection("other", "v1", "group", "late"))
+
+        val legacy = QuickStartParams("init", """{"profile-id":"p","operation-id":"op","config":{}}""", "{}")
+        assertEquals(true, legacy.withProxySelection("p", "op", "group", "")!!.matchesOperation("op", "p"))
+    }
+
     private fun accessControl(params: QuickStartParams) = JsonParser.parseString(params.state)
         .asJsonObject.getAsJsonObject("vpn-props").getAsJsonObject("accessControl")
 }

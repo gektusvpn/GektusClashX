@@ -589,9 +589,11 @@ ProxyCardState getProxyCardState(Ref ref, String proxyName) {
 
 @riverpod
 String? getProxyName(Ref ref, String groupName) {
-  final proxyName =
+  final fixed = ref.watch(
+    groupsProvider.select((groups) => groups.getGroup(groupName)?.fixed),
+  );
+  return fixed ??
       ref.watch(selectedMapProvider.select((state) => state[groupName]));
-  return proxyName;
 }
 
 @riverpod

@@ -1,0 +1,153 @@
+diff --git a/adapter/outboundgroup/fallback.go b/adapter/outboundgroup/fallback.go
+index e0fd91a..251d748 100644
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -137,2 +137,46 @@ func (f *Fallback) findAliveProxy(touch bool) (chosen C.Proxy) {
+ 
++// PrepareManualSelection separates the optional on-demand health probe from
++// committing the pin, so the host need not hold its configuration lock for IO.
++func (f *Fallback) PrepareManualSelection(name string) (probe func(), commit func() error, err error) {
++	var member C.Proxy
++	for _, proxy := range f.GetProxies(false) {
++		if proxy.Name() == name {
++			member = proxy
++			break
++		}
++	}
++	if member == nil {
++		return nil, nil, errors.New("proxy not exist")
++	}
++	f.mu.Lock()
++	revision := f.revision
++	f.mu.Unlock()
++	if !member.AliveForTestUrl(f.testUrl) {
++		probe = func() {
++			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
++			defer cancel()
++			expectedStatus, _ := utils.NewUnsignedRanges[uint16](f.expectedStatus)
++			_, _ = member.URLTest(ctx, f.testUrl, expectedStatus)
++		}
++	}
++	commit = func() error {
++		for _, current := range f.GetProxies(false) {
++			if current == member {
++				f.mu.Lock()
++				defer f.mu.Unlock()
++				if f.revision != revision {
++					return errors.New("selection was superseded")
++				}
++				if !member.AliveForTestUrl(f.testUrl) {
++					return errors.New("proxy did not pass its health check")
++				}
++				f.restoreSelection(name, true)
++				return nil
++			}
++		}
++		return errors.New("proxy changed during health check")
++	}
++	return probe, commit, nil
++}
++
+ func (f *Fallback) Set(name string) error {
+diff --git a/adapter/outboundgroup/held_pick.go b/adapter/outboundgroup/held_pick.go
+index de072a5..6d50f21 100644
+--- a/adapter/outboundgroup/held_pick.go
++++ b/adapter/outboundgroup/held_pick.go
+@@ -46,2 +46,7 @@ func (p *automaticPick) RestoreAutomaticSelection(name string, user bool) {
+ 	defer p.mu.Unlock()
++	p.restoreSelection(name, user)
++}
++
++// Caller holds mu.
++func (p *automaticPick) restoreSelection(name string, user bool) {
+ 	p.revision++
+diff --git a/adapter/outboundgroup/selector.go b/adapter/outboundgroup/selector.go
+index 2fea750..81d31ff 100644
+--- a/adapter/outboundgroup/selector.go
++++ b/adapter/outboundgroup/selector.go
+@@ -7,2 +7,3 @@ import (
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	C "github.com/metacubex/mihomo/constant"
+@@ -18,3 +19,3 @@ type Selector struct {
+ 	disableUDP bool
+-	selected   string
++	selected   atomic.TypedValue[string]
+ 	testUrl    string
+@@ -78,2 +79,4 @@ func (s *Selector) MarshalJSON() ([]byte, error) {
+ 
++func (s *Selector) Selected() string { return s.selected.Load() }
++
+ func (s *Selector) Now() string {
+@@ -85,3 +88,3 @@ func (s *Selector) Set(name string) error {
+ 		if proxy.Name() == name {
+-			s.selected = name
++			s.selected.Store(name)
+ 			return nil
+@@ -94,3 +97,3 @@ func (s *Selector) Set(name string) error {
+ func (s *Selector) ForceSet(name string) {
+-	s.selected = name
++	s.selected.Store(name)
+ }
+@@ -104,4 +107,5 @@ func (s *Selector) selectedProxy(touch bool) C.Proxy {
+ 	proxies := s.GetProxies(touch)
++	selected := s.selected.Load()
+ 	for _, proxy := range proxies {
+-		if proxy.Name() == s.selected {
++		if proxy.Name() == selected {
+ 			return proxy
+@@ -136,3 +140,3 @@ func NewSelector(option GroupCommonOption, selectorOption SelectorOption, emptyF
+ 		}),
+-		selected:   selectorOption.DefaultSelected,
++		selected:   atomic.NewTypedValue(selectorOption.DefaultSelected),
+ 		disableUDP: option.DisableUDP,
+diff --git a/hub/route/proxies.go b/hub/route/proxies.go
+index d848fd8..d6622e8 100644
+--- a/hub/route/proxies.go
++++ b/hub/route/proxies.go
+@@ -24,2 +24,5 @@ var ProxySelectionLock sync.Locker
+ 
++// ProxySelectionChanged informs the host of external changes while the selection lock is held.
++var ProxySelectionChanged func(group, selected string)
++
+ func lockLiveProxy(r *http.Request) (C.Proxy, func()) {
+@@ -112,3 +115,26 @@ func updateProxy(w http.ResponseWriter, r *http.Request) {
+ 
+-	if err := selector.Set(req.Name); err != nil {
++	var err error
++	if fallback, ok := selector.(*outboundgroup.Fallback); ok {
++		var probe func()
++		var commit func() error
++		probe, commit, err = fallback.PrepareManualSelection(req.Name)
++		if err == nil {
++			if probe != nil {
++				unlock()
++				probe()
++				current, release := lockLiveProxy(r)
++				unlock = release
++				if current != proxy {
++					unlock()
++					render.Status(r, http.StatusConflict)
++					render.JSON(w, r, newError("Proxy group was replaced"))
++					return
++				}
++			}
++			err = commit()
++		}
++	} else {
++		err = selector.Set(req.Name)
++	}
++	if err != nil {
+ 		unlock()
+@@ -120,2 +146,5 @@ func updateProxy(w http.ResponseWriter, r *http.Request) {
+ 	cachefile.Cache().SetSelected(proxy.Name(), req.Name)
++	if ProxySelectionChanged != nil {
++		ProxySelectionChanged(proxy.Name(), req.Name)
++	}
+ 	unlock()
+@@ -183,2 +212,5 @@ func unfixedProxy(w http.ResponseWriter, r *http.Request) {
+ 		cachefile.Cache().SetSelected(proxy.Name(), "")
++		if ProxySelectionChanged != nil {
++			ProxySelectionChanged(proxy.Name(), "")
++		}
+ 		unlock()

@@ -28,7 +28,8 @@ mixin ClashInterface {
 
   FutureOr<String> updateConfig(UpdateParams updateParams);
 
-  FutureOr<String> setupConfig(SetupParams setupParams, {String? operationId});
+  FutureOr<String> setupConfig(SetupParams setupParams,
+      {String? operationId, String? snapshotKey});
 
   Future<String> getAppliedSetup({String? profileId});
 
@@ -37,6 +38,8 @@ mixin ClashInterface {
   FutureOr<Map> getProxies();
 
   FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams);
+
+  Future<String> proxySwitch(Map<String, Object?> request);
 
   Future<bool> startListener();
 
@@ -249,10 +252,11 @@ abstract class ClashHandlerInterface with ClashInterface {
 
   @override
   Future<String> setupConfig(SetupParams setupParams,
-      {String? operationId}) async {
+      {String? operationId, String? snapshotKey}) async {
     final data = await Isolate.run(() => json.encode({
           ...setupParams.toJson(),
           if (operationId != null) 'operation-id': operationId,
+          if (snapshotKey != null) 'snapshot-key': snapshotKey,
         }));
     return invoke<String>(
       method: ActionMethod.setupConfig,
@@ -301,6 +305,13 @@ abstract class ClashHandlerInterface with ClashInterface {
       invoke<String>(
         method: ActionMethod.changeProxy,
         data: json.encode(changeProxyParams),
+      );
+
+  @override
+  Future<String> proxySwitch(Map<String, Object?> request) => invoke<String>(
+        method: ActionMethod.changeProxy,
+        data: request,
+        timeout: const Duration(seconds: 5),
       );
 
   @override

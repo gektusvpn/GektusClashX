@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:gektusclashx/enum/enum.dart';
 
 class Debouncer {
-  final Map<FunctionTag, Timer?> _operations = {};
+  final Map<Object, Timer?> _operations = {};
 
   void call(
-    FunctionTag tag,
+    Object tag,
     Function func, {
     List<dynamic>? args,
     Duration duration = const Duration(milliseconds: 600),

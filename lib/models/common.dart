@@ -262,6 +262,7 @@ class Group with _$Group {
     required GroupType type,
     @Default([]) List<Proxy> all,
     String? now,
+    String? fixed,
     bool? hidden,
     String? testUrl,
     @Default("") String icon,
@@ -310,7 +311,7 @@ extension GroupExt on Group {
   String get realNow => now ?? "";
 
   String getCurrentSelectedName(String proxyName) {
-    if (type.isComputedSelected) {
+    if (type.isComputedSelected || fixed != null) {
       return realNow.isNotEmpty ? realNow : proxyName;
     }
     return proxyName.isNotEmpty ? proxyName : realNow;

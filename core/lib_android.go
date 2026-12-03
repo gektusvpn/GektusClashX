@@ -113,6 +113,7 @@ var (
 )
 
 func handleStopTun() {
+	switchTunRevision.Add(1)
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	runTime = nil
@@ -361,9 +362,10 @@ func updateDns(s *C.char) {
 func resetConnections() {
 	go func() {
 		runLock.Lock()
-		defer runLock.Unlock()
 		resolver.ResetConnection()
-		closeConnections()
+		trackers := takeTrackedConnections()
+		runLock.Unlock()
+		closeTrackedConnections(trackers)
 		log.Infoln("[Network] connections reset after network change")
 	}()
 }

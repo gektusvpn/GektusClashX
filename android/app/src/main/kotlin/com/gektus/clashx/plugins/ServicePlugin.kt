@@ -139,6 +139,15 @@ class ServicePlugin :
                 withContext(Dispatchers.IO) { SavedParams.updateQuickStartAccessControl(accessControl) }
                 result.successOnMain(true)
             }
+            "saveProxySelection" -> launch {
+                val args = call.arguments as? Map<*, *>
+                val profile = args?.get("profile") as? String ?: ""
+                val key = args?.get("snapshot-key") as? String ?: ""
+                val group = args?.get("group") as? String ?: ""
+                val selected = args?.get("selected") as? String ?: ""
+                val saved = withContext(Dispatchers.IO) { SavedParams.saveProxySelection(profile, key, group, selected) }
+                result.successOnMain(saved)
+            }
             "hasSavedSetup" -> launch {
                 val args = call.arguments as? Map<*, *>
                 val id = args?.get("operation") as? String ?: ""

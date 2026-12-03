@@ -5,6 +5,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
+import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/zashboard.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -37,8 +38,10 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   List<Widget> get actions => [
         if (_tab == _ConnTab.active)
           IconButton(
-            onPressed: () {
-              clashCore.closeConnections();
+            onPressed: () async {
+              if (!await clashCore.closeConnections()) {
+                globalState.showNotifier('Could not close all connections');
+              }
             },
             icon: const Icon(Icons.delete_sweep_outlined),
           ),

@@ -155,3 +155,30 @@ before cleanup. A private Android snapshot receipt can resume Flutter's
 work after the core process has changed. Live setup replay protection covers
 the most recent 64 operation IDs in one Go process. These files do not form
 a cross-process atomic transaction.
+
+## Proxy selection
+
+Flutter uses the existing changeProxy action with a structured request and a
+bounded in-memory receipt. A receipt carries the configured snapshot key,
+live profile revision and group selection revision. Legacy string-form actions
+are still accepted. The Mihomo patch makes Selector reads atomic and informs
+the host of controller API mutations under the existing selection lock.
+Fallback probes outside that lock and commits only against the same group
+and current selection. Resolver references are published together so a
+concurrent profile apply cannot race with the probe or DNS reset.
+
+The core snapshots tracked TCP/UDP sessions before modifying the route.
+With closeconnections enabled it closes that snapshot once outside runLock.
+With closeconnections disabled it schedules Mihomo's resolver transport reset.
+A change to the manual/automatic mode alone leaves these connections alone.
+The receipt window does not persist across a process restart. Android updates
+only selected-map and only when both the profile ID and snapshot key match.
+External controller changes update the live selection. Without a later
+confirmed Flutter snapshot write those changes are not stored by this bridge.
+
+Subscription redirects, newdomain, fallback and the GitHub proxy adjust the
+main download URL. HTTP provider paths still depend on the profile and
+configured provider URL. Changing the main URL can leave provider paths
+unchanged. Changing an external provider URL normally selects a new path.
+The stage 3.2.1 guard remains in place for explicit path conflicts and
+incompatible sources that share a path.

@@ -88,6 +88,7 @@ void main() {
     await switching;
     await tester.pump();
     expect(ref.read(appSettingProvider).minimizeOnExit, isTrue);
+    expect(ref.read(appSettingProvider).closeConnections, isFalse);
     expect(controller.applied, ['a']);
     expect(tester.takeException(), isNull);
   });
@@ -101,6 +102,7 @@ void main() {
     await tester.pump();
     expect(controller.applied, ['a']);
     expect(ref.read(appSettingProvider).minimizeOnExit, isFalse);
+    expect(ref.read(appSettingProvider).closeConnections, isTrue);
   });
 
   testWidgets('removing the last profile does not read from an empty list',

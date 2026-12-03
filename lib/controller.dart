@@ -13,6 +13,7 @@ import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/archive.dart';
 import 'package:gektusclashx/common/proxies_style.dart';
 import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/models/proxy_switch.dart';
 import 'package:gektusclashx/plugins/app.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/services/subscription_notification_service.dart';
@@ -25,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
 import 'common/profile_candidate.dart';
+import 'common/proxy_switch_intents.dart';
 import 'common/startup_diagnostics.dart';
 import 'models/models.dart';
 import 'plugins/vpn.dart';
@@ -120,16 +122,64 @@ class AppController {
     debouncer.call(FunctionTag.savePreferences, savePreferences);
   }
 
-  void changeProxyDebounce(String groupName, String proxyName) {
-    debouncer.call(FunctionTag.changeProxy,
-        (String groupName, String proxyName) async {
-      await changeProxy(
-        groupName: groupName,
-        proxyName: proxyName,
-      );
-      await updateGroups();
-    }, args: [groupName, proxyName]);
+  final _proxyIntents = ProxySwitchIntents();
+  final _unresolvedProxySwitches =
+      <(String, String), ({int intent, Map<String, Object?> request})>{};
+  Future<void> _proxySwitchQueue = Future.value();
+  int _groupsRefresh = 0;
+  bool _proxyRecoveryQueued = false;
+
+  void _recoverProxySwitchesSoon() {
+    if (_proxyRecoveryQueued || _unresolvedProxySwitches.isEmpty) return;
+    _proxyRecoveryQueued = true;
+    unawaited(_queueProxySwitch(() async {
+      try {
+        await _recoverProxySwitches();
+      } finally {
+        _proxyRecoveryQueued = false;
+      }
+    }));
   }
+
+  void changeProxyDebounce(String groupName, String proxyName) {
+    final profile = _ref.read(currentProfileIdProvider);
+    if (profile == null) return;
+    final key = (profile, groupName);
+    final intent = _proxyIntents.begin(profile, groupName);
+    _unresolvedProxySwitches.remove(key);
+    final observed = clashCore.proxySwitch({
+      'query': true,
+      'profile-id': profile,
+      'group-name': groupName,
+    });
+    debouncer.call((FunctionTag.changeProxy, profile, groupName), () async {
+      final state = await observed;
+      if (!_isProxyIntentCurrent(profile, groupName, intent)) return;
+      if (state == null || state.status != 'state') {
+        globalState
+            .showNotifier(state?.error ?? 'Proxy selection is unavailable');
+        _proxyIntents.finish(profile, groupName, intent);
+        return;
+      }
+      await _queueProxySwitch(() => _changeProxy(
+            profile: profile,
+            group: groupName,
+            proxy: proxyName,
+            intent: intent,
+            revision: state.revision,
+          ));
+    });
+  }
+
+  Future<void> _queueProxySwitch(Future<void> Function() action) {
+    final next = _proxySwitchQueue.then((_) => action());
+    _proxySwitchQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  bool _isProxyIntentCurrent(String profile, String group, int intent) =>
+      _ref.read(currentProfileIdProvider) == profile &&
+      _proxyIntents.isCurrent(profile, group, intent);
 
   /// Initialize foreground notification cache with current profile
   void initForegroundCache() {
@@ -966,6 +1016,7 @@ class AppController {
     }
     final params = setup.params;
     String? confirmedOperation;
+    String? snapshotKey;
     var liveReceipt = true;
     if (!stillSelected()) {
       throw const _ProfileCompatibilityCheckSuperseded();
@@ -1004,6 +1055,7 @@ class AppController {
         liveReceipt = fields.length == 3 && fields[1] == previousOperation;
         if (liveReceipt || saved == true) {
           confirmedOperation = previousOperation;
+          snapshotKey = previousOperation;
         } else {
           if (fields.length == 3 &&
               (fields[2] == previousOperation || fields[0] != staged['core']) &&
@@ -1021,6 +1073,7 @@ class AppController {
         }
         final operation = utils.id;
         confirmedOperation = operation;
+        snapshotKey = operation;
         final session = core.split('/').first;
         await _writeProfileCandidate(pending!, {
           ...staged,
@@ -1037,7 +1090,8 @@ class AppController {
         _submittedSetup = (profile: candidate.id, operation: operation);
         final String message;
         try {
-          message = await clashCore.setupConfig(params, operationId: operation);
+          message = await clashCore.setupConfig(params,
+              operationId: operation, snapshotKey: operation);
         } finally {
           _submittedSetup = null;
         }
@@ -1094,6 +1148,7 @@ class AppController {
               params,
               stillSelected,
               operationId: confirmedOperation,
+              snapshotKey: snapshotKey,
               state: globalState.getCoreState().copyWith(
                     currentProfileName:
                         live.label ?? approved.label ?? approved.id,
@@ -1142,7 +1197,9 @@ class AppController {
       unawaited(SubscriptionNotificationService.checkAndNotify(candidate)
           .catchError((Object _) {}));
     } else {
-      final message = await clashCore.setupConfig(params);
+      snapshotKey = utils.id;
+      final message =
+          await clashCore.setupConfig(params, snapshotKey: snapshotKey);
       if (message.isNotEmpty) {
         final compatibility = parseCoreCompatibilityError(message);
         if (compatibility != null) throw compatibility;
@@ -1194,7 +1251,8 @@ class AppController {
         throw const _ProfileCompatibilityCheckSuperseded();
       }
       if (candidate == null) {
-        await _persistColdStartParams(params, appliedProfileStillSelected);
+        await _persistColdStartParams(params, appliedProfileStillSelected,
+            snapshotKey: snapshotKey);
       }
     }
     lastProfileModified = modified;
@@ -1237,6 +1295,9 @@ class AppController {
     _ref.read(delayDataSourceProvider.notifier).value = {};
 
     final currentProfileId = _ref.read(currentProfileIdProvider);
+    _proxyIntents.retainProfile(currentProfileId);
+    _unresolvedProxySwitches
+        .removeWhere((key, _) => key.$1 != currentProfileId);
     final pending = _submittedSetup;
     if (pending != null && pending.profile != currentProfileId) {
       unawaited(clashCore.cancelSetup(pending.operation));
@@ -1367,17 +1428,24 @@ class AppController {
   }
 
   Future<void> updateGroups() async {
+    final refresh = ++_groupsRefresh;
+    final profile = _ref.read(currentProfileIdProvider);
     try {
       final newGroups = await retry(
         task: () async => clashCore.getProxiesGroups(),
         retryIf: (res) => res.isEmpty,
       );
 
+      if (refresh != _groupsRefresh ||
+          _ref.read(currentProfileIdProvider) != profile) {
+        return;
+      }
       if (newGroups.isNotEmpty) {
         _ref.read(groupsProvider.notifier).value =
             _applyGlobalGroupOverride(newGroups);
         _ref.read(versionProvider.notifier).value =
             _ref.read(versionProvider) + 1;
+        _recoverProxySwitchesSoon();
       } else {
         commonPrint
             .log("updateGroups: received empty groups, keeping old state");
@@ -1401,42 +1469,109 @@ class AppController {
     await preferences.saveConfig(globalState.config);
   }
 
-  Future<void> changeProxy({
-    required String groupName,
-    required String proxyName,
+  Future<void> _changeProxy({
+    required String profile,
+    required String group,
+    required String proxy,
+    required int intent,
+    required String revision,
   }) async {
+    if (!_isProxyIntentCurrent(profile, group, intent)) return;
     final pending = _submittedSetup;
     if (pending != null) await clashCore.cancelSetup(pending.operation);
-    await clashCore.changeProxy(
-      ChangeProxyParams(
-        groupName: groupName,
-        proxyName: proxyName,
-      ),
+    if (!_isProxyIntentCurrent(profile, group, intent)) return;
+    final request = <String, Object?>{
+      'operation-id': utils.id,
+      'profile-id': profile,
+      'group-name': group,
+      'proxy-name': proxy,
+      'revision': revision,
+      'close-connections': _ref.read(appSettingProvider).closeConnections,
+    };
+    final reply = await resolveProxySwitch(
+      send: () => clashCore.proxySwitch(request),
+      lookup: () => clashCore.proxySwitch({...request, 'query': true}),
     );
-    if (_ref.read(appSettingProvider).closeConnections) {
-      clashCore.closeConnections();
+    await _finishProxySwitch(profile, group, intent, request, reply);
+  }
+
+  Future<void> _finishProxySwitch(String profile, String group, int intent,
+      Map<String, Object?> request, ProxySwitchResult? reply) async {
+    if (!_isProxyIntentCurrent(profile, group, intent)) return;
+    final key = (profile, group);
+    if (reply == null ||
+        reply.status == 'unknown' ||
+        reply.status == 'pending' ||
+        reply.cleanup == 'closing') {
+      _unresolvedProxySwitches[key] = (intent: intent, request: request);
+      globalState.showNotifier('Proxy selection confirmation is pending');
+      return;
     }
-    addCheckIpNumDebounce();
-    // Android: re-persist cold-start params so a later headless restart (tile/
-    // Always-on/sticky) brings the tunnel up with the NEWLY selected node, not
-    // the one captured at app init. Without this, "picked a server, phone sat
-    // idle, VPN auto-reconnected to the old one". changeProxy is debounced, so
-    // this runs at most once per debounce window.
-    final applied = _appliedAndroidSetup;
-    if (applied != null && globalState.isStart) {
-      final selected = _ref.read(currentProfileProvider);
-      bool stillSelected() =>
-          identical(_appliedAndroidSetup?.params, applied.params) &&
-          _sameCompatibilityProfile(selected) &&
-          _ref.read(currentProfileProvider)?.lastUpdateDate ==
-              applied.updated &&
-          selected?.id == applied.profileId;
-      if (stillSelected()) {
-        unawaited(_persistColdStartParams(
-          applied.params.copyWith(selectedMap: selected?.selectedMap ?? {}),
-          stillSelected,
-        ));
+    _unresolvedProxySwitches.remove(key);
+    _proxyIntents.finish(profile, group, intent);
+    if (!reply.accepted) {
+      globalState.showNotifier(reply.error ?? 'Proxy selection was superseded');
+      if (reply.status != 'rejected' || reply.revision != request['revision']) {
+        unawaited(updateGroups());
+        return;
       }
+    }
+    // A rejection for the current group can still confirm the earlier choice
+    // when a newer intent arrived while the earlier response was in flight.
+    ++_groupsRefresh;
+    final groups = _ref.read(groupsProvider);
+    _ref.read(groupsProvider.notifier).value = [
+      for (final item in groups)
+        item.name == group
+            ? item.copyWith(now: reply.current, fixed: reply.selected)
+            : item,
+    ];
+    _ref.read(profilesProvider.notifier).updateProfile(
+        profile,
+        (value) => value.copyWith(
+            selectedMap: {...value.selectedMap, group: reply.selected}));
+    try {
+      if (!await preferences.saveConfig(globalState.config)) {
+        globalState.showNotifier('Could not save proxy selection');
+      }
+    } catch (_) {
+      globalState.showNotifier('Could not save proxy selection');
+    }
+    final lib = clashLib;
+    if (lib != null && reply.snapshotKey.isNotEmpty) {
+      await _queueColdStartWrite(() async {
+        final saved = await lib.saveProxySelection(
+          profile: profile,
+          snapshotKey: reply.snapshotKey,
+          group: group,
+          selected: reply.selected,
+        );
+        if (!saved) {
+          globalState.showNotifier(
+              'Could not save the proxy selection for autonomous start');
+        }
+      });
+    }
+    if (reply.cleanup == 'close-failed') {
+      globalState.showNotifier(
+          'Proxy changed, but some connections could not be closed');
+    }
+    if (reply.routeChanged) addCheckIpNumDebounce();
+    unawaited(updateGroups());
+  }
+
+  Future<void> _recoverProxySwitches() async {
+    final current = _ref.read(currentProfileIdProvider);
+    final pending = _unresolvedProxySwitches.entries
+        .where((entry) => entry.key.$1 == current)
+        .toList();
+    for (final entry in pending) {
+      final (profile, group) = entry.key;
+      final value = entry.value;
+      final result =
+          await clashCore.proxySwitch({...value.request, 'query': true});
+      await _finishProxySwitch(
+          profile, group, value.intent, value.request, result);
     }
   }
 
@@ -1923,7 +2058,7 @@ class AppController {
 
   Future<void> _persistColdStartParams(
       SetupParams applied, bool Function() stillSelected,
-      {String? operationId, CoreState? state}) async {
+      {String? operationId, String? snapshotKey, CoreState? state}) async {
     final lib = clashLib;
     if (lib == null) return;
     try {
@@ -1936,10 +2071,25 @@ class AppController {
           }
           return;
         }
+        var snapshot = applied;
+        if (snapshotKey != null && applied.profileId != null) {
+          final live = await clashCore.proxySwitch({
+            'query': true,
+            'profile-id': applied.profileId,
+          });
+          if (live?.snapshotKey != snapshotKey || !stillSelected()) {
+            throw const _ProfileCompatibilityCheckSuperseded();
+          }
+          if (live != null) {
+            snapshot = applied.copyWith(
+                selectedMap: {...applied.selectedMap, ...live.selections});
+          }
+        }
         final saved = await lib.saveParamsForColdStart(
           operationId: operationId,
+          snapshotKey: snapshotKey,
           initParams: InitParams(homeDir: homeDir, version: version),
-          setupParams: applied,
+          setupParams: snapshot,
           state: state ?? globalState.getCoreState(),
         );
         if (!saved) throw StateError("Could not save autonomous configuration");
@@ -2069,6 +2219,7 @@ class AppController {
     if (_statusOpInFlight) return;
     final known = await globalState.updateStartTime();
     if (!known) return;
+    _recoverProxySwitchesSoon();
     final running = globalState.isStart;
     await StatusBarManager.updateIcon(isConnected: running);
     if (running) {
@@ -2331,21 +2482,6 @@ class AppController {
 
   Future<void> updateStart() =>
       updateStatus(!_ref.read(runTimeProvider.notifier).isStart);
-
-  void updateCurrentSelectedMap(String groupName, String proxyName) {
-    final currentProfile = _ref.read(currentProfileProvider);
-    if (currentProfile != null &&
-        currentProfile.selectedMap[groupName] != proxyName) {
-      final selectedMap = Map<String, String>.from(
-        currentProfile.selectedMap,
-      )..[groupName] = proxyName;
-      _ref.read(profilesProvider.notifier).setProfile(
-            currentProfile.copyWith(
-              selectedMap: selectedMap,
-            ),
-          );
-    }
-  }
 
   void updateCurrentUnfoldSet(Set<String> value) {
     final currentProfile = _ref.read(currentProfileProvider);

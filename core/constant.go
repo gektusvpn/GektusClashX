@@ -23,6 +23,7 @@ type SetupParams struct {
 	androidRoutePlan state.AndroidRoutePlan
 	operationDigest  [32]byte
 	MinCoreVersion   string            `json:"min-core-version,omitempty"`
+	SnapshotKey      string            `json:"snapshot-key,omitempty"`
 	OperationID      string            `json:"operation-id,omitempty"`
 	ProfileID        string            `json:"profile-id,omitempty"`
 	Config           *config.RawConfig `json:"config"`

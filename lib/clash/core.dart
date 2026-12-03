@@ -9,6 +9,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/process_icon.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/models/proxy_switch.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
@@ -94,8 +95,10 @@ class ClashCore {
   Future<String> updateConfig(UpdateParams updateParams) =>
       clashInterface.updateConfig(updateParams);
 
-  Future<String> setupConfig(SetupParams setupParams, {String? operationId}) =>
-      clashInterface.setupConfig(setupParams, operationId: operationId);
+  Future<String> setupConfig(SetupParams setupParams,
+          {String? operationId, String? snapshotKey}) =>
+      clashInterface.setupConfig(setupParams,
+          operationId: operationId, snapshotKey: snapshotKey);
 
   Future<String> getAppliedSetup({String? profileId}) =>
       clashInterface.getAppliedSetup(profileId: profileId);
@@ -152,8 +155,14 @@ class ClashCore {
         .toList();
   }
 
-  FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams) async =>
-      await clashInterface.changeProxy(changeProxyParams);
+  Future<ProxySwitchResult?> proxySwitch(Map<String, Object?> request) async {
+    try {
+      return ProxySwitchResult.decode(
+          await clashInterface.proxySwitch(request));
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<List<Connection>> getConnections() async {
     final res = await clashInterface.getConnections();
@@ -184,13 +193,9 @@ class ClashCore {
     clashInterface.closeConnection(id);
   }
 
-  void closeConnections() {
-    clashInterface.closeConnections();
-  }
+  Future<bool> closeConnections() async => clashInterface.closeConnections();
 
-  void resetConnections() {
-    clashInterface.resetConnections();
-  }
+  Future<bool> resetConnections() async => clashInterface.resetConnections();
 
   Future<List<ExternalProvider>> getExternalProviders() async {
     final externalProvidersRawString =

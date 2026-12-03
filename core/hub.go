@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/common/observable"
@@ -176,6 +175,7 @@ func handleStopListener() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
 	cancelPendingSetup()
+	switchRevision++
 	isRunning = false
 	// Keep health-check forwarder running so proxy pings stay fresh in the UI
 	// while the VPN is off. It is torn down only on full shutdown.
@@ -199,6 +199,7 @@ func handleShutdown() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
 	cancelPendingSetup()
+	switchRevision++
 	stopHealthCheckForwarder()
 	stopRequestForwarder()
 	// Tear down the log subscription too: handleStartLog's subscription and pump
@@ -214,6 +215,9 @@ func handleShutdown() bool {
 	isRunning = false
 	tunUp.Store(false)
 	currentConfig = nil
+	liveSelectorPicks = make(map[string]string)
+	switchSelections = make(map[string]uint64)
+	switchSnapshot = ""
 	appliedOperation = ""
 	rejectedOperation = ""
 	currentPickProfile = pickProfile{}
@@ -569,58 +573,31 @@ func handleGetProxies() interface{} {
 	return proxiesWithDescriptions()
 }
 
-func handleChangeProxy(data string, fn func(string string)) {
+func handleChangeProxy(data string, fn func(string)) {
 	go func() {
-		var params = &ChangeProxyParams{}
-		err := json.Unmarshal([]byte(data), params)
-		if err != nil {
-			fn(err.Error())
+		var params ChangeProxyParams
+		if err := json.Unmarshal([]byte(data), &params); err != nil {
+			fn("invalid proxy selection")
 			return
 		}
 		if params.GroupName == nil || params.ProxyName == nil {
 			fn("missing group-name or proxy-name")
 			return
 		}
-		groupName := *params.GroupName
-		proxyName := *params.ProxyName
-
-		// Hold runLock only across the proxy lookup + selector mutation, then
-		// release it BEFORE invoking fn (a JNI upcall): calling into the JVM while
-		// holding runLock risks a re-entrant deadlock. Acquire and release on this
-		// same goroutine — the old code locked on the caller and unlocked here, a
-		// cross-goroutine handoff.
 		runLock.Lock()
-		proxies := proxiesWithProviders()
-		group, ok := proxies[groupName]
-		if !ok {
-			runLock.Unlock()
-			fn("Not found group")
-			return
+		request := proxySwitchRequest{
+			Operation: fmt.Sprintf("legacy:%d", legacySwitchID.Add(1)),
+			Group:     *params.GroupName, Target: *params.ProxyName,
+			Profile: currentPickProfile.id, Expect: liveProxySwitchRevision(),
 		}
-		adapterProxy, ok := group.(*adapter.Proxy)
-		if !ok {
-			runLock.Unlock()
-			fn("Group is not a proxy adapter")
-			return
-		}
-		selector, ok := adapterProxy.ProxyAdapter.(outboundgroup.SelectAble)
-		if !ok {
-			runLock.Unlock()
-			fn("Group is not selectable")
-			return
-		}
-		if proxyName == "" {
-			selector.ForceSet(proxyName)
+		result := runProxySwitch(request)
+		if result.Status == "accepted" {
+			fn("")
+		} else if result.Error != "" {
+			fn(result.Error)
 		} else {
-			err = selector.Set(proxyName)
+			fn("proxy selection unavailable")
 		}
-		runLock.Unlock()
-		if err != nil {
-			fn(err.Error())
-			return
-		}
-
-		fn("")
 	}()
 }
 
@@ -736,16 +713,9 @@ func handleGetConnections() string {
 
 func handleCloseConnections() bool {
 	runLock.Lock()
-	defer runLock.Unlock()
-	closeConnections()
-	return true
-}
-
-func closeConnections() {
-	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
-		_ = c.Close()
-		return true
-	})
+	trackers := takeTrackedConnections()
+	runLock.Unlock()
+	return closeTrackedConnections(trackers)
 }
 
 func handleResetConnections() bool {

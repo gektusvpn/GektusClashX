@@ -2466,6 +2466,7 @@ mixin _$Group {
   GroupType get type => throw _privateConstructorUsedError;
   List<Proxy> get all => throw _privateConstructorUsedError;
   String? get now => throw _privateConstructorUsedError;
+  String? get fixed => throw _privateConstructorUsedError;
   bool? get hidden => throw _privateConstructorUsedError;
   String? get testUrl => throw _privateConstructorUsedError;
   String get icon => throw _privateConstructorUsedError;
@@ -2489,6 +2490,7 @@ abstract class $GroupCopyWith<$Res> {
       {GroupType type,
       List<Proxy> all,
       String? now,
+      String? fixed,
       bool? hidden,
       String? testUrl,
       String icon,
@@ -2513,6 +2515,7 @@ class _$GroupCopyWithImpl<$Res, $Val extends Group>
     Object? type = null,
     Object? all = null,
     Object? now = freezed,
+    Object? fixed = freezed,
     Object? hidden = freezed,
     Object? testUrl = freezed,
     Object? icon = null,
@@ -2530,6 +2533,10 @@ class _$GroupCopyWithImpl<$Res, $Val extends Group>
       now: freezed == now
           ? _value.now
           : now // ignore: cast_nullable_to_non_nullable
+              as String?,
+      fixed: freezed == fixed
+          ? _value.fixed
+          : fixed // ignore: cast_nullable_to_non_nullable
               as String?,
       hidden: freezed == hidden
           ? _value.hidden
@@ -2562,6 +2569,7 @@ abstract class _$$GroupImplCopyWith<$Res> implements $GroupCopyWith<$Res> {
       {GroupType type,
       List<Proxy> all,
       String? now,
+      String? fixed,
       bool? hidden,
       String? testUrl,
       String icon,
@@ -2584,6 +2592,7 @@ class __$$GroupImplCopyWithImpl<$Res>
     Object? type = null,
     Object? all = null,
     Object? now = freezed,
+    Object? fixed = freezed,
     Object? hidden = freezed,
     Object? testUrl = freezed,
     Object? icon = null,
@@ -2601,6 +2610,10 @@ class __$$GroupImplCopyWithImpl<$Res>
       now: freezed == now
           ? _value.now
           : now // ignore: cast_nullable_to_non_nullable
+              as String?,
+      fixed: freezed == fixed
+          ? _value.fixed
+          : fixed // ignore: cast_nullable_to_non_nullable
               as String?,
       hidden: freezed == hidden
           ? _value.hidden
@@ -2629,6 +2642,7 @@ class _$GroupImpl implements _Group {
       {required this.type,
       final List<Proxy> all = const [],
       this.now,
+      this.fixed,
       this.hidden,
       this.testUrl,
       this.icon = "",
@@ -2652,6 +2666,8 @@ class _$GroupImpl implements _Group {
   @override
   final String? now;
   @override
+  final String? fixed;
+  @override
   final bool? hidden;
   @override
   final String? testUrl;
@@ -2663,7 +2679,7 @@ class _$GroupImpl implements _Group {
 
   @override
   String toString() {
-    return 'Group(type: $type, all: $all, now: $now, hidden: $hidden, testUrl: $testUrl, icon: $icon, name: $name)';
+    return 'Group(type: $type, all: $all, now: $now, fixed: $fixed, hidden: $hidden, testUrl: $testUrl, icon: $icon, name: $name)';
   }
 
   @override
@@ -2674,6 +2690,7 @@ class _$GroupImpl implements _Group {
             (identical(other.type, type) || other.type == type) &&
             const DeepCollectionEquality().equals(other._all, _all) &&
             (identical(other.now, now) || other.now == now) &&
+            (identical(other.fixed, fixed) || other.fixed == fixed) &&
             (identical(other.hidden, hidden) || other.hidden == hidden) &&
             (identical(other.testUrl, testUrl) || other.testUrl == testUrl) &&
             (identical(other.icon, icon) || other.icon == icon) &&
@@ -2687,6 +2704,7 @@ class _$GroupImpl implements _Group {
       type,
       const DeepCollectionEquality().hash(_all),
       now,
+      fixed,
       hidden,
       testUrl,
       icon,
@@ -2713,6 +2731,7 @@ abstract class _Group implements Group {
       {required final GroupType type,
       final List<Proxy> all,
       final String? now,
+      final String? fixed,
       final bool? hidden,
       final String? testUrl,
       final String icon,
@@ -2726,6 +2745,8 @@ abstract class _Group implements Group {
   List<Proxy> get all;
   @override
   String? get now;
+  @override
+  String? get fixed;
   @override
   bool? get hidden;
   @override

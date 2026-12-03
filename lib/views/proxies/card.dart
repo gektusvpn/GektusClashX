@@ -145,12 +145,7 @@ class ProxyCard extends StatelessWidget {
         true => currentProxyName == proxy.name ? "" : proxy.name,
         false => proxy.name,
       };
-      globalState.appController
-        ..updateCurrentSelectedMap(
-          groupName,
-          nextProxyName,
-        )
-        ..changeProxyDebounce(groupName, nextProxyName);
+      globalState.appController.changeProxyDebounce(groupName, nextProxyName);
       return;
     }
     globalState.showNotifier(

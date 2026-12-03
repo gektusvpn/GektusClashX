@@ -185,8 +185,10 @@ class ApplicationState extends ConsumerState<Application> {
         child: ClashManager(
           child: ConnectivityManager(
             onConnectivityChanged: (results) async {
-              if (!results.contains(ConnectivityResult.vpn)) {
-                clashCore.closeConnections();
+              if (!results.contains(ConnectivityResult.vpn) &&
+                  !await clashCore.closeConnections()) {
+                commonPrint.log(
+                    'Could not confirm connection cleanup after network change');
               }
               globalState.appController.updateLocalIp();
               globalState.appController.addCheckIpNumDebounce();

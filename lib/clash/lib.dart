@@ -408,6 +408,25 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     }
   }
 
+  Future<bool> saveProxySelection({
+    required String profile,
+    required String snapshotKey,
+    required String group,
+    required String selected,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('saveProxySelection', {
+            'profile': profile,
+            'snapshot-key': snapshotKey,
+            'group': group,
+            'selected': selected,
+          }).timeout(const Duration(seconds: 5)) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Persist quickStart-equivalent params so tile/widget/Always-on can
   /// cold-start without Flutter via FlVpnService.coldStart().
   Future<bool> saveParamsForColdStart({
@@ -415,6 +434,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     required SetupParams setupParams,
     required CoreState state,
     String? operationId,
+    String? snapshotKey,
   }) async {
     try {
       return await _channel.invokeMethod<bool>('saveParams', <String, String>{
@@ -422,6 +442,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
             'params': json.encode({
               ...setupParams.toJson(),
               if (operationId != null) 'operation-id': operationId,
+              if (snapshotKey != null) 'snapshot-key': snapshotKey,
             }),
             'state': json.encode(state),
           }).timeout(const Duration(seconds: 15)) ??

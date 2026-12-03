@@ -89,6 +89,16 @@ func handleAction(action *Action, result ActionResult) {
 		result.success(handleGetProxies())
 		return
 	case changeProxyMethod:
+		if fields, ok := action.Data.(map[string]any); ok {
+			data, err := json.Marshal(fields)
+			var request proxySwitchRequest
+			if err != nil || json.Unmarshal(data, &request) != nil {
+				result.success(`{"status":"rejected","error":"Invalid proxy selection request"}`)
+				return
+			}
+			result.success(handleProxySwitch(request))
+			return
+		}
 		data, ok := action.Data.(string)
 		if !ok {
 			result.error("invalid data type")

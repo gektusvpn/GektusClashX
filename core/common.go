@@ -5,6 +5,7 @@ import (
 	"core/state"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"runtime"
 	"strings"
@@ -50,6 +51,7 @@ var (
 
 func init() {
 	route.ProxySelectionLock = &runLock
+	route.ProxySelectionChanged = noteProxySelection
 }
 
 type ExternalProviders []ExternalProvider
@@ -135,6 +137,9 @@ func proxiesWithDescriptions() map[string]interface{} {
 		item := make(map[string]interface{})
 		if err := json.Unmarshal(data, &item); err != nil {
 			continue
+		}
+		if selector, ok := proxy.Adapter().(*outboundgroup.Selector); ok {
+			item["fixed"] = selector.Selected()
 		}
 		proxyDescMu.RLock()
 		desc, hasDesc := proxyDescriptions[name]
@@ -428,6 +433,9 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	}
 	applyStart := time.Now()
 	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
+	if currentPickProfile.id != params.ProfileID {
+		liveSelectorPicks = make(map[string]string)
+	}
 	retireProfileProviders(candidate)
 
 	var required func(cp.Provider) bool
@@ -460,6 +468,12 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	candidate.General.Tun.Enable = tunEnable
 	pendingTunEnable = tunEnable
 	currentConfig = candidate
+	switchRevision++
+	switchSnapshot = params.SnapshotKey
+	if switchSnapshot == "" {
+		switchSnapshot = params.OperationID // Backward-compatible snapshots.
+	}
+	switchSelections = make(map[string]uint64)
 	appliedOperation = params.OperationID
 	rememberSetupOperation(params.OperationID, operationReceipt{params.operationDigest, true})
 	currentPickProfile = nextPickProfile
@@ -480,7 +494,20 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 	route.ReCreateServer(&route.Config{
 		Addr: candidate.Controller.ExternalController,
 	})
-	patchSelectGroup(params.SelectedMap)
+	selections := maps.Clone(params.SelectedMap)
+	if selections == nil {
+		selections = make(map[string]string)
+	}
+	for name, selected := range liveSelectorPicks {
+		// Apply only live changes from this same profile.
+		proxy := candidate.Proxies[name]
+		if proxy == nil || proxy.Type() != constant.Selector {
+			delete(liveSelectorPicks, name)
+			continue
+		}
+		selections[name] = selected
+	}
+	patchSelectGroup(selections)
 	updateListeners()
 
 	// Kick off pings immediately so the UI shows latencies as soon as the
