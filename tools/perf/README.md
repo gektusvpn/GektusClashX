@@ -119,3 +119,28 @@ adb shell rm /data/misc/perfetto-traces/gektus-test.pftrace
 | 4.3 | Сокращение повторной передачи неизменившихся групп и соединений. | Binder-трассы, восстановление IPC, переключение профиля, фон и Android TV. |
 | 4.4 | Измерение начальных и screen-on проб, Kotlin-проб и планировщика health-check. | LTE lazy=false, lazy, Held picks, смена сети и 60 минут автономной работы. |
 | 4.5 | Повторный замер кучи после изменений IPC, сравнение TUN-стеков и оценка GC. | Сопоставимая нагрузка на Pixel и Android TV, пики CPU, память, latency и быстрый старт. |
+
+## Сравнение getProxies на этапе 4.2
+
+Соберите тестовые бинарники контрольной и проверяемой версии с одним
+toolchain и одинаковыми тегами. Для каждого checkout подготовьте собственный
+Go workspace. При сравнении повторной нагрузки используйте один и тот же
+proxy_perf_linux_test.go. Запускайте пары последовательно, чередуя варианты
+в каждом из трёх прогонов и сохраняя сырые логи.
+
+```bash
+GEKTUS_PERF_OUTPUT="$out" "$out/core-perf.test" -test.run '^$' \
+  -test.bench '^BenchmarkPerfProfile' -test.benchmem -test.benchtime=180ms
+GEKTUS_PROXY_REQUESTS=100 "$out/core-perf.test" -test.run '^TestPerfRepeatedProxyResponses$' -test.v
+GEKTUS_PROXY_REQUESTS=1000 "$out/core-perf.test" -test.run '^TestPerfRepeatedProxyResponses$' -test.v
+GEKTUS_PROXY_REQUESTS=100 GEKTUS_PROXY_PROFILE=lte \
+  "$out/core-perf.test" -test.run '^TestPerfRepeatedProxyResponses$' -test.v
+```
+
+Для Linux-серий сравнивайте дельты alloc_B_total, GC cycles и CPU между
+before и after. Снимок settled делается через 5 с без дополнительного GC.
+Для оценки времени блокировки используйте фазу assemble с одним вызывающим:
+она включает захват и освобождение runLock и сборку снимка. Отдельная фаза
+encode-envelope использует готовый снимок. В ответе getProxies JSON передаётся
+через AIDL как части с ACK. Число частей, рассчитанное по размеру JSON, не
+является замером Binder-транзакций на устройстве.

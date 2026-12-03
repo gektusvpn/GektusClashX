@@ -570,7 +570,7 @@ func handleValidateConfig(bytes []byte) string {
 func handleGetProxies() interface{} {
 	runLock.Lock()
 	defer runLock.Unlock()
-	return proxiesWithDescriptions()
+	return proxyViews()
 }
 
 func handleChangeProxy(data string, fn func(string)) {

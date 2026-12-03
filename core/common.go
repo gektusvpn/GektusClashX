@@ -126,32 +126,6 @@ func extractProxyDescriptionsFromRaw(rawConfig *config.RawConfig) {
 	proxyDescMu.Unlock()
 }
 
-// proxiesWithDescriptions injects serverDescription for each proxy in API response.
-func proxiesWithDescriptions() map[string]interface{} {
-	result := make(map[string]interface{})
-	for name, proxy := range proxiesWithProviders() {
-		data, err := json.Marshal(proxy)
-		if err != nil {
-			continue
-		}
-		item := make(map[string]interface{})
-		if err := json.Unmarshal(data, &item); err != nil {
-			continue
-		}
-		if selector, ok := proxy.Adapter().(*outboundgroup.Selector); ok {
-			item["fixed"] = selector.Selected()
-		}
-		proxyDescMu.RLock()
-		desc, hasDesc := proxyDescriptions[name]
-		proxyDescMu.RUnlock()
-		if hasDesc && desc != "" {
-			item["serverDescription"] = desc
-		}
-		result[name] = item
-	}
-	return result
-}
-
 func getExternalProvidersRaw() map[string]cp.Provider {
 	eps := make(map[string]cp.Provider)
 	for n, p := range tunnel.Providers() {
