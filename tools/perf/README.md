@@ -1,0 +1,121 @@
+# Контрольное профилирование 4.1
+
+Контрольный коммит — 72ff50d594481ba828720cbc2dff14780cc6e766. Диагностика Go работает только в тестовом бинарнике Linux с тегом perf_diagnostics. APK для замеров использует контрольные JNI-библиотеки и отдельный ID com.gektus.clashx.debug.perf.
+
+## Linux, Go и JSON
+
+Из корня checkout выполните:
+
+```bash
+root="$PWD"
+out="$root/build/perf"
+mkdir -p "$out"
+cd core
+export GOWORK="$(GOWORK=off go run ./deppatches)"
+cp "$(dirname "$GOWORK")/patch-manifest.txt" "$out/"
+go test -tags=with_gvisor,perf_diagnostics -c -o "$out/core-perf.test" .
+GEKTUS_PERF_OUTPUT="$out" "$out/core-perf.test" -test.run '^$' \
+  -test.bench '^BenchmarkPerf' -test.benchmem -test.benchtime=300ms -test.count=3 \
+  > "$out/bench.log"
+GEKTUS_PERF_DURATION=5m "$out/core-perf.test" -test.run '^TestPerfLTE$' \
+  -test.v -test.timeout=8m > "$out/lte.log"
+GEKTUS_PERF_TRAFFIC=1 "$out/core-perf.test" -test.run '^TestPerfLoopback$' \
+  -test.v -test.timeout=2m > "$out/traffic.log"
+dart "$root/tools/perf/decode.dart" "$out"/proxies-*.json
+```
+
+Измените GEKTUS_PERF_DURATION на 15m, 30m или 60m и добавьте запас в
+-test.timeout. Длинный прогон лучше выполнять отдельно от компиляции.
+В нем идут локальные LTE health-check с ожидаемым HTTP 204 каждые 120 с,
+timeout 2000 мс, lazy: false и интервалом загрузки 3600 с. Бенчмарк крупных
+профилей использует 10–3000 синтетических узлов, Selector, URLTest, Fallback
+и локальный rule-provider на 10 000 доменов. Mihomo отбрасывает пробельный
+тестовый URL, поэтому замер JSON не запускает сетевые пробы. Замер Dart
+включает только jsonDecode на VM хоста. Время Binder, JNI и построения
+Flutter-моделей измеряйте отдельно.
+
+Интенсивное профилирование запускайте отдельно:
+
+```bash
+"$out/core-perf.test" -test.run '^$' \
+  -test.bench '^BenchmarkPerfProfile/mixed=true/proxies=3000/end-to-end-go$' \
+  -test.benchtime=5s -test.cpuprofile="$out/proxy.cpu.pprof" \
+  -test.memprofile="$out/proxy.mem.pprof" -test.mutexprofile="$out/proxy.mutex.pprof" \
+  -test.blockprofile="$out/proxy.block.pprof"
+go tool pprof -top "$out/core-perf.test" "$out/proxy.cpu.pprof"
+go tool pprof -top -inuse_space "$out/core-perf.test" "$out/proxy.mem.pprof"
+go tool pprof -top -alloc_space "$out/core-perf.test" "$out/proxy.mem.pprof"
+```
+
+In-use heap в pprof — срез удерживаемых объектов. Суммарные выделения
+выражены в B/op или alloc_space. Для пика процесса используйте peak RSS
+и динамику снимков. В обычных замерах диагностика сама не вызывает GC.
+FD Linux включают дескриптор чтения каталога текущего процесса.
+
+## Pixel 8 и Android TV
+
+Используйте JNI из контрольной сборки. Gradle init script создаёт
+изолированный debug APK с версией из pubspec.yaml и штатной debug-подписью.
+
+```bash
+(cd android && ./gradlew -I ../tools/perf/isolated-debug.init.gradle :app:assembleDebug)
+# Сверьте ID com.gektus.clashx.debug.perf с помощью aapt dump badging.
+adb install build/app/outputs/apk/debug/app-debug.apk
+export GEKTUS_ANDROID_PACKAGE=com.gektus.clashx.debug.perf
+tools/perf/android-sample.sh build/perf/android/off-dashboard 3 15
+```
+
+Сначала измерьте холодный старт, главное окно, список прокси, свёрнутое и
+закрытое приложение без VPN. На выделенном устройстве повторите с тестовым
+VPN и зафиксируйте 0/5/15/30/60 минут для разных состояний экрана и автономного
+процесса. Каждой фазе назначьте свой каталог. Скрипт не запускает VPN и
+читает только диагностические данные. GEKTUS_BATTERYSTATS=1 включает
+дополнительные доступные показатели. Сопоставляйте CPU по дельтам utime
+и stime из /proc/<pid>/stat, делённым на CLK_TCK и интервал. Окна dumpsys
+cpuinfo могут быть старше текущей фазы. Суммируйте PSS по процессам на
+каждом шаге. Если прошивка включает SwapPss в TOTAL PSS, показывайте также
+размер резидентного PSS.
+
+Для синтетических профилей запустите HTTP fixture и импортируйте URL
+в изолированную копию. Для активного VPN подготовьте локальный TCP,
+UDP и DNS трафик и фиксируйте фактически переданные байты.
+
+```bash
+python3 tools/perf/fixtures.py build/perf/fixtures --serve
+adb reverse tcp:8877 tcp:8877
+# http://127.0.0.1:8877/inline-1000.yaml
+# http://127.0.0.1:8877/mixed-1000.yaml
+# http://127.0.0.1:8877/lte.yaml
+adb reverse --remove tcp:8877
+```
+
+Сравнивайте system, mixed, gVisor и mips на одном устройстве с одинаковыми
+MTU 1500, IP-семейством, профилем, фазой прогрева и нагрузкой. Сравнивайте
+debug с debug и release с release. Отдельный сеанс Android Studio
+Profiler подходит для Java heap. Flutter/Dart heap можно анализировать
+в профильном режиме через DevTools. Эти показатели не складываются с PSS.
+
+Записывайте Perfetto отдельным сеансом. В Trace Processor/UI фильтруйте
+Binder по PID обоих процессов и отличайте запросы, ответы, ACK и системные
+транзакции. Для атрибуции к методу сопоставляйте события с кодами AIDL и
+контролируемыми действиями. Храните системные трассы локально.
+
+```bash
+adb shell perfetto -o /data/misc/perfetto-traces/gektus-test.pftrace \
+  -t 20s sched freq idle binder_driver
+adb pull /data/misc/perfetto-traces/gektus-test.pftrace build/perf/
+adb shell rm /data/misc/perfetto-traces/gektus-test.pftrace
+```
+
+Для энергии измеряйте несколько одинаковых интервалов без USB-зарядки.
+Фиксируйте экран, сеть, сигнал, температуру, WakeLock и пробуждения.
+Краткий замер CPU не позволяет оценить расход батареи.
+
+## Порядок экспериментов
+
+| Этап | Кандидат | Контроль регрессий |
+|---|---|---|
+| 4.2 | Компактное представление списка и однократное кодирование. Кэш карты тестировать отдельно. | Время, байты, аллокации, chunk/ACK на 10–3000 узлах. Порядок, описания, вложенность, fixed, Held picks, обновления providers. |
+| 4.3 | Сокращение повторной передачи неизменившихся групп и соединений. | Binder-трассы, восстановление IPC, переключение профиля, фон и Android TV. |
+| 4.4 | Измерение начальных и screen-on проб, Kotlin-проб и планировщика health-check. | LTE lazy=false, lazy, Held picks, смена сети и 60 минут автономной работы. |
+| 4.5 | Повторный замер кучи после изменений IPC, сравнение TUN-стеков и оценка GC. | Сопоставимая нагрузка на Pixel и Android TV, пики CPU, память, latency и быстрый старт. |

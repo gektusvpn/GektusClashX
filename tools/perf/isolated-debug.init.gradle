@@ -1,0 +1,21 @@
+// Optional diagnostic identity. Apply only to an assembleDebug invocation.
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.pluginManager.withPlugin('com.android.application') {
+        def version = project.rootProject.file('../pubspec.yaml').text =~ /(?m)^version:\s*([^+\s]+)\+(\d+)\s*$/
+        if (!version.find()) throw new GradleException('Missing app version in pubspec.yaml')
+        def versionName = version.group(1)
+        def versionCode = Integer.parseInt(version.group(2))
+        def components = project.extensions.getByName('androidComponents')
+        components.finalizeDsl { android ->
+            android.buildTypes.getByName('debug').applicationIdSuffix = '.debug.perf'
+            android.buildTypes.getByName('debug').manifestPlaceholders['appLabel'] = 'GektusClashX Perf'
+        }
+        components.onVariants(components.selector().withBuildType('debug')) { variant ->
+            variant.outputs.each { output ->
+                output.versionName.set(versionName)
+                output.versionCode.set(versionCode)
+            }
+        }
+    }
+}
