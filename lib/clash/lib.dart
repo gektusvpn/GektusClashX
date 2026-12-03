@@ -6,6 +6,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import 'interface.dart';
 
@@ -41,6 +42,12 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           .timeout(const Duration(seconds: 15));
       _crashCount = 0;
       if (!_initCompleter.isCompleted) _initCompleter.complete(true);
+      // The native ACK follows event-listener registration. Replaying cached
+      // delays before this point can target the old Binder listener.
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle == null || lifecycle == AppLifecycleState.resumed) {
+        unawaited(setUiActive(true));
+      }
     } catch (e) {
       commonPrint.log('ClashLib init failed: $e');
       if (!_initCompleter.isCompleted) _initCompleter.complete(false);

@@ -35,7 +35,7 @@ mixin ClashInterface {
 
   Future<void> cancelSetup(String operationId);
 
-  FutureOr<Map> getProxies();
+  FutureOr<Map> getProxies({required String? snapshot});
 
   FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams);
 
@@ -295,8 +295,9 @@ abstract class ClashHandlerInterface with ClashInterface {
       );
 
   @override
-  Future<Map> getProxies() => invoke<Map>(
+  Future<Map> getProxies({required String? snapshot}) => invoke<Map>(
         method: ActionMethod.getProxies,
+        data: {'if-snapshot': snapshot},
         timeout: const Duration(seconds: 5),
       );
 

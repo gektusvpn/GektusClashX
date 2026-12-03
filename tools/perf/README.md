@@ -144,3 +144,25 @@ before и after. Снимок settled делается через 5 с без д
 encode-envelope использует готовый снимок. В ответе getProxies JSON передаётся
 через AIDL как части с ACK. Число частей, рассчитанное по размеру JSON, не
 является замером Binder-транзакций на устройстве.
+
+## Условный getProxies на этапе 4.3
+
+Пересоберите тестовый бинарник описанной выше командой. В каждом из трёх
+запусков сравните baseline (старый GetProxies), full, unchanged и стоимость
+SHA-256 на одних данных. Для устройства используйте только изолированный APK.
+
+```bash
+GEKTUS_PERF_OUTPUT="$out" "$out/core-perf.test" -test.run '^$' \
+  -test.bench '^(BenchmarkPerfConditionalProxyIPC|BenchmarkPerfConnectionsIPC)' \
+  -test.benchmem -test.benchtime=160ms
+"$out/core-perf.test" -test.run '^TestPerfProxySnapshotStability$' -test.v
+GEKTUS_PROXY_IPC_COUNT=1000 GEKTUS_PROXY_IPC_LEGACY=1 \
+  "$out/core-perf.test" -test.run '^TestPerfConditionalProxySeries$' -test.v
+GEKTUS_PROXY_IPC_COUNT=1000 GEKTUS_PROXY_IPC_LEGACY=0 \
+  "$out/core-perf.test" -test.run '^TestPerfConditionalProxySeries$' -test.v
+```
+
+Повторите серии с 100 запросами. Фаза before/after включает первый полный
+ответ. Для сравнения Dart decode передайте JSON-файлы трёх вариантов в
+decode.dart. Размер и число частей рассчитываются по JSON, без заголовков
+Parcel и накладных расходов IPC; время из этих тестов относится к Linux.

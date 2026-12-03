@@ -72,6 +72,7 @@ class _ClashContainerState extends ConsumerState<ClashManager>
     debouncer.call(
       FunctionTag.updateDelay,
       () async {
+        appController.refreshProxyDelayOrder();
         appController.updateGroupsDebounce();
       },
       duration: const Duration(milliseconds: 5000),

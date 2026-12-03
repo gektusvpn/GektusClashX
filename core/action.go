@@ -22,8 +22,10 @@ type ActionResult struct {
 }
 
 func (result ActionResult) Json() ([]byte, error) {
-	data, err := json.Marshal(result)
-	return data, err
+	if reply, ok := result.Data.(proxySnapshotReply); ok && len(reply.proxies) != 0 {
+		return encodeFullProxySnapshot(result, reply)
+	}
+	return json.Marshal(result)
 }
 
 func (result ActionResult) success(data interface{}) {
@@ -86,6 +88,16 @@ func handleAction(action *Action, result ActionResult) {
 		result.success(handleSetupConfig(data))
 		return
 	case getProxiesMethod:
+		if request, ok := action.Data.(map[string]any); ok {
+			previous, _ := request["if-snapshot"].(string)
+			reply, err := readProxySnapshot(previous)
+			if err != nil {
+				result.error("cannot encode proxy snapshot")
+				return
+			}
+			result.success(reply)
+			return
+		}
 		result.success(handleGetProxies())
 		return
 	case changeProxyMethod:

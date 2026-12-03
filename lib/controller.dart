@@ -26,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
 import 'common/profile_candidate.dart';
+import 'common/proxy_snapshot.dart';
 import 'common/proxy_switch_intents.dart';
 import 'common/startup_diagnostics.dart';
 import 'models/models.dart';
@@ -1292,6 +1293,9 @@ class AppController {
   }
 
   Future<void> handleChangeProfile() async {
+    ++_groupsRefresh;
+    _proxyListReceipt = null;
+    _delayOrderDirty = false;
     _ref.read(delayDataSourceProvider.notifier).value = {};
 
     final currentProfileId = _ref.read(currentProfileIdProvider);
@@ -1427,29 +1431,52 @@ class AppController {
     return result;
   }
 
-  Future<void> updateGroups() async {
-    final refresh = ++_groupsRefresh;
-    final profile = _ref.read(currentProfileIdProvider);
-    try {
-      final newGroups = await retry(
-        task: () async => clashCore.getProxiesGroups(),
-        retryIf: (res) => res.isEmpty,
+  ProxyListReceipt? _proxyListReceipt;
+
+  ProxyListContext get _proxyListContext => (
+        profile: _ref.read(currentProfileIdProvider),
+        globalOverride: globalState.globalOverrideEnabled.value,
+        declaredGroups: globalState.proxyGroupOrder.value,
+        globalMembers: globalState.globalGroupOrder.value,
       );
 
-      if (refresh != _groupsRefresh ||
-          _ref.read(currentProfileIdProvider) != profile) {
+  Future<void> updateGroups() async {
+    final refresh = ++_groupsRefresh;
+    final context = _proxyListContext;
+    final snapshot =
+        _proxyListReceipt?.tokenFor(context, _ref.read(groupsProvider));
+    if (snapshot == null) _proxyListReceipt = null;
+    try {
+      final reply = await retry(
+        task: () => clashCore.getProxiesGroups(snapshot: snapshot),
+        retryIf: (res) => res.groups?.isEmpty == true,
+      );
+
+      if (refresh != _groupsRefresh || _proxyListContext != context) return;
+      final newGroups = reply.groups;
+      if (newGroups == null) {
+        if (_proxyListReceipt?.tokenFor(context, _ref.read(groupsProvider)) !=
+            snapshot) {
+          updateGroupsDebounce();
+        } else {
+          _recoverProxySwitchesSoon();
+        }
         return;
       }
-      if (newGroups.isNotEmpty) {
-        _ref.read(groupsProvider.notifier).value =
-            _applyGlobalGroupOverride(newGroups);
-        _ref.read(versionProvider.notifier).value =
-            _ref.read(versionProvider) + 1;
-        _recoverProxySwitchesSoon();
-      } else {
+      if (newGroups.isEmpty) {
         commonPrint
             .log("updateGroups: received empty groups, keeping old state");
+        return;
       }
+      _ref.read(groupsProvider.notifier).value =
+          _applyGlobalGroupOverride(newGroups);
+      final token = reply.snapshot;
+      _proxyListReceipt = token == null
+          ? null
+          : ProxyListReceipt(token, context, _ref.read(groupsProvider));
+      _ref.read(versionProvider.notifier).value =
+          _ref.read(versionProvider) + 1;
+      _recoverProxySwitchesSoon();
     } catch (e) {
       commonPrint.log("updateGroups error: $e, keeping old groups");
     }
@@ -1519,6 +1546,7 @@ class AppController {
     // A rejection for the current group can still confirm the earlier choice
     // when a newer intent arrived while the earlier response was in flight.
     ++_groupsRefresh;
+    _proxyListReceipt = null;
     final groups = _ref.read(groupsProvider);
     _ref.read(groupsProvider.notifier).value = [
       for (final item in groups)
@@ -2237,8 +2265,24 @@ class AppController {
     }
   }
 
+  bool _delayOrderDirty = false;
+
   void setDelay(Delay delay) {
+    if (_ref.read(delayDataSourceProvider)[delay.url]?[delay.name] ==
+        delay.value) {
+      return;
+    }
     _ref.read(delayDataSourceProvider.notifier).setDelay(delay);
+    _delayOrderDirty = true;
+  }
+
+  void refreshProxyDelayOrder() {
+    if (!_delayOrderDirty) return;
+    _delayOrderDirty = false;
+    if (_ref.read(proxiesStyleSettingProvider).sortType ==
+        ProxiesSortType.delay) {
+      addSortNum();
+    }
   }
 
   void toPage(PageLabel pageLabel) {

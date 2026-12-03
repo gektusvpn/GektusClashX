@@ -34,16 +34,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isAndroid) {
-      // Assert foreground cadence as soon as the UI mounts. A headless cold-start
-      // leaves the core in background mode (uiActive=false, set by FlVpnService),
-      // and the initial 'resumed' is a state — not always a lifecycle *event* — on a
-      // fresh launch, so relying on didChangeAppLifecycleState alone could strand the
-      // UI in background cadence (no request forwarder, slow pings).
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        clashCore.setUiActive(true);
-      });
-    }
     ref.listenManual(layoutChangeProvider, (prev, next) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (prev != next) {
@@ -152,7 +142,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         // arriving (only the polled traffic survives). All idempotent and mirror what
         // the cold-start path already does.
         clashLib?.reconnectIfNeeded();
-        clashCore.setUiActive(true);
         // Re-subscribe the log stream: the log subscriber lives in :remote and is gone
         // after a recycle, and nothing else re-issues it on resume. Gated on openLogs.
         if (globalState.config.appSetting.openLogs) {

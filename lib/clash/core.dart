@@ -7,6 +7,7 @@ import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/process_icon.dart';
+import 'package:gektusclashx/common/proxy_snapshot.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/models/proxy_switch.dart';
@@ -106,9 +107,14 @@ class ClashCore {
   Future<void> cancelSetup(String operationId) =>
       clashInterface.cancelSetup(operationId);
 
-  Future<List<Group>> getProxiesGroups() async {
-    final proxies = await clashInterface.getProxies();
-    if (proxies.isEmpty) return [];
+  Future<({String? snapshot, List<Group>? groups})> getProxiesGroups({
+    required String? snapshot,
+  }) async {
+    final reply = await clashInterface.getProxies(snapshot: snapshot);
+    return decodeProxyListReply(reply, snapshot, _buildProxyGroups);
+  }
+
+  List<Group> _buildProxyGroups(Map proxies) {
     bool isGroup(dynamic name) =>
         GroupTypeExtension.valueList.contains((proxies[name] ?? {})['type']);
     // Groups reachable through GLOBAL.all, keeping GLOBAL's own ordering.
@@ -148,11 +154,7 @@ class ClashCore {
           .toList();
       return group;
     }).toList();
-    return groupsRaw
-        .map(
-          (e) => Group.fromJson(Map<String, dynamic>.from(e)),
-        )
-        .toList();
+    return groupsRaw.map(Group.fromJson).toList(growable: false);
   }
 
   Future<ProxySwitchResult?> proxySwitch(Map<String, Object?> request) async {
