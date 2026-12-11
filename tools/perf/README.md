@@ -332,3 +332,49 @@ MemTotal/MemAvailable, SwapTotal/SwapFree, ZRAM если данные досту
 Повторите с закрытым интерфейсом и с выключенным экраном. Проверьте
 длительные соединения, восстановление после изменения сети и 65 минут для
 часового обновления LTE. Linux loopback-замеры не характеризуют эти стеки.
+
+## Упаковка Android на этапе 4.6
+
+Готовьте JNI всех трёх ABI одним набором Go, NDK и патчей. Используйте
+чистую копию исходников, одинаковые `--dart-define`, `--build-name` и
+`--build-number` для сопоставимых артефактов. В рабочем релизном процессе
+Flutter сам пересоздаёт Java registrant для release. Сборка release с
+`--no-pub` после debug/profile может оставить ссылку на integration_test.
+
+```bash
+flutter build apk --release
+# Сохраните app-release.apk отдельно перед следующей сборкой.
+ORG_GRADLE_PROJECT_gektusStandaloneAbiVersion=true \
+  flutter build apk --release --split-per-abi
+flutter build appbundle --release
+```
+
+Флаг задаёт сплитам прямой раздачи тот же versionCode, что и универсальному
+APK с теми же аргументами видимой версии. У штатного Flutter есть ABI
+смещения +1000/+2000/+4000, которые могут блокировать смену варианта через
+установку универсального APK. Флаг применяется только к release split APK.
+Для обновления приложения дополнительно нужны одинаковые applicationId
+и сертификат. Сравнивайте versionCode и сертификат реальных артефактов
+перед распространением. AAB сохраняет отдельный сценарий сборки.
+
+Для прямой загрузки сохраняйте GektusClashX-android-universal.apk и
+предлагайте GektusClashX-android-{arm64-v8a,armeabi-v7a,x86_64}.apk как
+отдельные варианты. Уточняйте ABI Android, например через getprop
+ro.product.cpu.abilist. AAB подходит для генерации оптимальных пакетов
+магазином или bundletool. Встроенный обновлятор продолжает выбирать
+универсальное имя.
+
+```bash
+python3 tools/perf/apk-inspect.py --release path/to/release.apk
+"$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" -c -P 16 4 path/to/release.apk
+"$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose path/to/release.apk
+"$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging path/to/release.apk
+```
+
+Отчёт разделяет сжатое содержимое, заголовки ZIP, локальные extra fields,
+промежутки без записей, центральный каталог и APK Signing Block. Для ELF
+сохраняются параметры PT_LOAD каждой библиотеки. Сжатые нативные файлы
+извлекаются при установке. Для 16 КиБ проверяйте ELF отдельно от zipalign.
+Установочный размер, Go heap и PSS измеряйте независимо от размера APK.
+Собирайте локальные тестовые артефакты с отдельным applicationId и
+тестовым ключом. Храните production signing в существующем процессе.
