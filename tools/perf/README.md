@@ -228,3 +228,107 @@ idle на выделенном устройстве. Для сетевого э�
 Сопоставляйте Binder и JNI отдельно. Снимок dumpsys сам по себе не считает
 обращения по методам или JNI callbacks. На Android TV фиксируйте отдельно
 состояния дисплея, интерактивности и режима ожидания.
+
+## Память и GC на этапе 4.5
+
+Матрица запускается в отдельных Linux-процессах. Production-настройки
+устанавливаются в initClash. Тест сначала подтверждает исходные off/70
+через runtime/metrics, затем устанавливает параметры эксперимента и
+проверяет их перед каждым снимком. Во всех вариантах сохранены штатные
+принудительные GC на имеющихся путях применения конфигурации.
+
+```bash
+root="$PWD"
+out="$root/build/perf-memory"
+mkdir -p "$out"
+(
+  cd core
+  export GOWORK="$(GOWORK=off go run ./deppatches)"
+  go test -tags=with_gvisor,perf_diagnostics -c -o "$out/core-memory.test" .
+)
+GOMAXPROCS=4 tools/perf/gc-matrix.sh "$out/core-memory.test" "$out" screen
+GOMAXPROCS=4 tools/perf/gc-matrix.sh "$out/core-memory.test" "$out" paired
+python3 tools/perf/gc-summary.py "$out" screen > "$out/screen-summary.tsv"
+python3 tools/perf/gc-summary.py "$out" paired > "$out/paired-summary.tsv"
+GOMAXPROCS=4 tools/perf/gc-matrix.sh "$out/core-memory.test" "$out" profiles
+GEKTUS_MEMORY_LIFECYCLE=1 GEKTUS_MEMORY_PROFILE_PREFIX="$out/retention" \
+  "$out/core-memory.test" -test.run '^TestPerfMemoryResourceLifecycle$' -test.v
+```
+
+Первый проход покрывает все семь политик и пять профилей. Парный проход
+чередует порядок baseline/A/E/B и выполняет по три повтора для small, MRS
+и GEO. В каждом парном прогоне делаются 400 запросов снимка, 10 применений
+профиля и фиксированная серия TCP/UDP/DNS. В нагрузке четыре клиента,
+всего 32 TCP-соединения, 8192 обмена TCP и UDP и 512 DNS-запросов.
+При сравнении закрепляйте бинарники за одинаковыми ядрами и записывайте
+GOMAXPROCS. Go heap и GOMEMLIMIT не учитывают всю память процесса.
+В логах go_limited_B означает Sys за вычетом HeapReleased. Для пика RSS
+в сводке берётся максимум rusage и прочитанных снимков RSS.
+
+GEO-heavy использует пять реально совпадающих GEOSITE-категорий по
+70 000 записей и 32 768 GEOIP-записей. MRS-heavy добавляет два доменных
+набора по 100 000 записей. Парный большой GEO-профиль включает те же MRS
+и дополнительно проверяет lookup в небольшой ASN MMDB. Фикстуры
+генерируются отдельно, чтобы их построение не вошло в метрики.
+Измерения loopback проходят через внутренние пути Mihomo и DNS resolver.
+
+Обычные контрольные серии не вызывают дополнительный GC. Режим profiles
+сохраняет CPU и heap profiles отдельно. Фазы after-explicit-gc используются
+только для изучения достижимости объектов. В тесте восстановления сравните
+goroutine profiles по обе стороны от 30-секундного idle timeout HTTP.
+В Linux учтите временные FD тестового HTTP-сервера; на Android Mihomo
+отключает keep-alive у загрузки ресурсов.
+
+Для контрольного LTE без ускорения интервалов запускайте отдельные процессы.
+
+```bash
+for limit in 70 96; do
+  GEKTUS_MEMORY_GOGC=-1 GEKTUS_MEMORY_LIMIT_MIB="$limit" GEKTUS_PERF_DURATION=5m \
+    "$out/core-memory.test" -test.run '^TestPerfLTE$' -test.v -test.timeout=7m \
+    > "$out/lte-5m-$limit.log"
+done
+```
+
+### Android и Android TV
+
+Из чистой локальной копии с JNI и заголовками контрольной версии запустите
+Flutter pub get и соберите arm64 profile отдельным Gradle init script.
+В локальной копии достаточно записать пути к SDK и версию из pubspec.yaml
+в android/local.properties. Подготовьте Flutter profile engine для целевого
+ABI. Его Maven-артефакты отличаются от debug и release.
+Секреты production signing в локальную копию не переносите.
+
+```bash
+flutter pub get
+(cd android && ./gradlew -I ../tools/perf/isolated-profile.init.gradle \
+  -Ptarget-platform=android-arm64 :app:assembleProfile)
+```
+
+Для 32-битного TV используйте android-arm и соответствующий Flutter engine.
+Проверяйте, что у выбранного ABI есть libapp.so, libflutter.so и libclash.so.
+Контрольный APK имеет ID com.gektus.clashx.profile.perf. Сверьте метаданные,
+подпись и Go Build ID перед установкой. Для будущего Android A/B используйте
+одинаковые Flutter profile, ABI, диагностический код, fixtures и тестовое
+устройство. Сборка с Linux-тегом perf_diagnostics существует как Go-тест.
+Она не добавляет Android IPC или постоянный сбор runtime-метрик в APK.
+
+Для release запускайте `flutter build apk --release` из чистой копии.
+Flutter в этом режиме генерирует registrant без dev-плагинов. Прямой
+Gradle release после profile и Flutter release с `--no-pub` могут взять
+существующий Java registrant со ссылкой на IntegrationTestPlugin, хотя
+в release classpath плагина уже нет.
+
+На выделенном устройстве подтвердите свободное место в /data и системное
+разрешение VPN. Для Android TV дополнительно сохраните API, ABI, ядро,
+MemTotal/MemAvailable, SwapTotal/SwapFree, ZRAM если данные доступны, состояние
+экрана и режим питания. Затем подайте одинаковый локальный поток видео
+или контролируемый TCP, UDP и DNS. Используйте выделенный тестовый профиль.
+Снимайте PSS и SwapPss по PID Flutter и :remote отдельно. Во время серии
+зафиксируйте объём данных, число обменов, ошибки, потерю пакетов и задержки.
+
+Для TUN выберите в тестовом профиле по очереди system, mixed, gvisor и mips
+с MTU 1500 и фиксированными GC, DNS, маршрутами и congestion controller.
+Сначала прогоните IPv4, затем IPv6 и dual stack, если сеть это поддерживает.
+Повторите с закрытым интерфейсом и с выключенным экраном. Проверьте
+длительные соединения, восстановление после изменения сети и 65 минут для
+часового обновления LTE. Linux loopback-замеры не характеризуют эти стеки.

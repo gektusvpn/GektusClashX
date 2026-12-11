@@ -163,11 +163,22 @@ func BenchmarkPerfIdleIPC(b *testing.B) {
 }
 
 func perfReading(start time.Time, status string, counts uint64) {
+	result := perfRuntimeReading(start, status)
+	result["health_requests"] = counts
+	data, _ := json.Marshal(result)
+	fmt.Printf("PERF %s\n", data)
+}
+
+func perfRuntimeReading(start time.Time, status string) map[string]any {
 	samples := []metrics.Sample{
 		{Name: "/gc/gogc:percent"}, {Name: "/gc/gomemlimit:bytes"},
 		{Name: "/gc/heap/live:bytes"}, {Name: "/gc/heap/goal:bytes"},
 		{Name: "/gc/cycles/automatic:gc-cycles"}, {Name: "/gc/cycles/forced:gc-cycles"},
 		{Name: "/cpu/classes/gc/total:cpu-seconds"},
+		{Name: "/cpu/classes/gc/mark/assist:cpu-seconds"},
+		{Name: "/gc/limiter/last-enabled:gc-cycle"},
+		{Name: "/memory/classes/total:bytes"},
+		{Name: "/memory/classes/heap/released:bytes"},
 	}
 	metrics.Read(samples)
 	stats := runtime.MemStats{}
@@ -177,11 +188,13 @@ func perfReading(start time.Time, status string, counts uint64) {
 	fds, _ := os.ReadDir("/proc/self/fd")
 	threads, _ := os.ReadDir("/proc/self/task")
 	result := map[string]any{
-		"elapsed_s": time.Since(start).Seconds(), "state": status, "health_requests": counts,
+		"elapsed_s": time.Since(start).Seconds(), "state": status,
 		"heap_alloc_B": stats.HeapAlloc, "heap_inuse_B": stats.HeapInuse, "heap_sys_B": stats.HeapSys,
 		"heap_idle_B": stats.HeapIdle, "heap_released_B": stats.HeapReleased, "heap_objects": stats.HeapObjects,
 		"alloc_B_total": stats.TotalAlloc, "gc_pause_ns_total": stats.PauseTotalNs,
-		"goroutines": runtime.NumGoroutine(), "fds_observed": len(fds), "threads": len(threads),
+		"stack_inuse_B": stats.StackInuse, "sys_B": stats.Sys,
+		"go_limited_B": stats.Sys - stats.HeapReleased,
+		"goroutines":   runtime.NumGoroutine(), "fds_observed": len(fds), "threads": len(threads),
 		"peak_rss_KiB": proc.Maxrss, "process_cpu_s": float64(proc.Utime.Nano()+proc.Stime.Nano()) / 1e9,
 	}
 	for _, sample := range samples {
@@ -201,8 +214,7 @@ func perfReading(start time.Time, status string, counts uint64) {
 			}
 		}
 	}
-	data, _ := json.Marshal(result)
-	fmt.Printf("PERF %s\n", data)
+	return result
 }
 
 func procLines(path string) []string {
@@ -220,6 +232,12 @@ func TestPerfLTE(t *testing.T) {
 		t.Fatal("invalid GEKTUS_PERF_DURATION")
 	}
 	home := perfInit(t)
+	if os.Getenv("GEKTUS_MEMORY_GOGC") != "" || os.Getenv("GEKTUS_MEMORY_LIMIT_MIB") != "" {
+		gc := memoryInt(t, "GEKTUS_MEMORY_GOGC", -1, -1, 100)
+		limit := memoryInt(t, "GEKTUS_MEMORY_LIMIT_MIB", 70, 70, 128)
+		setMemoryPolicy(gc, limit)
+		measureMemory(t, time.Now(), "lte-policy", gc, limit)
+	}
 	var checks, fetches atomic.Uint64
 	var generation atomic.Uint64
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

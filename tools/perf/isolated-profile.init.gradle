@@ -1,0 +1,23 @@
+// Apply only to the isolated assembleProfile invocation.
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.pluginManager.withPlugin('com.android.application') {
+        def abi = [
+            'android-arm': 'armeabi-v7a',
+            'android-arm64': 'arm64-v8a',
+            'android-x64': 'x86_64',
+        ][project.findProperty('target-platform')?.toString()]
+        if (abi == null) {
+            throw new GradleException('Select a single Flutter ABI with -Ptarget-platform')
+        }
+        def components = project.extensions.getByName('androidComponents')
+        components.finalizeDsl { android ->
+            def profile = android.buildTypes.getByName('profile')
+            profile.applicationIdSuffix = '.profile.perf'
+            profile.manifestPlaceholders['appLabel'] = 'GektusClashX Perf Profile'
+            profile.ndk.abiFilters.clear()
+            profile.ndk.abiFilters.add(abi)
+            profile.signingConfig = android.signingConfigs.getByName('debug')
+        }
+    }
+}
