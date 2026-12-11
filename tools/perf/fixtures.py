@@ -58,10 +58,17 @@ def main():
             },
             "rules": ["RULE-SET,local-rules,REJECT", "MATCH,Select"],
         })
+    write("feed-lte.yaml", {
+        "proxies": [{"name": f"LTE-{suffix}", "type": "direct"} for suffix in ("A", "B")]
+    })
     write("lte.yaml", {
+        "dns": {
+            "enable": True, "nameserver": ["rcode://success"], "fallback": [],
+            "fallback-filter": {"geoip": False},
+        },
         "tun": {"mtu": 1500},
         "proxy-providers": {
-            "lte": {"type": "http", "url": f"{base}/feed-10.yaml", "path": "./providers/lte.yaml",
+            "lte": {"type": "http", "url": f"{base}/feed-lte.yaml", "path": "./providers/lte.yaml",
                     "interval": 3600, "proxy": "DIRECT", "health-check": {
                         "enable": True, "url": f"{base}/generate_204", "interval": 120,
                         "timeout": 2000, "lazy": False, "expected-status": 204,

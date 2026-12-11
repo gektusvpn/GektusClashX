@@ -26,7 +26,12 @@ for ((i=1; i<=count; i++)); do
     adb shell "run-as $pkg sh -c 'grep -E \"^(VmRSS|Threads):\" /proc/$pid/status; cat /proc/$pid/stat; if test -r /proc/$pid/fd; then ls -1 /proc/$pid/fd | wc -l; fi'" > "$dir/same-uid-proc-$pid.txt" 2>&1 </dev/null || true
   done < "$dir/processes.txt"
   adb shell dumpsys cpuinfo | awk -v p="$pkg" 'index($0,p) || /TOTAL|CPU usage from/' > "$dir/cpuinfo.txt"
-  adb shell dumpsys power | awk -v p="$pkg" 'index($0,p) || /Wakefulness=|Display Power:|Wake Locks:|GektusClashX:vpn-tunnel/' > "$dir/power.txt"
+  adb shell dumpsys power | awk '
+    /Wakefulness=|Display Power:/ { print }
+    /^[[:space:]]*Wake Locks: size=/ { inLocks=1; print; next }
+    inLocks && /^[[:space:]]*$/ { inLocks=0 }
+    inLocks && /GektusClashX:vpn-tunnel/ { print }
+  ' > "$dir/power.txt"
   adb shell dumpsys battery | awk '/powered:|temperature:|level:|status:/' > "$dir/battery.txt"
   # Record lifecycle evidence without dumping Intent extras or profile data.
   adb shell dumpsys activity services "$pkg" | awk '/ServiceRecord\{|isForeground=|startRequested=|^\(nothing\)/' > "$dir/services.txt"
