@@ -33,20 +33,21 @@ import (
 )
 
 var (
-	currentConfig          *config.Config
-	appliedOperation       string
-	rejectedOperation      string
-	currentAndroidRoutes   state.AndroidRoutePlan
-	androidRouteRevision   uint64
-	version                atomic.Int32
-	isRunning              = false
-	runLock                sync.Mutex
-	testDelaySem           = semaphore.NewWeighted(50)
-	proxyDescMu            sync.RWMutex
-	proxyDescriptions      = map[string]string{}
-	pendingTunEnable       = false
-	currentTestURL         = "https://www.gstatic.com/generate_204"
-	minHealthCheckInterval = 5 * time.Second
+	currentConfig            *config.Config
+	currentConfigIsBootstrap bool
+	appliedOperation         string
+	rejectedOperation        string
+	currentAndroidRoutes     state.AndroidRoutePlan
+	androidRouteRevision     uint64
+	version                  atomic.Int32
+	isRunning                = false
+	runLock                  sync.Mutex
+	testDelaySem             = semaphore.NewWeighted(50)
+	proxyDescMu              sync.RWMutex
+	proxyDescriptions        = map[string]string{}
+	pendingTunEnable         = false
+	currentTestURL           = "https://www.gstatic.com/generate_204"
+	minHealthCheckInterval   = 5 * time.Second
 )
 
 func init() {
@@ -400,22 +401,22 @@ func parseSetupConfig(params *SetupParams, ipv6 bool) (*config.Config, error) {
 }
 
 // Caller holds runLock and has successfully parsed the candidate.
-func applySetupConfig(params *SetupParams, candidate *config.Config) error {
+func applySetupConfig(params *SetupParams, candidate *config.Config, initial bool) error {
 	tunEnable := candidate.General.Tun.Enable
 	if runtime.GOOS == "android" || !isRunning {
 		candidate.General.Tun.Enable = false
 	}
 	applyStart := time.Now()
 	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
-	if currentPickProfile.id != params.ProfileID {
-		liveSelectorPicks = make(map[string]string)
-	}
-	retireProfileProviders(candidate)
-
 	var required func(cp.Provider) bool
-	if currentConfig == nil {
+	var newCaches []string
+	if initial {
 		resources := requiredProfileResources(params, candidate)
 		if len(resources) != 0 {
+			if err := checkProfileCacheSources(candidate); err != nil {
+				return err
+			}
+			newCaches = missingHTTPCaches(candidate)
 			set := map[any]struct{}{}
 			for _, resource := range resources {
 				set[resource] = struct{}{}
@@ -426,9 +427,20 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 			}
 		}
 	}
+	retireProfileProviders(candidate)
 	if required != nil {
 		if err := executor.ApplyInitialConfig(candidate, true, restoreProviderPicks, required); err != nil {
 			retireProfileProviders(nil)
+			for _, path := range newCaches {
+				if removeErr := os.Remove(path); removeErr != nil && !os.IsNotExist(removeErr) {
+					log.Warnln("[Setup] could not discard a cache from the rejected initial profile")
+				}
+			}
+			// The executor used the candidate's inner tunnel for bootstrap. Put
+			// back the empty configuration before returning control to the app.
+			if currentConfigIsBootstrap && currentConfig != nil {
+				executor.ApplyConfig(currentConfig, true)
+			}
 			return err
 		}
 	} else {
@@ -441,7 +453,11 @@ func applySetupConfig(params *SetupParams, candidate *config.Config) error {
 
 	candidate.General.Tun.Enable = tunEnable
 	pendingTunEnable = tunEnable
+	if currentPickProfile.id != params.ProfileID {
+		liveSelectorPicks = make(map[string]string)
+	}
 	currentConfig = candidate
+	currentConfigIsBootstrap = params.emptyBootstrap
 	switchRevision++
 	switchSnapshot = params.SnapshotKey
 	if switchSnapshot == "" {

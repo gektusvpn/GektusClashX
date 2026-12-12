@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"core/state"
 	"crypto/sha256"
@@ -215,6 +216,7 @@ func handleShutdown() bool {
 	isRunning = false
 	tunUp.Store(false)
 	currentConfig = nil
+	currentConfigIsBootstrap = false
 	liveSelectorPicks = make(map[string]string)
 	switchSelections = make(map[string]uint64)
 	switchSnapshot = ""
@@ -1064,6 +1066,15 @@ func decodeSetupParams(data []byte) (*SetupParams, error) {
 	if len(payload.Config) == 0 || string(payload.Config) == "null" {
 		return nil, fmt.Errorf("setup config is missing")
 	}
+	// Flutter sends an empty object when no profile is selected. Identify that
+	// input before defaults are expanded, without classifying a legacy profile
+	// with no ID (or a rejected operation) as an empty configuration.
+	if params.ProfileID == "" && params.OperationID == "" {
+		var compact bytes.Buffer
+		if json.Compact(&compact, payload.Config) == nil {
+			params.emptyBootstrap = compact.String() == "{}"
+		}
+	}
 	runLock.Lock()
 	params.Config = defaultProfileConfig()
 	runLock.Unlock()
@@ -1156,7 +1167,7 @@ func handleQuickStart(initJSON string, data []byte, stateJSON string) string {
 	}
 	// Publish saved state only after parsing has succeeded. Getters and UI
 	// state changes share runLock with this apply.
-	if err := applySetupConfig(params, candidate); err != nil {
+	if err := applySetupConfig(params, candidate, currentConfig == nil); err != nil {
 		if cold {
 			isInit.Store(false)
 		}

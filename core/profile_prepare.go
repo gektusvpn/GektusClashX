@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -148,7 +149,7 @@ func providerVehicles(cfg *config.Config) []providerCache {
 	return result
 }
 
-func prepareProfileResources(ctx context.Context, resources []profileResource, active, candidate *config.Config) error {
+func checkProfileCacheSources(configs ...*config.Config) error {
 	// Two providers can refer to the same local source. HTTP caches are scoped
 	// by Flutter to a profile and URL. Refuse aliases from raw/legacy snapshots
 	// where an HTTP cache would have two different sources.
@@ -158,7 +159,7 @@ func prepareProfileResources(ctx context.Context, resources []profileResource, a
 		format  string
 	}
 	paths := map[string]source{}
-	for _, cfg := range []*config.Config{active, candidate} {
+	for _, cfg := range configs {
 		for _, cache := range providerVehicles(cfg) {
 			vehicle := cache.vehicle
 			path := filepath.Clean(vehicle.Path())
@@ -173,6 +174,31 @@ func prepareProfileResources(ctx context.Context, resources []profileResource, a
 			}
 			paths[path] = key
 		}
+	}
+	return nil
+}
+
+func missingHTTPCaches(candidate *config.Config) []string {
+	paths := make(map[string]struct{})
+	for _, cache := range providerVehicles(candidate) {
+		if cache.vehicle.Type() != P.HTTP {
+			continue
+		}
+		path := filepath.Clean(cache.vehicle.Path())
+		if _, err := os.Lstat(path); os.IsNotExist(err) {
+			paths[path] = struct{}{}
+		}
+	}
+	result := make([]string, 0, len(paths))
+	for path := range paths {
+		result = append(result, path)
+	}
+	return result
+}
+
+func prepareProfileResources(ctx context.Context, resources []profileResource, active, candidate *config.Config) error {
+	if err := checkProfileCacheSources(active, candidate); err != nil {
+		return err
 	}
 	for _, resource := range resources {
 		if err := ctx.Err(); err != nil {
@@ -229,7 +255,13 @@ func setupConfig(params *SetupParams) (result error) {
 	if err != nil {
 		return err
 	}
-	if currentConfig != nil {
+	// A desktop or Flutter startup with no selected profile installs an
+	// explicit empty config. Only that bootstrap, while it serves no traffic,
+	// can use the same candidate inner tunnel as an autonomous cold start.
+	initial := currentConfig == nil ||
+		(currentConfigIsBootstrap && !isRunning && !tunUp.Load() &&
+			currentConfig.Controller.ExternalController == "")
+	if !initial {
 		resources := requiredProfileResources(params, candidate)
 		if len(resources) != 0 {
 			active := currentConfig
@@ -255,7 +287,7 @@ func setupConfig(params *SetupParams) (result error) {
 			}
 		}
 	}
-	if err := applySetupConfig(params, candidate); err != nil {
+	if err := applySetupConfig(params, candidate, initial); err != nil {
 		return err
 	}
 	notifySetupApplied()
