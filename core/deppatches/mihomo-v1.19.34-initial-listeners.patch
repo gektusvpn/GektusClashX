@@ -1,0 +1,55 @@
+diff --git a/hub/executor/executor.go b/hub/executor/executor.go
+--- a/hub/executor/executor.go
++++ b/hub/executor/executor.go
+@@ -122,7 +122,7 @@
+ 	}
+ 	resolver.SetHosts(cfg.Hosts, useSystemHosts)
+ 	updateGeneral(cfg.General, true)
+-	updateDNS(cfg.DNS, cfg.General.IPv6)
++	dnsService := updateDNS(cfg.DNS, cfg.General.IPv6, required == nil)
+ 	updateNTP(cfg.NTP) // initialize NTP after DNS because an NTP server may be a hostname.
+ 	if required == nil {
+ 		applyListeners(cfg, force)
+@@ -143,6 +143,9 @@
+ 		return err
+ 	}
+ 	if required != nil {
++		if dnsService != nil {
++			startDNSListener(cfg.DNS, dnsService)
++		}
+ 		applyListeners(cfg, force)
+ 	}
+ 	runtime.GC()
+@@ -273,12 +276,12 @@
+ 	}
+ }
+ 
+-func updateDNS(c *config.DNS, generalIPv6 bool) {
++func updateDNS(c *config.DNS, generalIPv6, listen bool) *dns.Service {
+ 	if !c.Enable {
+ 		resolver.SetResolvers(resolver.ResolverSet{})
+ 		resolver.SetDefaultService(nil)
+ 		dns.ReCreateServer("", nil, nil)
+-		return
++		return nil
+ 	}
+ 
+ 	ipv6 := c.IPv6 && generalIPv6
+@@ -326,9 +329,16 @@
+ 	resolver.SetResolvers(resolvers)
+ 	resolver.SetDefaultService(s)
+ 
++	if listen {
++		startDNSListener(c, s)
++	}
++	return s
++}
++
++func startDNSListener(c *config.DNS, service *dns.Service) {
+ 	lc := inbound.NewListenConfig()
+ 	lc.SetRouteMark(c.ListenRoutingMark)
+-	dns.ReCreateServer(c.Listen, lc, s)
++	dns.ReCreateServer(c.Listen, lc, service)
+ }
+ 
+ func updateProxies(proxies map[string]C.Proxy, providers map[string]P.ProxyProvider) {

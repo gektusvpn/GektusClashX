@@ -31,6 +31,7 @@ var pinned = []dependency{
 		"mihomo-v1.19.34-setup-recovery.patch",
 		"mihomo-v1.19.34-selection.patch",
 		"mihomo-v1.19.34-selection-dns.patch",
+		"mihomo-v1.19.34-initial-listeners.patch",
 	}},
 	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=", nil},
 }
