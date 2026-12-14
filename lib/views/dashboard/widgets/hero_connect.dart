@@ -1,22 +1,23 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui show FontFeature;
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/traffic_format.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:gektusclashx/views/profiles/add_profile.dart';
 import 'package:gektusclashx/views/news/news.dart';
+import 'package:gektusclashx/views/profiles/add_profile.dart';
 import 'package:gektusclashx/views/profiles/receive_profile_dialog.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
@@ -26,51 +27,9 @@ import 'package:share_plus/share_plus.dart';
 import 'tv_dashboard.dart';
 
 const _smallButtonHeight = 40.0;
-const _smallButtonIconSize = 20.0;
-const _smallProgressIndicatorSize = 16.0;
+const _smallButtonIconSize = 18.0;
 const _slantedSkew = 0.1;
 const _normalizedSlantedSkew = _slantedSkew / (1 + _slantedSkew);
-
-String _formatBytes(int bytes) {
-  final units = [
-    appLocalizations.byteUnit,
-    appLocalizations.kilobyteUnit,
-    appLocalizations.megabyteUnit,
-    appLocalizations.gigabyteUnit,
-    appLocalizations.terabyteUnit,
-  ];
-  if (bytes <= 0) return '0 ${units.first}';
-  var value = bytes.toDouble();
-  var i = 0;
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024;
-    i++;
-  }
-  return '${value.toStringAsFixed(i == 0 ? 0 : 2)} ${units[i]}';
-}
-
-String? _decodeAnnounce(String? value) {
-  if (value == null) return null;
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) return null;
-  final decoded = _decodeBase64(trimmed);
-  if (decoded == null || decoded.trim().isEmpty) return null;
-  return decoded.trim();
-}
-
-String? _decodeBase64(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
-  var text = value.trim();
-  if (text.startsWith('base64:')) text = text.substring(7).trim();
-  if (text.isEmpty) return null;
-  try {
-    final normalized = base64.normalize(text);
-    final decoded = utf8.decode(base64.decode(normalized)).trim();
-    return decoded.isEmpty ? null : decoded;
-  } catch (_) {
-    return value.trim().isEmpty ? null : value.trim();
-  }
-}
 
 bool _isTrafficLow(int used, int total) =>
     total > 0 && total - used < total * 0.1;
@@ -155,28 +114,19 @@ class HeroConnect extends ConsumerWidget {
     }
 
     final headers = profile.providerHeaders;
-    final serviceName =
-        _decodeBase64(headers['gektusclashx-servicename']) ?? appName;
+    final serviceName = profile.serviceName ?? appName;
     final logoUrl = decodeServiceLogoUrl(headers['gektusclashx-servicelogo']);
     final showAnnounce =
         headers['gektusclashx-announce-show']?.trim().toLowerCase() != 'false';
-    final announce = showAnnounce ? _decodeAnnounce(headers['announce']) : null;
+    final announce =
+        showAnnounce ? decodeProviderText(headers['announce']) : null;
     final sub = profile.subscriptionInfo;
     final hasSub = sub != null && (sub.total > 0 || sub.expire > 0);
-
     final buyPlanUrl = headers['gektusclashx-buyplan'];
     final buyTrafficUrl = headers['gektusclashx-buytraffic'];
-    var showBuyTraffic = false;
-    if (sub != null) {
-      if (buyTrafficUrl != null && buyTrafficUrl.isNotEmpty && sub.total > 0) {
-        final used = sub.upload + sub.download;
-        showBuyTraffic = (sub.total - used) < sub.total * 0.1;
-      }
-    }
     final newsUrl = headers['gektusclashx-news-url']?.trim();
-    final news = newsUrl != null && newsUrl.isNotEmpty
-        ? NewsCard(url: newsUrl, tag: headers['gektusclashx-news-tag'])
-        : null;
+    final hasNews = newsUrl != null && newsUrl.isNotEmpty;
+    final newsTag = headers['gektusclashx-news-tag'];
     final serviceLinks = <_ServiceLink>[
       if (headers['gektusclashx-channel-url']?.trim().isNotEmpty ?? false)
         _ServiceLink(
@@ -204,21 +154,6 @@ class HeroConnect extends ConsumerWidget {
         ),
     ];
 
-    Widget buyTrafficButton() => TVFocusEffect(
-          enabled: isAndroidTV,
-          borderRadius: BorderRadius.circular(24),
-          scrollAlignment: 0.55,
-          child: SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () => unawaited(globalState.openUrl(buyTrafficUrl!)),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(appLocalizations.buyMoreTraffic),
-            ),
-          ),
-        );
-
     if (isAndroidTV) {
       return TVDashboard(
         identity: _ServiceIdentity(
@@ -226,22 +161,32 @@ class HeroConnect extends ConsumerWidget {
           logoUrl: logoUrl,
           isAndroidTV: true,
         ),
-        connection: _ConnectButton(isReady: state.isInit),
+        connection: ref.watch(_showConnectButtonProvider)
+            ? _ConnectButton(isReady: state.isInit)
+            : null,
         subscription: hasSub
             ? _SubscriptionCard(
                 sub: sub,
+                resetDate: profile.trafficRefillDate,
                 isAndroidTV: true,
                 isUpdating: profile.isUpdating,
                 onUpdate: () =>
-                    globalState.appController.updateProfile(profile),
+                    globalState.appController.refreshProfile(profile),
                 buyPlanUrl: buyPlanUrl,
+                buyTrafficUrl: buyTrafficUrl,
                 shareUrl: profile.url,
               )
             : null,
-        news: news,
+        newsBuilder: hasNews
+            ? ({required drawerAtLeft}) => NewsCard(
+                  url: newsUrl,
+                  tag: newsTag,
+                  drawerAtLeft: drawerAtLeft,
+                )
+            : null,
         linksBuilder: serviceLinks.isEmpty
             ? null
-            : ({required bool drawerAtLeft}) => _ServiceLinksCard(
+            : ({required drawerAtLeft}) => _ServiceLinksCard(
                   links: serviceLinks,
                   isAndroidTV: true,
                   drawerAtLeft: drawerAtLeft,
@@ -249,7 +194,6 @@ class HeroConnect extends ConsumerWidget {
         announcement: announce != null && announce.isNotEmpty
             ? _AnnounceBanner(text: announce)
             : null,
-        buyTraffic: showBuyTraffic ? buyTrafficButton() : null,
         update: ValueListenableBuilder<AppUpdateState?>(
           valueListenable: globalState.appController.appUpdateState,
           builder: (context, updateState, _) => updateState == null
@@ -288,16 +232,18 @@ class HeroConnect extends ConsumerWidget {
             const SizedBox(height: 18),
             _SubscriptionCard(
               sub: sub,
+              resetDate: profile.trafficRefillDate,
+              buyTrafficUrl: buyTrafficUrl,
               isAndroidTV: false,
               isUpdating: profile.isUpdating,
-              onUpdate: () => globalState.appController.updateProfile(profile),
+              onUpdate: () => globalState.appController.refreshProfile(profile),
               buyPlanUrl: buyPlanUrl,
               shareUrl: profile.url,
             ),
           ],
-          if (news != null) ...[
+          if (hasNews) ...[
             const SizedBox(height: 12),
-            news,
+            NewsCard(url: newsUrl, tag: newsTag),
           ],
           if (serviceLinks.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -305,10 +251,6 @@ class HeroConnect extends ConsumerWidget {
               links: serviceLinks,
               isAndroidTV: false,
             ),
-          ],
-          if (showBuyTraffic) ...[
-            const SizedBox(height: 12),
-            buyTrafficButton(),
           ],
         ],
       ),
@@ -323,13 +265,15 @@ class HomeActionArea extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(startButtonSelectorStateProvider);
     final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+    final showConnect =
+        state.hasProfile && ref.watch(_showConnectButtonProvider);
     return ValueListenableBuilder<AppUpdateState?>(
       valueListenable: globalState.appController.appUpdateState,
       builder: (context, updateState, _) {
-        if (!state.hasProfile && updateState == null) {
+        if (!showConnect && updateState == null) {
           return const SizedBox.shrink();
         }
-        final opaqueBackgroundTop = state.hasProfile ? 28.0 : 36.0;
+        final opaqueBackgroundTop = showConnect ? 28.0 : 36.0;
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -375,8 +319,8 @@ class HomeActionArea extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (state.hasProfile) _ConnectButton(isReady: state.isInit),
-                  if (state.hasProfile && updateState != null)
+                  if (showConnect) _ConnectButton(isReady: state.isInit),
+                  if (showConnect && updateState != null)
                     const SizedBox(height: 12),
                   if (updateState != null)
                     _AppUpdateBanner(
@@ -594,22 +538,28 @@ class _ExpressiveServiceName extends StatelessWidget {
       );
 }
 
-class _SubscriptionCard extends StatelessWidget {
+class _SubscriptionCard extends ConsumerWidget {
   const _SubscriptionCard({
     required this.sub,
+    required this.resetDate,
     required this.isAndroidTV,
     required this.isUpdating,
     required this.onUpdate,
     required this.buyPlanUrl,
+    required this.buyTrafficUrl,
     required this.shareUrl,
+    this.isWide = false,
   });
 
   final SubscriptionInfo sub;
+  final DateTime? resetDate;
   final bool isAndroidTV;
   final bool isUpdating;
   final VoidCallback? onUpdate;
   final String? buyPlanUrl;
+  final String? buyTrafficUrl;
   final String? shareUrl;
+  final bool isWide;
 
   Future<void> _share(BuildContext context) async {
     final url = shareUrl?.trim();
@@ -633,78 +583,266 @@ class _SubscriptionCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final strings = AppLocalizations.of(context);
     final used = (sub.upload + sub.download).toInt();
     final total = sub.total;
-    final isLifetime = sub.expire <= 0;
-    final trafficProgress = total > 0 ? (used / total).clamp(0.0, 1.0) : null;
-    final amount = total > 0
-        ? '${_formatBytes(used)} / ${_formatBytes(total)}'
-        : appLocalizations.trafficUnlimited;
     final expiration = sub.expire > 0
         ? DateTime.fromMillisecondsSinceEpoch(sub.expire * 1000)
         : null;
-    final isActive = expiration == null || expiration.isAfter(DateTime.now());
-    final expirationText = expiration == null
+    final isLifetime = expiration == null;
+    final trafficProgress = total > 0 ? (used / total).clamp(0.0, 1.0) : null;
+    final locale = Localizations.localeOf(context).toString();
+    final usage = formatTrafficBytes(used, locale, strings);
+    final limit = formatTrafficBytes(total, locale, strings);
+    final limitText = total > 0
+        ? appLocalizations
+            .subscriptionTrafficLimit('${limit.amount} ${limit.unit}')
+        : appLocalizations.trafficUnlimited;
+    final now = DateTime.now();
+    final remaining = expiration?.difference(now);
+    final (expired: isExpired, exhausted: isTrafficExhausted) =
+        ref.watch(_subscriptionLimitsProvider);
+    final reset = resetDate;
+    final today = DateUtils.dateOnly(now);
+    final showRefill = total > 0 &&
+        !isExpired &&
+        reset != null &&
+        !reset.isBefore(today) &&
+        (expiration == null || reset.isBefore(expiration));
+    final refillText = !showRefill
+        ? null
+        : DateUtils.isSameDay(reset, today)
+            ? strings.subscriptionRefillToday
+            : DateUtils.isSameDay(reset, DateUtils.addDaysToDate(today, 1))
+                ? strings.subscriptionRefillTomorrow
+                : strings.subscriptionRefillOn(
+                    DateFormat.MMMMd(locale).format(reset));
+    final isEndingSoon = remaining != null &&
+        remaining > Duration.zero &&
+        remaining <= const Duration(days: 3);
+    late final warningColor = ColorScheme.fromSeed(
+      seedColor: const Color(0xffedaa43).harmonizeWith(colorScheme.primary),
+      brightness: colorScheme.brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+    ).primary;
+    final statusColor = isExpired
+        ? colorScheme.error
+        : isEndingSoon
+            ? warningColor
+            : colorScheme.primary;
+    final progressColor = switch ((isExpired, isTrafficExhausted)) {
+      (true, _) => colorScheme.outline,
+      (_, true) => colorScheme.error,
+      _ => _isTrafficLow(used, total) ? warningColor : colorScheme.primary,
+    };
+    final usageColor = switch ((isExpired, isTrafficExhausted)) {
+      (true, _) => colorScheme.onSurfaceVariant,
+      (_, true) => colorScheme.error,
+      _ => colorScheme.onSurface,
+    };
+    final expirationText = isLifetime
         ? appLocalizations.subscriptionLifetime
-        : DateFormat('dd.MM.yyyy').format(expiration);
-    final canRenew = buyPlanUrl != null && buyPlanUrl!.isNotEmpty;
+        : isExpired
+            ? appLocalizations.subscriptionExpiredStatus
+            : isEndingSoon
+                ? (DateUtils.isSameDay(now, expiration)
+                    ? appLocalizations.subscriptionEndsToday
+                    : appLocalizations.subscriptionDaysLeft(
+                        NumberFormat.decimalPattern(locale)
+                            .format(math.max(1, remaining.inDays))))
+                : appLocalizations.subscriptionUntil(
+                    DateFormat('dd.MM.yyyy').format(expiration));
+    final trafficUrl = buyTrafficUrl?.trim();
+    final canBuyTraffic = !isExpired &&
+        (trafficUrl?.isNotEmpty ?? false) &&
+        _isTrafficLow(used, total);
+    final emphasizeAction = isExpired || (isTrafficExhausted && canBuyTraffic);
+    final actionUrl = canBuyTraffic ? trafficUrl : buyPlanUrl?.trim();
+    final hasAction = actionUrl != null && actionUrl.isNotEmpty;
+    final actionLabel = canBuyTraffic
+        ? appLocalizations.traffic
+        : isLifetime
+            ? appLocalizations.plans
+            : appLocalizations.renew;
+    final actionIcon = Icon(
+      canBuyTraffic ? Icons.add_rounded : Icons.credit_card_rounded,
+      size: _smallButtonIconSize,
+    );
+    final updateLabel = appLocalizations.update;
+    final amountStyle = textTheme.displayMedium!.copyWith(
+      color: usageColor,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.5,
+      fontFeatures: const [ui.FontFeature.tabularFigures()],
+    );
+    final unitStyle = textTheme.titleLarge!.copyWith(
+      color: usageColor,
+      fontWeight: FontWeight.w600,
+    );
+    final limitStyle =
+        textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant);
 
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(isAndroidTV ? 20 : 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        color: colorScheme.surfaceContainerHigh,
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  appLocalizations.subscription,
-                  style: dashboardCardTitleStyle(context),
+          LayoutBuilder(builder: (context, constraints) {
+            // Keep the trailing labels at their natural widths while leaving
+            // room for the title and amount at large text scales.
+            final trailingWidth =
+                constraints.maxWidth - math.min(88.0, constraints.maxWidth / 3);
+            final textDirection = Directionality.of(context);
+            final textScaler = MediaQuery.textScalerOf(context);
+            final textLocale = Localizations.localeOf(context);
+            double measureWidth(String text, TextStyle? style,
+                {double maxWidth = double.infinity}) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: textDirection,
+                textScaler: textScaler,
+                locale: textLocale,
+              );
+              try {
+                painter.layout(maxWidth: maxWidth);
+                return painter.width;
+              } finally {
+                painter.dispose();
+              }
+            }
+
+            const usageGap = 5.0;
+            final limitWidth =
+                measureWidth(limitText, limitStyle, maxWidth: trailingWidth);
+            final usageMaxWidth =
+                math.max(0.0, constraints.maxWidth - 8 - limitWidth);
+            final naturalWidth = measureWidth(usage.amount, amountStyle) +
+                usageGap +
+                measureWidth(usage.unit, amountStyle.merge(unitStyle));
+            final scale = (usageMaxWidth / naturalWidth).clamp(0.0, 1.0);
+            return Column(
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 26),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          appLocalizations.subscription,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: trailingWidth),
+                        child: Container(
+                          padding: isExpired || isEndingSoon
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 3)
+                              : null,
+                          decoration: isExpired || isEndingSoon
+                              ? ShapeDecoration(
+                                  shape: const StadiumBorder(),
+                                  color: Color.alphaBlend(
+                                    statusColor.withValues(alpha: 0.08),
+                                    colorScheme.surfaceContainerHigh,
+                                  ),
+                                )
+                              : null,
+                          child: Text(
+                            expirationText,
+                            textAlign: TextAlign.end,
+                            style: textTheme.labelLarge?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: isActive
-                      ? colorScheme.primary.withValues(alpha: 0.2)
-                      : colorScheme.error.withValues(alpha: 0.2),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: usage.amount,
+                          children: [
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.baseline,
+                              baseline: TextBaseline.alphabetic,
+                              child: SizedBox(width: usageGap * scale),
+                            ),
+                            TextSpan(
+                              text: usage.unit,
+                              style: unitStyle.copyWith(
+                                fontSize: unitStyle.fontSize! * scale,
+                              ),
+                            ),
+                          ],
+                        ),
+                        semanticsLabel: '${usage.amount} ${usage.unit}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: amountStyle.copyWith(
+                          fontSize: amountStyle.fontSize! * scale,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: trailingWidth),
+                      child: Text(
+                        limitText,
+                        textAlign: TextAlign.end,
+                        style: limitStyle,
+                      ),
+                    ),
+                  ],
                 ),
+              ],
+            );
+          }),
+          if (trafficProgress != null) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: trafficProgress,
+              semanticsLabel: appLocalizations.traffic,
+              minHeight: 6,
+              color: progressColor,
+              stopIndicatorColor: progressColor,
+              backgroundColor: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            if (refillText != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  isActive
-                      ? appLocalizations.subscriptionActive
-                      : appLocalizations.subscriptionExpiredStatus,
-                  style: context.textTheme.labelSmall?.copyWith(
-                    color: isActive ? colorScheme.primary : colorScheme.error,
-                    fontWeight: FontWeight.w500,
+                  refillText,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          _SubscriptionMetric(
-            icon: Icons.calendar_today_outlined,
-            label: isLifetime
-                ? appLocalizations.subscriptionValidity
-                : appLocalizations.expiresOn,
-            value: expirationText,
-          ),
-          const SizedBox(height: 12),
-          _SubscriptionMetric(
-            icon: Icons.sync_alt_rounded,
-            label: appLocalizations.traffic,
-            value: amount,
-            progress: trafficProgress,
-          ),
-          const SizedBox(height: 12),
+          ],
+          SizedBox(height: refillText == null ? 20 : 16),
           SizedBox(
             width: double.infinity,
             height: isAndroidTV ? 48 : _smallButtonHeight,
@@ -752,7 +890,7 @@ class _SubscriptionCard extends StatelessWidget {
                   child: Builder(builder: (context) {
                     final updateRadius = isAndroidTV
                         ? BorderRadius.circular(24)
-                        : canRenew
+                        : hasAction
                             ? BorderRadius.circular(8)
                             : const BorderRadius.horizontal(
                                 left: Radius.circular(8),
@@ -773,7 +911,7 @@ class _SubscriptionCard extends StatelessWidget {
                           child: isUpdating
                               ? Center(
                                   child: SizedBox.square(
-                                    dimension: _smallProgressIndicatorSize,
+                                    dimension: 16.0,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: colorScheme.onSurfaceVariant,
@@ -791,7 +929,7 @@ class _SubscriptionCard extends StatelessWidget {
                     return isAndroidTV ? TVDrawerEdge(child: button) : button;
                   }),
                 ),
-                if (canRenew) ...[
+                if (hasAction) ...[
                   SizedBox(width: isAndroidTV ? 8 : 2),
                   Expanded(
                     child: TVFocusEffect(
@@ -809,15 +947,13 @@ class _SubscriptionCard extends StatelessWidget {
                           ),
                         ),
                         onPressed: () =>
-                            unawaited(globalState.openUrl(buyPlanUrl!)),
+                            unawaited(globalState.openUrl(actionUrl)),
                         icon: const Icon(
                           Icons.credit_card_rounded,
                           size: _smallButtonIconSize,
                         ),
                         label: Text(
-                          isLifetime
-                              ? appLocalizations.plans
-                              : appLocalizations.renew,
+                          actionLabel,
                         ),
                       ),
                     ),
@@ -851,77 +987,6 @@ class _SubscriptionCard extends StatelessWidget {
                 ? null
                 : BorderSide(color: context.colorScheme.outlineVariant)),
       );
-}
-
-class _SubscriptionMetric extends StatelessWidget {
-  const _SubscriptionMetric({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.progress,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final double? progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.82),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                label.toUpperCase(),
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: progress,
-              semanticsLabel: '$label: $value',
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-              color: colorScheme.primary,
-              backgroundColor:
-                  colorScheme.onSurfaceVariant.withValues(alpha: 0.14),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class RailConnectionAction extends ConsumerWidget {

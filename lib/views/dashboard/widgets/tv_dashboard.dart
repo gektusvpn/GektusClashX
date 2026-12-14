@@ -6,33 +6,33 @@ class TVDashboard extends StatelessWidget {
   const TVDashboard({
     super.key,
     required this.identity,
-    required this.connection,
+    this.connection,
     this.subscription,
-    this.news,
+    this.newsBuilder,
     this.announcement,
     this.update,
-    this.buyTraffic,
     this.linksBuilder,
   });
 
   final Widget identity;
-  final Widget connection;
+  final Widget? connection;
   final Widget? subscription;
-  final Widget? news;
+  final Widget Function({required bool drawerAtLeft})? newsBuilder;
   final Widget? announcement;
   final Widget? update;
-  final Widget? buyTraffic;
   final Widget Function({required bool drawerAtLeft})? linksBuilder;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth - 40 >= 640;
+          final news = newsBuilder?.call(drawerAtLeft: !wide);
           final linksBesideSubscription = wide && subscription != null;
           final links =
               linksBuilder?.call(drawerAtLeft: !linksBesideSubscription);
-          final connect =
-              TVDrawerEdge(child: SizedBox(width: 268, child: connection));
+          final connect = connection == null
+              ? null
+              : TVDrawerEdge(child: SizedBox(width: 268, child: connection));
           return SingleChildScrollView(
             key: const PageStorageKey('tv-dashboard-scroll'),
             padding: const EdgeInsets.fromLTRB(24, 48, 16, 28),
@@ -43,15 +43,19 @@ class TVDashboard extends StatelessWidget {
                 child: wide
                     ? Row(children: [
                         Expanded(child: identity),
-                        const SizedBox(width: 24),
-                        connect,
+                        if (connect != null) ...[
+                          const SizedBox(width: 24),
+                          connect,
+                        ],
                       ])
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           identity,
-                          const SizedBox(height: 20),
-                          connect,
+                          if (connect != null) ...[
+                            const SizedBox(height: 20),
+                            connect,
+                          ],
                         ],
                       ),
               ),
@@ -69,7 +73,7 @@ class TVDashboard extends StatelessWidget {
                     Expanded(
                         flex: 5,
                         child: Column(children: [
-                          if (news != null) news!,
+                          if (news != null) news,
                           if (news != null && links != null)
                             const SizedBox(height: 20),
                           if (links != null) links,
@@ -80,12 +84,9 @@ class TVDashboard extends StatelessWidget {
                     if (subscription != null) subscription!,
                     if (subscription != null && news != null)
                       const SizedBox(height: 20),
-                    if (news != null) news!,
+                    if (news != null) news,
                   ]),
               ],
-              if (buyTraffic != null)
-                Padding(
-                    padding: const EdgeInsets.only(top: 16), child: buyTraffic),
               if (links != null && !linksBesideSubscription)
                 Padding(padding: const EdgeInsets.only(top: 20), child: links),
             ]),
