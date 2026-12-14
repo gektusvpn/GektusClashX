@@ -5,6 +5,20 @@ import 'package:crypto/crypto.dart';
 
 import 'print.dart';
 
+String? decodeProviderText(String? value) {
+  final raw = value?.trim();
+  if (raw == null || raw.isEmpty) return null;
+  final encoded = raw.startsWith('base64:') ? raw.substring(7).trim() : raw;
+  if (encoded.isEmpty) return null;
+  try {
+    final decoded =
+        utf8.decode(base64.decode(base64.normalize(encoded))).trim();
+    return decoded.isEmpty ? null : decoded;
+  } on FormatException {
+    return raw;
+  }
+}
+
 extension StringExtension on String {
   bool get isUrl => RegExp(r'^(http|https|ftp)://').hasMatch(this);
 
@@ -26,8 +40,8 @@ extension StringExtension on String {
   }
 
   int compareToLower(String other) => toLowerCase().compareTo(
-      other.toLowerCase(),
-    );
+        other.toLowerCase(),
+      );
 
   List<int> get encodeUtf16LeWithBom {
     final byteData = ByteData(length * 2);

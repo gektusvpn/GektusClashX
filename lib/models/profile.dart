@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/utils/device_info_service.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../common/profile_candidate.dart';
 import 'clash_config.dart';
@@ -136,6 +136,20 @@ extension ProfilesExt on List<Profile> {
 }
 
 extension ProfileExtension on Profile {
+  String? get serviceName =>
+      decodeProviderText(providerHeaders['gektusclashx-servicename']);
+
+  DateTime? get trafficRefillDate {
+    final seconds = int.tryParse(
+      providerHeaders['subscription-refill-date']?.trim() ?? '',
+      radix: 10,
+    );
+    if (seconds == null || seconds <= 0 || seconds > 8640000000000) {
+      return null;
+    }
+    return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+  }
+
   ProfileType get type =>
       url.isEmpty == true ? ProfileType.file : ProfileType.url;
 
@@ -232,6 +246,7 @@ extension ProfileExtension on Profile {
       'announce',
       'support-email',
       'support-url',
+      'subscription-refill-date',
       'profile-update-interval',
       'x-hwid-max-devices-reached',
       'x-hwid-not-supported',
