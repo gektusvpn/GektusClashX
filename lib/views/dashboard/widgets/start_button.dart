@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:flutter/material.dart';
@@ -201,7 +202,8 @@ class _StartButtonState extends ConsumerState<StartButton>
           builder: (_, ref, __) {
             final runTime = ref.watch(runTimeProvider);
             if (runTime != null) {
-              final text = utils.getTimeText(runTime);
+              final text =
+                  utils.getTimeText(runTime, AppLocalizations.of(context));
               return Text(
                 text,
                 key: ValueKey('time_$text'),

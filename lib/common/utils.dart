@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,28 +77,15 @@ class Utils {
     return "${getDateStringLast2(inHours)}:${getDateStringLast2(inMinutes)}:${getDateStringLast2(inSeconds)}";
   }
 
-  String getTimeText(int? timeStamp) {
-    if (timeStamp == null) {
-      return '00:00:00';
-    }
-    final diff = timeStamp / 1000;
-    final totalSeconds = diff.floor();
-
-    const maxSeconds = 31 * 86400 + 23 * 3600 + 59 * 60 + 59;
-    if (totalSeconds >= maxSeconds) {
-      return "Seriously?";
-    }
-
-    final days = (totalSeconds / 86400).floor();
-    final hours = ((totalSeconds % 86400) / 3600).floor();
-    final minutes = ((totalSeconds % 3600) / 60).floor();
-    final seconds = (totalSeconds % 60).floor();
-
-    if (days == 0) {
-      return "${getDateStringLast2(hours)}:${getDateStringLast2(minutes)}:${getDateStringLast2(seconds)}";
-    }
-
-    return "${days}d ${getDateStringLast2(hours)}:${getDateStringLast2(minutes)}:${getDateStringLast2(seconds)}";
+  String getTimeText(int? timeStamp, AppLocalizations localizations) {
+    final elapsed = Duration(milliseconds: max(0, timeStamp ?? 0));
+    final hours = getDateStringLast2(elapsed.inHours % 24);
+    final minutes = getDateStringLast2(elapsed.inMinutes % 60);
+    final seconds = getDateStringLast2(elapsed.inSeconds % 60);
+    final time = '$hours:$minutes:$seconds';
+    return elapsed.inDays == 0
+        ? time
+        : localizations.vpnConnectionTimeWithDays(elapsed.inDays, time);
   }
 
   Locale? getLocaleForString(String? localString) {

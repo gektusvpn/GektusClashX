@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +71,35 @@ String? _decodeBase64(String? value) {
     return value.trim().isEmpty ? null : value.trim();
   }
 }
+
+bool _isTrafficLow(int used, int total) =>
+    total > 0 && total - used < total * 0.1;
+
+final _subscriptionLimitsProvider = Provider.autoDispose((ref) {
+  final sub = ref.watch(
+    currentProfileProvider.select((profile) => profile?.subscriptionInfo),
+  );
+  if (sub == null) return (expired: false, exhausted: false);
+
+  final remaining = sub.expire > 0
+      ? DateTime.fromMillisecondsSinceEpoch(sub.expire * 1000)
+          .difference(DateTime.now())
+      : null;
+  if (remaining != null && remaining > Duration.zero) {
+    final timer = Timer(remaining, ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return (
+    expired: remaining != null && remaining <= Duration.zero,
+    exhausted: sub.total > 0 && sub.upload + sub.download >= sub.total,
+  );
+});
+
+final _showConnectButtonProvider = Provider.autoDispose((ref) {
+  final running = ref.watch(runTimeProvider.select((value) => value != null));
+  final limits = ref.watch(_subscriptionLimitsProvider);
+  return running || (!limits.expired && !limits.exhausted);
+});
 
 class HeroConnect extends ConsumerWidget {
   const HeroConnect({super.key});
@@ -894,17 +924,101 @@ class _SubscriptionMetric extends StatelessWidget {
   }
 }
 
+class RailConnectionAction extends ConsumerWidget {
+  const RailConnectionAction({
+    super.key,
+    required this.railExpandProgress,
+    required this.railLabelProgress,
+    this.timerBelow = false,
+  });
+
+  static const _timerHeight = 24.0;
+  static const _buttonHeight = 56.0;
+  static const height = _timerHeight + _buttonHeight;
+
+  final double railExpandProgress;
+  final double railLabelProgress;
+  final bool timerBelow;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showButton = ref.watch(_showConnectButtonProvider);
+    const timer = SizedBox(
+      key: ValueKey('rail-connection-timer'),
+      height: _timerHeight,
+      child: _RailConnectionTime(),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!timerBelow) timer,
+        SizedBox(
+          key: const ValueKey('rail-connection-button'),
+          height: _buttonHeight,
+          child: showButton
+              ? _ConnectButton(
+                  isReady: ref.watch(startButtonSelectorStateProvider
+                      .select((state) => state.isInit)),
+                  railExpandProgress: railExpandProgress,
+                  railLabelProgress: railLabelProgress,
+                )
+              : null,
+        ),
+        if (timerBelow) timer,
+      ],
+    );
+  }
+}
+
+class _RailConnectionTime extends ConsumerWidget {
+  const _RailConnectionTime();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final runTime = ref.watch(runTimeProvider);
+    if (runTime == null) return const SizedBox.shrink();
+    final elapsed = Duration(milliseconds: math.max(0, runTime));
+    final hours = elapsed.inHours.toString().padLeft(2, '0');
+    final minutes = utils.getDateStringLast2(elapsed.inMinutes % 60);
+    final seconds = utils.getDateStringLast2(elapsed.inSeconds % 60);
+    final time = '$hours:$minutes:$seconds';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          time,
+          semanticsLabel: '${AppLocalizations.of(context).time} $time',
+          textDirection: TextDirection.ltr,
+          style: context.textTheme.labelSmall?.copyWith(
+            color: context.colorScheme.onSurfaceVariant,
+            fontFamily: FontFamily.jetBrainsMono.value,
+            fontFeatures: const [ui.FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ConnectButton extends ConsumerStatefulWidget {
-  const _ConnectButton({required this.isReady});
+  const _ConnectButton({
+    required this.isReady,
+    this.railExpandProgress,
+    this.railLabelProgress,
+  });
 
   final bool isReady;
+  final double? railExpandProgress;
+  final double? railLabelProgress;
 
   @override
   ConsumerState<_ConnectButton> createState() => _ConnectButtonState();
 }
 
 class _ConnectButtonState extends ConsumerState<_ConnectButton> {
-  final FocusNode _focusNode = FocusNode(debugLabel: 'TV connect button');
+  final FocusNode _focusNode = FocusNode(debugLabel: 'VPN connection action');
   bool _isChanging = false;
   bool _hasRequestedTVFocus = false;
 
@@ -914,12 +1028,17 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     super.dispose();
   }
 
-  Future<void> _toggle(bool isStart) async {
+  Future<void> _toggle() async {
     if (_isChanging) return;
+    final isStart = ref.read(runTimeProvider) != null;
+    if (!isStart && !ref.read(_showConnectButtonProvider)) return;
     setState(() => _isChanging = true);
     try {
       if (Platform.isAndroid) {
         await HapticFeedback.mediumImpact();
+      }
+      if (!isStart && (!mounted || !ref.read(_showConnectButtonProvider))) {
+        return;
       }
       await globalState.appController.updateStatus(!isStart);
     } catch (error) {
@@ -934,9 +1053,13 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final runTime = ref.watch(runTimeProvider);
+    final strings = AppLocalizations.of(context);
+    final progress = widget.railExpandProgress;
+    final runTime = progress == null ? ref.watch(runTimeProvider) : null;
     final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
-    final isStart = runTime != null;
+    final isStart = progress == null
+        ? runTime != null
+        : ref.watch(runTimeProvider.select((value) => value != null));
 
     if (isAndroidTV && widget.isReady && !_hasRequestedTVFocus) {
       _hasRequestedTVFocus = true;
@@ -962,6 +1085,64 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
       fg = colorScheme.onPrimary;
     }
 
+    final onPressed =
+        widget.isReady && !_isChanging ? () => unawaited(_toggle()) : null;
+    final labelStyle = context.textTheme.titleMedium?.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w600,
+    );
+    if (progress != null) {
+      final label = isStart ? strings.disableVpn : strings.enableVpn;
+      final button = FloatingActionButton(
+        heroTag: null,
+        tooltip: progress == 0 ? label : null,
+        focusNode: _focusNode,
+        onPressed: onPressed,
+        mouseCursor: onPressed == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        backgroundColor: bg,
+        foregroundColor: fg,
+        hoverColor: fg.withValues(alpha: 0.08),
+        elevation: 0,
+        hoverElevation: 0,
+        focusElevation: 0,
+        highlightElevation: 0,
+        disabledElevation: 0,
+        shape: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(
+                isStart ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                size: 24,
+              ),
+              if (progress > 0)
+                Expanded(
+                  child: Opacity(
+                    opacity: const Interval(0.3, 0.85)
+                        .transform(widget.railLabelProgress ?? progress),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 12),
+                        child: Text(
+                          label,
+                          style: labelStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      return Semantics(label: progress > 0 ? label : null, child: button);
+    }
+
     return SizedBox(
       width: double.infinity,
       height: 56,
@@ -979,29 +1160,34 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
             disabledForegroundColor: fg,
             shape: const StadiumBorder(),
           ),
-          onPressed: widget.isReady && !_isChanging
-              ? () => unawaited(_toggle(isStart))
-              : null,
+          onPressed: onPressed,
           child: isStart
               ? Row(
                   children: [
                     const Icon(Icons.pause_rounded, size: 24),
                     const SizedBox(width: 8),
-                    Text(
-                      appLocalizations.disableVpn,
-                      style: context.textTheme.titleMedium?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        strings.disableVpn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle,
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      utils.getTimeText(runTime),
-                      style: context.textTheme.titleSmall?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        fontFamily: FontFamily.jetBrainsMono.value,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          utils.getTimeText(runTime, strings),
+                          style: context.textTheme.titleSmall?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            fontFamily: FontFamily.jetBrainsMono.value,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1012,11 +1198,8 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
                     const Icon(Icons.play_arrow_rounded, size: 24),
                     const SizedBox(width: 8),
                     Text(
-                      appLocalizations.enableVpn,
-                      style: context.textTheme.titleMedium?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      strings.enableVpn,
+                      style: labelStyle,
                     ),
                   ],
                 ),
