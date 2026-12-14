@@ -337,4 +337,229 @@ void main() {
     }
   });
 
+  testWidgets('traffic top-up takes the plan action slot only when available',
+      (tester) async {
+    initializeNewsTestState();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    const link = ' https://example.com/traffic ';
+    for (final (expiry, used, trafficUrl, hasPlan, action) in [
+      (now, 95, link, true, 'Продлить'),
+      (now + 3600, 95, '   ', true, 'Продлить'),
+      (now + 3600, 90, link, true, 'Продлить'),
+      (now + 3600, 95, link, true, 'Трафик'),
+      (now + 3600, 100, link, true, 'Трафик'),
+      (0, 95, link, true, 'Трафик'),
+      (now + 3600, 95, link, false, 'Трафик'),
+      (0, 85, link, true, 'Тарифы'),
+    ]) {
+      await tester.pumpWidget(KeyedSubtree(
+        key: ValueKey((expiry, used, trafficUrl, hasPlan)),
+        child: newsTestApp(
+          withNews: false,
+          subscriptionInfo: SubscriptionInfo(
+            download: used,
+            total: 100,
+            expire: expiry,
+          ),
+          extraHeaders: {
+            'gektusclashx-buytraffic': trafficUrl,
+            if (hasPlan) 'gektusclashx-buyplan': 'https://example.com/plans',
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      for (final label in ['Продлить', 'Тарифы', 'Трафик']) {
+        expect(
+            find.text(label), label == action ? findsOneWidget : findsNothing);
+      }
+      expect(find.text('Докупить трафик'), findsNothing);
+      if (action == 'Трафик') {
+        final button = find.ancestor(
+            of: find.text(action), matching: find.byType(FilledButton));
+        expect(button, findsOneWidget);
+        expect(
+            find.descendant(
+                of: button, matching: find.byIcon(Icons.add_rounded)),
+            findsOneWidget);
+        expect(tester.widget<Text>(find.text(action)).semanticsLabel,
+            'Докупить трафик');
+        final context = tester.element(button);
+        final colors = Theme.of(context).colorScheme;
+        expect(
+          tester
+              .widget<FilledButton>(button)
+              .defaultStyleOf(context)
+              .backgroundColor!
+              .resolve({}),
+          used >= 100 ? colors.primary : colors.secondaryContainer,
+        );
+      }
+    }
+  });
+
+  testWidgets('TV uses the same in-card traffic action', (tester) async {
+    initializeNewsTestState();
+    await tester.pumpWidget(newsTestApp(
+      withNews: false,
+      tv: true,
+      subscriptionInfo: const SubscriptionInfo(download: 95, total: 100),
+      extraHeaders: const {
+        'gektusclashx-buytraffic': 'https://example.com/traffic',
+        'gektusclashx-buyplan': 'https://example.com/plans',
+      },
+    ));
+    await tester.pumpAndSettle();
+    expect(
+        find.ancestor(
+            of: find.text('Трафик'), matching: find.byType(FilledButton)),
+        findsOneWidget);
+    expect(find.text('Тарифы'), findsNothing);
+    expect(find.text('Докупить трафик'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final tv in [false, true]) {
+    testWidgets('exhausted traffic still allows disconnect (TV: $tv)',
+        (tester) async {
+      initializeNewsTestState();
+      const active = SubscriptionInfo(download: 95, total: 100);
+      final subscription = StateProvider<SubscriptionInfo>((ref) => active);
+      final requests = <bool>[];
+      await tester.pumpWidget(newsTestApp(
+        withNews: false,
+        tv: tv,
+        watchSubscriptionInfo: (ref) => ref.watch(subscription),
+        child: _connectionDashboard(tv, requests),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Включить'), findsOneWidget);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HeroConnect)),
+      );
+      container.read(runTimeProvider.notifier).value = 1000;
+      await tester.pumpAndSettle();
+      container.read(subscription.notifier).state =
+          active.copyWith(download: 100);
+      await tester.pumpAndSettle();
+      expect(find.text('Отключить'), findsOneWidget);
+      expect(requests, isEmpty);
+
+      await tester.ensureVisible(find.text('Отключить'));
+      await tester.tap(find.text('Отключить'));
+      await tester.pumpAndSettle();
+      expect(requests, [false]);
+      expect(find.text('Включить'), findsNothing);
+
+      container.read(subscription.notifier).state = active.copyWith(total: 150);
+      await tester.pumpAndSettle();
+      expect(find.text('Включить'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('deadline passes while VPN runs without sending a stop request',
+      (tester) async {
+    initializeNewsTestState();
+    final expirySeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3;
+    final requests = <bool>[];
+    await tester.pumpWidget(newsTestApp(
+      withNews: false,
+      subscriptionInfo: SubscriptionInfo(expire: expirySeconds),
+      child: _connectionDashboard(false, requests),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Включить'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HeroConnect)),
+    );
+    container.read(runTimeProvider.notifier).value = 1000;
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final expiry = DateTime.fromMillisecondsSinceEpoch(expirySeconds * 1000);
+      final delay = expiry.difference(DateTime.now());
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+    });
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Истекла'), findsOneWidget);
+    expect(find.text('Отключить'), findsOneWidget);
+    expect(requests, isEmpty);
+    await tester.tap(find.text('Отключить'));
+    await tester.pumpAndSettle();
+    expect(requests, [false]);
+    expect(find.text('Включить'), findsNothing);
+  });
+
+  testWidgets('traffic shares a baseline and fits at large text scales',
+      (tester) async {
+    initializeNewsTestState();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 820);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    const mib = 1024 * 1024;
+    await tester.pumpWidget(newsTestApp(
+      withNews: false,
+      textScaler: const TextScaler.linear(1.8),
+      subscriptionInfo: SubscriptionInfo(
+        download: (999.99 * mib).round(),
+        total: 1024 * mib,
+        expire: DateTime.now()
+                .add(const Duration(days: 2, hours: 1))
+                .millisecondsSinceEpoch ~/
+            1000,
+      ),
+      extraHeaders: const {'gektusclashx-buyplan': 'https://example.com'},
+    ));
+    await tester.pumpAndSettle();
+    final amount = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.semanticsLabel == '999,99 МБ');
+    final limit = find.text('из 1 ГБ');
+    final amountText = tester.widget<Text>(amount);
+    expect(amountText.maxLines, 1);
+    expect(amountText.softWrap, isFalse);
+    expect(find.ancestor(of: amount, matching: find.byType(FittedBox)),
+        findsNothing);
+    final displaySize =
+        Theme.of(tester.element(amount)).textTheme.displayMedium!.fontSize!;
+    expect(amountText.style!.fontSize, lessThan(displaySize));
+
+    RenderParagraph paragraph(Finder text) => tester.renderObject(
+        find.descendant(of: text, matching: find.byType(RichText)));
+    double baseline(RenderParagraph paragraph) {
+      // Inspect the laid-out paragraph. Its inline widget has no dry baseline.
+      // ignore: invalid_use_of_protected_member
+      final offset =
+          paragraph.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+      return paragraph.localToGlobal(Offset(0, offset)).dy;
+    }
+
+    for (final width in [320.0, 900.0]) {
+      tester.view.physicalSize = Size(width, 820);
+      await tester.pumpAndSettle();
+      final usage = paragraph(amount);
+      expect(usage.didExceedMaxLines, isFalse);
+      expect(usage.textSize.width, lessThanOrEqualTo(usage.size.width + 0.01));
+      expect(baseline(usage), closeTo(baseline(paragraph(limit)), 0.01));
+      if (width == 320) {
+        final update = find.text('Обновить');
+        final renew = find.text('Продлить');
+        expect(
+            tester.getRect(update).bottom, lessThan(tester.getRect(renew).top));
+        expect(paragraph(update).didExceedMaxLines, isFalse);
+        expect(paragraph(renew).didExceedMaxLines, isFalse);
+      }
+      expect(tester.takeException(), isNull);
+    }
+    expect(tester.widget<Text>(amount).style!.fontSize, displaySize);
+    for (final label in ['Обновить', 'Продлить']) {
+      final text = tester.widget<Text>(find.text(label));
+      expect(text.maxLines, 1);
+      expect(text.overflow, TextOverflow.ellipsis);
+    }
+    expect(tester.takeException(), isNull);
+  });
 }
