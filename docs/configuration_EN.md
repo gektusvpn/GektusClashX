@@ -94,6 +94,22 @@ Usage:
 gektusclashx-servicelogo: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/remnawave.svg
 ```
 
+### Logo and service name appearance
+
+| Header | Values | Default |
+| --- | --- | --- |
+| `gektusclashx-servicelogo-shape` | `squircle`, `circle`, `rounded`, `slanted` | `squircle` |
+| `gektusclashx-servicelogo-direction` | `row` (name beside the logo), `column` (name below) | `column` |
+| `gektusclashx-servicename-style` | `normal`, `slanted` | `normal` |
+
+Logo shape and name slant can be configured independently. Unknown values use the defaults. To use the slanted branding style:
+
+```http
+gektusclashx-servicelogo-shape: slanted
+gektusclashx-servicelogo-direction: row
+gektusclashx-servicename-style: slanted
+```
+
 ### `gektusclashx-background`
 
 Sets a custom background image for the application. Provide a direct link to an image. Optionally append a comma and a transparency (visibility) value from 1 to 100 (higher = more visible image; omit it for the default dimmed look).

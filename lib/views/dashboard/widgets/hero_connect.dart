@@ -116,6 +116,19 @@ class HeroConnect extends ConsumerWidget {
     final headers = profile.providerHeaders;
     final serviceName = profile.serviceName ?? appName;
     final logoUrl = decodeServiceLogoUrl(headers['gektusclashx-servicelogo']);
+    final logoShape = switch (
+        headers['gektusclashx-servicelogo-shape']?.trim().toLowerCase()) {
+      'circle' => _ServiceLogoShape.circle,
+      'rounded' => _ServiceLogoShape.rounded,
+      'slanted' => _ServiceLogoShape.slanted,
+      _ => _ServiceLogoShape.squircle,
+    };
+    final logoInRow =
+        headers['gektusclashx-servicelogo-direction']?.trim().toLowerCase() ==
+            'row';
+    final slantedName =
+        headers['gektusclashx-servicename-style']?.trim().toLowerCase() ==
+            'slanted';
     final showAnnounce =
         headers['gektusclashx-announce-show']?.trim().toLowerCase() != 'false';
     final announce =
@@ -159,6 +172,9 @@ class HeroConnect extends ConsumerWidget {
         identity: _ServiceIdentity(
           name: serviceName,
           logoUrl: logoUrl,
+          logoShape: logoShape,
+          inRow: logoInRow,
+          slantedName: slantedName,
           isAndroidTV: true,
         ),
         connection: ref.watch(_showConnectButtonProvider)
@@ -222,6 +238,9 @@ class HeroConnect extends ConsumerWidget {
           _ServiceIdentity(
             name: serviceName,
             logoUrl: logoUrl,
+            logoShape: logoShape,
+            inRow: logoInRow,
+            slantedName: slantedName,
             isAndroidTV: isAndroidTV,
           ),
           if (announce != null && announce.isNotEmpty) ...[
@@ -337,45 +356,86 @@ class HomeActionArea extends ConsumerWidget {
   }
 }
 
+enum _ServiceLogoShape { squircle, circle, rounded, slanted }
+
 class _ServiceIdentity extends StatelessWidget {
   const _ServiceIdentity({
     required this.name,
     required this.logoUrl,
+    required this.logoShape,
+    required this.inRow,
+    required this.slantedName,
     required this.isAndroidTV,
+    this.isWide = false,
+    this.isExpanded = false,
   });
 
   final String name;
   final String? logoUrl;
+  final _ServiceLogoShape logoShape;
+  final bool inRow;
+  final bool slantedName;
   final bool isAndroidTV;
+  final bool isWide;
+  final bool isExpanded;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
-          final logoSize = isAndroidTV
-              ? 88.0
-              : (constraints.maxWidth * 0.34).clamp(112.0, 136.0);
+          final maxWidth = isExpanded
+              ? 460.0
+              : isAndroidTV || isWide
+                  ? 360.0
+                  : constraints.maxWidth;
+          final row = inRow && constraints.maxWidth >= 240;
+          final logoSize = row
+              ? isExpanded
+                  ? 112.0
+                  : isAndroidTV || isWide
+                      ? 88.0
+                      : (constraints.maxWidth * 0.34).clamp(112.0, 136.0)
+              : 88.0;
+          final logo = SizedBox.square(
+            dimension: math.min(logoSize, constraints.maxWidth),
+            child: _ExpressiveLogo(logoUrl: logoUrl, shape: logoShape),
+          );
+          final readableName = Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: row ? TextAlign.start : TextAlign.center,
+            style: context.textTheme.headlineSmall?.copyWith(
+              color: context.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+              fontStyle: slantedName ? FontStyle.italic : FontStyle.normal,
+            ),
+          );
           return Align(
-            alignment: AlignmentDirectional.centerStart,
+            alignment: isWide || !row
+                ? Alignment.center
+                : AlignmentDirectional.centerStart,
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isAndroidTV ? 360 : constraints.maxWidth,
-              ),
-              child: SizedBox(
-                height: logoSize,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox.square(
-                      dimension: logoSize,
-                      child: _ExpressiveLogo(logoUrl: logoUrl),
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: row
+                  ? Row(
+                      children: [
+                        logo,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: slantedName
+                              ? SizedBox(
+                                  height: logoSize,
+                                  child: _ExpressiveServiceName(
+                                      name: name, fallback: readableName),
+                                )
+                              : readableName,
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [logo, const SizedBox(height: 8), readableName],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ExpressiveServiceName(name: name),
-                    ),
-                  ],
-                ),
-              ),
             ),
           );
         },
@@ -383,14 +443,29 @@ class _ServiceIdentity extends StatelessWidget {
 }
 
 class _ExpressiveLogo extends StatelessWidget {
-  const _ExpressiveLogo({required this.logoUrl});
+  const _ExpressiveLogo({required this.logoUrl, required this.shape});
 
   final String? logoUrl;
+  final _ServiceLogoShape shape;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: ClipPath(
-          clipper: const _SlantedClipper(),
+          clipper: switch (shape) {
+            _ServiceLogoShape.squircle => const ShapeBorderClipper(
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(28)),
+                ),
+              ),
+            _ServiceLogoShape.circle =>
+              const ShapeBorderClipper(shape: CircleBorder()),
+            _ServiceLogoShape.rounded => const ShapeBorderClipper(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(20)),
+                ),
+              ),
+            _ServiceLogoShape.slanted => const _SlantedClipper(),
+          },
           clipBehavior: Clip.antiAlias,
           child: ColoredBox(
             color: context.colorScheme.primaryContainer,
@@ -441,13 +516,15 @@ class _SlantedClipper extends CustomClipper<Path> {
 }
 
 class _ExpressiveServiceName extends StatelessWidget {
-  const _ExpressiveServiceName({required this.name});
+  const _ExpressiveServiceName({required this.name, required this.fallback});
 
   static const _fontSize = 100.0;
   static const _minWidth = 25.0;
   static const _maxWidth = 151.0;
+  static const _minimumHorizontalScale = 0.42;
 
   final String name;
+  final Widget fallback;
 
   TextStyle _style(BuildContext context, double width) => TextStyle(
         color: context.colorScheme.primary,
@@ -477,7 +554,9 @@ class _ExpressiveServiceName extends StatelessWidget {
       textDirection: textDirection,
       textScaler: TextScaler.noScaling,
     )..layout();
-    return painter.width / painter.height;
+    final ratio = painter.width / painter.height;
+    painter.dispose();
+    return ratio;
   }
 
   double _bestWidth(
@@ -506,6 +585,14 @@ class _ExpressiveServiceName extends StatelessWidget {
           final slantInset = constraints.maxHeight * _normalizedSlantedSkew / 2;
           final targetAspectRatio =
               (constraints.maxWidth - slantInset * 2) / constraints.maxHeight;
+          final narrowestRatio =
+              _textAspectRatio(context, textDirection, _minWidth);
+          // The slanted wordmark fills the logo's height. Fall back to readable
+          // typography when the available width would crush its letterforms.
+          if (targetAspectRatio < narrowestRatio * _minimumHorizontalScale) {
+            return Align(
+                alignment: AlignmentDirectional.centerStart, child: fallback);
+          }
           final width = _bestWidth(
             context,
             textDirection,

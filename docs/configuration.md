@@ -96,6 +96,22 @@ gektusclashx-servicename: GektusClashX
 gektusclashx-servicelogo: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/remnawave.svg
 ```
 
+### Оформление логотипа и названия
+
+| Заголовок | Значения | По умолчанию |
+| --- | --- | --- |
+| `gektusclashx-servicelogo-shape` | `squircle`, `circle`, `rounded`, `slanted` | `squircle` |
+| `gektusclashx-servicelogo-direction` | `row` (название рядом), `column` (название под логотипом) | `column` |
+| `gektusclashx-servicename-style` | `normal`, `slanted` | `normal` |
+
+Форма логотипа и наклон названия задаются независимо. Неизвестные значения используют настройки по умолчанию. Для фирменного варианта с наклоном:
+
+```http
+gektusclashx-servicelogo-shape: slanted
+gektusclashx-servicelogo-direction: row
+gektusclashx-servicename-style: slanted
+```
+
 ### `gektusclashx-background`
 
 Устанавливает пользовательское фоновое изображение для приложения. Укажите прямую ссылку на изображение. Опционально через запятую можно задать прозрачность (видимость) фона от 1 до 100 (чем больше — тем заметнее изображение; без параметра — стандартный приглушённый вид).
