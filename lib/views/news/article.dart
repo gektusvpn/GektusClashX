@@ -87,12 +87,21 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
     final theme = Theme.of(context);
     final article = widget.article;
     final tv = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+    final heading = _SheetHeading(title: newsTitle(context, article));
+    final scrollTitle = !tv &&
+        (MediaQuery.sizeOf(context).height < 480 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20);
     return Column(children: [
-      _SheetHeading(title: newsTitle(context, article)),
+      if (!scrollTitle) heading,
       Expanded(
           child: Focus(
-        autofocus: tv,
+        autofocus: true,
         onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            unawaited(Navigator.of(context).maybePop());
+            return KeyEventResult.handled;
+          }
           if (!node.hasPrimaryFocus ||
               event is KeyUpEvent ||
               !_scroll.hasClients) {
@@ -107,6 +116,10 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
           final target = (_scroll.offset + direction * 160)
               .clamp(0.0, _scroll.position.maxScrollExtent);
           if (target == _scroll.offset) return KeyEventResult.ignored;
+          if (MediaQuery.disableAnimationsOf(context)) {
+            _scroll.jumpTo(target);
+            return KeyEventResult.handled;
+          }
           unawaited(_scroll.animateTo(target,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut));
@@ -118,6 +131,7 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               children: [
+                if (scrollTitle) heading,
                 HtmlWidget(
                   article.readingBody,
                   factoryBuilder: _NewsWidgetFactory.new,
@@ -131,6 +145,7 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
                               aspectRatio: 16 / 9,
                               child: Center(
                                   child: CircularProgressIndicator(
+                                      semanticsLabel: strings.newsLoading,
                                       value: progress)))
                           : null,
                   onTapUrl: (url) async {
@@ -149,6 +164,8 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
                     final source = article.link == null
                         ? null
                         : OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                                enabledMouseCursor: SystemMouseCursors.click),
                             onPressed: () => unawaited(
                                 globalState.openUrl(article.link.toString())),
                             icon: const Icon(Icons.open_in_new_rounded),

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
+import 'package:animations/animations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gektusclashx/common/constant.dart';
 import 'package:gektusclashx/common/navigator.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/app.dart';
@@ -13,13 +16,15 @@ import 'package:gektusclashx/widgets/effect.dart';
 import 'package:gektusclashx/widgets/icon.dart';
 import 'package:gektusclashx/widgets/scaffold.dart';
 import 'package:gektusclashx/widgets/text.dart';
+import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 
 import 'article.dart';
 import 'common.dart';
 
 export 'article.dart';
 
-/// The latest post pairs its cover with text and explicit actions.
+const _newsCardRadius = BorderRadius.all(Radius.circular(20));
+
 class NewsCard extends ConsumerWidget {
   const NewsCard({super.key, required this.url, this.tag});
   final String url;
@@ -240,19 +245,69 @@ class _ArticleCardBody extends StatelessWidget {
 
 /// A bounded cover keeps the dashboard usable on desktop and TV. The full image
 /// is also available in the article, without cropping.
+class _ArticleLauncher extends StatelessWidget {
+  const _ArticleLauncher(
+      {required this.article,
+      required this.wide,
+      required this.color,
+      required this.builder});
+  final NewsArticle article;
+  final bool wide;
+  final Color color;
+  final Widget Function(VoidCallback open) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!wide) {
+      return builder(() => unawaited(showNewsArticle(context, article)));
+    }
+    return OpenContainer<void>(
+      tappable: false,
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      closedColor: color,
+      closedElevation: 0,
+      closedShape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
+      openColor: Theme.of(context).colorScheme.surface,
+      openElevation: 0,
+      closedBuilder: (_, openArticle) => builder(openArticle),
+      openBuilder: (_, __) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: NewsArticleView(article: article),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+double _stackedCoverHeight(double width) =>
+    (width * 9 / 16).clamp(120.0, 320.0);
+
+/// A bounded cover for post previews.
 class NewsCover extends StatelessWidget {
   const NewsCover(
       {super.key,
       required this.url,
-      this.borderRadius = const BorderRadius.all(Radius.circular(16))});
+      this.fit = BoxFit.cover,
+      this.borderRadius = _newsCardRadius});
   final Uri url;
+  final BoxFit fit;
   final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
-      final height = (constraints.maxWidth * 9 / 16).clamp(120.0, 320.0);
+      final height = _stackedCoverHeight(constraints.maxWidth);
+      final cacheWidth =
+          (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
+              .ceil();
       return ClipRRect(
           borderRadius: borderRadius,
           child: SizedBox(
@@ -261,11 +316,39 @@ class NewsCover extends StatelessWidget {
               child: ColoredBox(
                   color: colors.surfaceContainerLowest,
                   child: CachedNetworkImage(
+                    fadeInDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
+                    fadeOutDuration: Duration.zero,
                     imageUrl: url.toString(),
-                    fit: BoxFit.cover,
-                    memCacheWidth: (constraints.maxWidth *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .ceil(),
+                    fit: fit,
+                    memCacheWidth: cacheWidth,
+                    imageBuilder: fit == BoxFit.contain
+                        ? (context, provider) {
+                            // Both layers share the decoded image used by the cache.
+                            final image = ResizeImage.resizeIfNeeded(
+                                cacheWidth, null, provider);
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ImageFiltered(
+                                  imageFilter: ImageFilter.blur(
+                                      sigmaX: 18,
+                                      sigmaY: 18,
+                                      tileMode: TileMode.clamp),
+                                  child: Image(
+                                      image: image,
+                                      fit: BoxFit.fill,
+                                      excludeFromSemantics: true),
+                                ),
+                                Image(
+                                    image: image,
+                                    fit: BoxFit.contain,
+                                    excludeFromSemantics: true),
+                              ],
+                            );
+                          }
+                        : null,
                     placeholder: (_, __) => const SizedBox.expand(),
                     errorWidget: (_, __, ___) => Center(
                         child: Icon(Icons.image_not_supported_outlined,
