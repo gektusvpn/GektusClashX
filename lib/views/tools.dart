@@ -45,19 +45,36 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
     super.dispose();
   }
 
-  ListItem<dynamic> _buildNavigationMenuItem(NavigationItem navigationItem) =>
-      ListItem.open(
-        leading: _SettingsLeading(child: navigationItem.icon),
-        title: Text(Intl.message(navigationItem.label.name)),
-        subtitle: navigationItem.description != null
-            ? Text(Intl.message(navigationItem.description!))
-            : null,
+  ListItem<dynamic> _buildNavigationMenuItem(NavigationItem navigationItem) {
+    final title = Intl.message(navigationItem.label.name);
+    final leading = _SettingsLeading(child: navigationItem.icon);
+    final subtitle = navigationItem.description == null
+        ? null
+        : Text(Intl.message(navigationItem.description!));
+    final fullPage = globalState.appState.viewMode != ViewMode.mobile &&
+        !(ref.watch(isAndroidTVProvider).valueOrNull ?? false) &&
+        const {PageLabel.connections, PageLabel.logs}
+            .contains(navigationItem.label);
+    if (fullPage) {
+      return ListItem(
+        leading: leading,
+        title: Text(title),
+        subtitle: subtitle,
         trailing: const _SettingsChevron(),
-        delegate: OpenDelegate(
-          title: Intl.message(navigationItem.label.name),
-          widget: navigationItem.view,
-        ),
+        onTap: () => unawaited(BaseNavigator.push<void>(
+          context,
+          CommonScaffold(title: title, body: navigationItem.view),
+        )),
       );
+    }
+    return ListItem.open(
+      leading: leading,
+      title: Text(title),
+      subtitle: subtitle,
+      trailing: const _SettingsChevron(),
+      delegate: OpenDelegate(title: title, widget: navigationItem.view),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -644,10 +661,10 @@ class _CoreStatusItemState extends State<_CoreStatusItem> {
     }
   }
 
-  Color get _statusColor => switch (_state) {
-        _CoreState.running => Colors.green,
-        _CoreState.restarting => Colors.orange,
-        _CoreState.stopped => Colors.red,
+  Color _statusColor(ColorScheme colors) => switch (_state) {
+        _CoreState.running => colors.primary,
+        _CoreState.restarting => colors.tertiary,
+        _CoreState.stopped => colors.error,
       };
 
   String _statusText(AppLocalizations l) => switch (_state) {
@@ -682,7 +699,7 @@ class _CoreStatusItemState extends State<_CoreStatusItem> {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _statusColor,
+              color: _statusColor(context.colorScheme),
             ),
           ),
           const SizedBox(width: 6),

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/common/fixed.dart';
+import 'package:gektusclashx/common/navigation.dart';
 import 'package:gektusclashx/common/navigator.dart';
+import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/pop_scope.dart';
@@ -57,6 +59,28 @@ Widget details({Key? key}) => Scaffold(
     );
 
 void main() {
+  test('settings takes the profiles slot in the primary navigation', () {
+    final items = navigation.getItems(hasProxies: true, openLogs: true);
+    for (final mode in [
+      NavigationItemMode.mobile,
+      NavigationItemMode.desktop,
+      NavigationItemMode.tv,
+    ]) {
+      expect(
+        items
+            .where((item) => item.modes.contains(mode))
+            .map((item) => item.label),
+        [PageLabel.dashboard, PageLabel.proxies, PageLabel.tools],
+      );
+    }
+    expect(
+      items
+          .where((item) => item.modes.contains(NavigationItemMode.more))
+          .map((item) => item.label),
+      containsAll([PageLabel.connections, PageLabel.resources, PageLabel.logs]),
+    );
+  });
+
   for (final wide in [false, true]) {
     testWidgets(
         'Android predictive back cancels without losing state and commits (wide: $wide)',

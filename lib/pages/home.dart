@@ -10,8 +10,9 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
+import 'package:gektusclashx/views/profiles/profile_switcher.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show Intl;
 
 typedef OnSelected = void Function(int index);
 
@@ -36,6 +37,11 @@ class HomePage extends StatelessWidget {
         builder: (_, ref, child) {
           final isAndroidTV =
               ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+          // Use the viewport for layout in the frame that receives the resize.
+          final viewMode = isAndroidTV
+              ? ViewMode.mobile
+              : utils.getViewMode(MediaQuery.sizeOf(context).width);
+          final isCompact = viewMode == ViewMode.mobile;
           final hasProfile = ref.watch(
             startButtonSelectorStateProvider.select(
               (state) => state.hasProfile,
@@ -46,8 +52,9 @@ class HomePage extends StatelessWidget {
               key: globalState.homeScaffoldKey,
               showAppBar: false,
               appBarStateId: PageLabel.dashboard,
-              body: const HeroConnect(),
-              bottomNavigationBar: globalState.isAppControllerReady
+              body: HeroConnect(viewMode: viewMode),
+              bottomNavigationBar: (isCompact || isAndroidTV) &&
+                      globalState.isAppControllerReady
                   ? ValueListenableBuilder<AppUpdateState?>(
                       valueListenable: globalState.appController.appUpdateState,
                       builder: (_, update, __) => update == null
@@ -59,7 +66,6 @@ class HomePage extends StatelessWidget {
           }
 
           final state = ref.watch(homeStateProvider);
-          final viewMode = state.viewMode;
           final navigationItems = state.navigationItems;
           final pageLabel = state.pageLabel;
           final index = navigationItems.lastIndexWhere(
@@ -72,28 +78,34 @@ class HomePage extends StatelessWidget {
             currentIndex: currentIndex,
           );
           final showHomeActionArea = !isAndroidTV &&
+              isCompact &&
               const {
                 PageLabel.dashboard,
                 PageLabel.proxies,
-                PageLabel.profiles,
               }.contains(pageLabel);
-          final bottomNavigationBar =
-              !isAndroidTV && viewMode == ViewMode.mobile
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showHomeActionArea) const HomeActionArea(),
-                        navigationBar,
-                      ],
-                    )
-                  : showHomeActionArea
-                      ? const HomeActionArea()
-                      : null;
+          final bottomNavigationBar = !isAndroidTV && isCompact
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showHomeActionArea) const HomeActionArea(),
+                    navigationBar,
+                  ],
+                )
+              : null;
           final sideNavigationBar =
-              isAndroidTV || viewMode != ViewMode.mobile ? navigationBar : null;
+              isAndroidTV || !isCompact ? navigationBar : null;
+          final showProfileSwitcher =
+              !isAndroidTV && pageLabel == PageLabel.dashboard;
           return CommonScaffold(
             key: globalState.homeScaffoldKey,
             title: _navigationLabel(pageLabel, localizations),
+            titleContent: showProfileSwitcher
+                ? ProfileSwitcherButton(isMobile: isCompact)
+                : null,
+            titleSpacing: showProfileSwitcher ? (isCompact ? 16 : 24) : null,
+            actionsPadding: showProfileSwitcher && !isCompact
+                ? const EdgeInsetsDirectional.only(end: 12)
+                : null,
             appBarStateId: pageLabel,
             sideNavigationBar: sideNavigationBar,
             body: child!,

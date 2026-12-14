@@ -2332,10 +2332,6 @@ class AppController {
     _ref.read(currentPageLabelProvider.notifier).value = pageLabel;
   }
 
-  void toProfiles() {
-    toPage(PageLabel.profiles);
-  }
-
   void initLink() {
     linkManager.initAppLinksListen(
       (url) async {

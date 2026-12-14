@@ -47,21 +47,16 @@ class Navigation {
               : [],
         ),
         const NavigationItem(
-          icon: Icon(Icons.account_circle_rounded),
-          label: PageLabel.profiles,
-          view: ProfilesView(
-            key: GlobalObjectKey(
-              PageLabel.profiles,
-            ),
-          ),
-        ),
-        const NavigationItem(
           icon: Icon(Icons.settings_rounded),
           label: PageLabel.tools,
           view: ToolsView(
             key: GlobalObjectKey(PageLabel.tools),
           ),
-          modes: [NavigationItemMode.tv],
+          modes: [
+            NavigationItemMode.mobile,
+            NavigationItemMode.desktop,
+            NavigationItemMode.tv,
+          ],
         ),
         const NavigationItem(
           icon: Icon(Icons.swap_horiz_rounded),
@@ -72,7 +67,7 @@ class Navigation {
             ),
           ),
           description: "connectionsDesc",
-          modes: [NavigationItemMode.desktop, NavigationItemMode.more],
+          modes: [NavigationItemMode.more],
         ),
         const NavigationItem(
           icon: Icon(Icons.storage),
@@ -94,9 +89,7 @@ class Navigation {
             ),
           ),
           description: "logsDesc",
-          modes: openLogs
-              ? [NavigationItemMode.desktop, NavigationItemMode.more]
-              : [],
+          modes: openLogs ? [NavigationItemMode.more] : [],
         ),
       ];
 }
