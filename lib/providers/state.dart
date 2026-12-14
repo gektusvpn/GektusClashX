@@ -1,10 +1,10 @@
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'app.dart';
@@ -81,12 +81,11 @@ NavigationItemsState navigationsState(Ref ref) {
 
 @riverpod
 NavigationItemsState currentNavigationsState(Ref ref) {
-  final viewWidth = ref.watch(viewWidthProvider);
   final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
   final navigationItemsState = ref.watch(navigationsStateProvider);
   final navigationItemMode = isAndroidTV
       ? NavigationItemMode.tv
-      : switch (viewWidth <= maxMobileWidth) {
+      : switch (ref.watch(isMobileViewProvider)) {
           true => NavigationItemMode.mobile,
           false => NavigationItemMode.desktop,
         };
