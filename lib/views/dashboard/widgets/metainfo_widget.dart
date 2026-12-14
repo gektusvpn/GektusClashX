@@ -164,7 +164,7 @@ class MetainfoWidget extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                           onPressed: () {
                             globalState.appController
-                                .updateProfile(currentProfile);
+                                .refreshProfile(currentProfile);
                           },
                         ),
                       ],

@@ -133,7 +133,7 @@ class _EditProfileViewState extends State<EditProfileView> {
             commonDuration,
           );
           if (hasUpdate) {
-            await appController.updateProfile(profile);
+            await appController.refreshProfile(profile);
           }
         },
       );

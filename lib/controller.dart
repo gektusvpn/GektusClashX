@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive.dart';
-import 'package:dio/dio.dart' show CancelToken, DioException;
+import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -583,6 +583,49 @@ class AppController {
       commonPrint.log('Theme applied successfully');
     } catch (e) {
       commonPrint.log('Failed to parse hex color from header: $hexHeader - $e');
+    }
+  }
+
+  // Network errors can include private subscription URLs and credentials.
+  String _profileErrorDetail(Object err) => err is DioException
+      ? '${err.type.name} (HTTP ${err.response?.statusCode ?? "unavailable"})'
+      : err.runtimeType.toString();
+
+  String profileErrorMessage(Object err) {
+    final strings = appLocalizations;
+    return switch (err) {
+      DioException(response: final response?) => switch (response.statusCode) {
+          404 || 410 => strings.profileImportLinkNotFound,
+          401 || 403 => strings.profileImportAccessDenied,
+          final int status when status >= 500 =>
+            strings.profileImportServerError,
+          _ => strings.profileImportInvalidResponse,
+        },
+      TimeoutException() ||
+      SocketException() ||
+      DioException(
+        type: DioExceptionType.connectionError ||
+            DioExceptionType.connectionTimeout ||
+            DioExceptionType.sendTimeout ||
+            DioExceptionType.receiveTimeout ||
+            DioExceptionType.badCertificate
+      ) =>
+        strings.profileImportNetworkError,
+      _ => strings.profileImportInvalidResponse,
+    };
+  }
+
+  // UI callbacks cannot propagate a failed Future. Batch updates still need
+  // updateProfile to throw so they can report each failed subscription.
+  Future<void> refreshProfile(Profile profile) async {
+    try {
+      await updateProfile(profile);
+    } catch (error) {
+      commonPrint
+          .log('Subscription update failed: ${_profileErrorDetail(error)}');
+      if (context.mounted) {
+        globalState.showNotifier(profileErrorMessage(error));
+      }
     }
   }
 
