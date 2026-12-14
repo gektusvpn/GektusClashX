@@ -31,18 +31,24 @@ Widget newsTestApp(
     {bool withNews = true,
     bool tv = false,
     Brightness brightness = Brightness.dark,
+    Color seedColor = const Color(0xffaecc8b),
+    TextScaler? textScaler,
     NewsFeedRepository? repository,
     String newsUrl = 'https://news.example/feed',
     String subscriptionUrl = '',
+    SubscriptionInfo subscriptionInfo =
+        const SubscriptionInfo(total: 350000000000, download: 81000000000),
+    SubscriptionInfo Function(Ref)? watchSubscriptionInfo,
+    bool Function(Ref)? watchProfileUpdating,
     Map<String, String> extraHeaders = const {},
+    List<Override> overrides = const [],
     Widget? child}) {
   final profile = Profile(
       id: 'news-test',
       url: subscriptionUrl,
       label: 'Test service',
       autoUpdateDuration: const Duration(hours: 1),
-      subscriptionInfo:
-          const SubscriptionInfo(total: 350000000000, download: 81000000000),
+      subscriptionInfo: subscriptionInfo,
       providerHeaders: {
         'gektusclashx-servicename': 'Gektus VPN',
         'support-email': 'support@example.com',
@@ -55,12 +61,23 @@ Widget newsTestApp(
         startButtonSelectorStateProvider.overrideWith((ref) =>
             const StartButtonSelectorState(
                 isInit: true, hasProfile: true, hasProxiesInit: false)),
-        currentProfileProvider.overrideWith((ref) => profile),
+        currentProfileProvider.overrideWith((ref) => profile.copyWith(
+              subscriptionInfo:
+                  watchSubscriptionInfo?.call(ref) ?? subscriptionInfo,
+              isUpdating: watchProfileUpdating?.call(ref) ?? false,
+            )),
         newsRepositoryProvider
             .overrideWithValue(repository ?? _FixtureNewsRepository()),
+        ...overrides,
       ],
       child: MaterialApp(
         locale: const Locale('ru'),
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -73,7 +90,7 @@ Widget newsTestApp(
             pageTransitionsTheme: appPageTransitionsTheme,
             brightness: brightness,
             colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xffaecc8b), brightness: brightness),
+                seedColor: seedColor, brightness: brightness),
             progressIndicatorTheme: materialProgressTheme,
             fontFamily: 'GoogleSansFlex'),
         home: Scaffold(

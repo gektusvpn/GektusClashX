@@ -25,10 +25,19 @@ export 'article.dart';
 
 const _newsCardRadius = BorderRadius.all(Radius.circular(20));
 
+/// A tappable preview of the latest post, with a separate link to the feed.
 class NewsCard extends ConsumerWidget {
-  const NewsCard({super.key, required this.url, this.tag});
+  const NewsCard({
+    super.key,
+    required this.url,
+    this.tag,
+    this.drawerAtLeft = false,
+    this.isWide = false,
+  });
   final String url;
   final String? tag;
+  final bool drawerAtLeft;
+  final bool isWide;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,90 +45,159 @@ class NewsCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final feed = ref.watch(newsFeedProvider(url));
     final tv = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final inset = tv ? 20.0 : 16.0;
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainer,
-      shape: RoundedRectangleBorder(
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-          borderRadius: const BorderRadius.all(Radius.circular(16))),
-      clipBehavior: Clip.antiAlias,
-      semanticContainer: false,
-      child: feed.when(
-        skipLoadingOnReload: true,
-        data: (result) {
-          final articles = result.feed.forTag(tag).articles;
-          if (articles.isEmpty) {
-            return Padding(
-                padding: EdgeInsets.all(inset), child: Text(strings.newsEmpty));
-          }
-          final article = articles.first;
-          void openArticle() => unawaited(showNewsArticle(context, article));
-          return InkWell(
-            canRequestFocus: false,
-            onTap: openArticle,
-            child: _ArticleCardBody(
-              article: article,
-              inset: inset,
-              footer: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                        padding: EdgeInsets.all(inset),
-                        child: Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor:
-                                        theme.colorScheme.onSurfaceVariant,
-                                  ).copyWith(
-                                    side: WidgetStateProperty.resolveWith(
-                                        (states) => states.contains(
-                                                    WidgetState.disabled) ||
-                                                states.contains(
-                                                    WidgetState.focused)
-                                            ? null
-                                            : BorderSide(
-                                                color: theme.colorScheme
-                                                    .outlineVariant)),
-                                  ),
-                                  onPressed: () => unawaited(
-                                      showNewsFeed(context, url, tag: tag)),
-                                  child: Text(strings.allNews)),
-                              TVFocusEffect(
-                                  enabled: tv,
-                                  borderRadius: BorderRadius.circular(28),
-                                  scrollAlignment: 0.5,
-                                  child: FilledButton(
-                                      onPressed: openArticle,
-                                      child: Text(strings.readNews))),
-                            ])),
-                    if (result.isStale)
-                      Padding(
-                          padding: EdgeInsets.fromLTRB(inset, 0, inset, inset),
-                          child: Text(strings.newsCached,
-                              style: theme.textTheme.bodySmall)),
-                  ]),
+    final colors = theme.colorScheme;
+    final panelColor =
+        tv ? colors.surfaceContainerHigh : colors.surfaceContainer;
+    Widget drawerEdge(Widget child) =>
+        tv && drawerAtLeft ? TVDrawerEdge(child: child) : child;
+    Widget panel(Widget child) => Card.filled(
+          margin: EdgeInsets.zero,
+          color: panelColor,
+          shape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
+          clipBehavior: Clip.antiAlias,
+          semanticContainer: false,
+          child: child,
+        );
+    final content = feed.when(
+      skipLoadingOnReload: true,
+      data: (result) {
+        final articles = result.feed.forTag(tag).articles;
+        if (articles.isEmpty) {
+          return panel(Padding(
+              padding: EdgeInsets.all(inset), child: Text(strings.newsEmpty)));
+        }
+        final article = articles.first;
+        final image = article.image;
+        final preview = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (image != null)
+              AspectRatio(
+                aspectRatio: 2,
+                child: NewsCover(
+                  url: image,
+                  fit: BoxFit.contain,
+                  borderRadius: BorderRadius.zero,
+                ),
+              ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
+              child: _ArticlePreview(article: article, compact: true),
             ),
-          );
-        },
-        loading: () => NewsCardSkeleton(inset: inset),
-        error: (_, __) => Padding(
-            padding: EdgeInsets.all(inset),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(strings.news, style: theme.textTheme.titleLarge),
-              const SizedBox(height: 12),
-              Text(strings.newsLoadFailed, style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                  onPressed: () => refreshNews(ref, url),
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(strings.retry)),
-            ])),
+            if (result.isStale)
+              Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 12),
+                child:
+                    Text(strings.newsCached, style: theme.textTheme.bodySmall),
+              ),
+          ],
+        );
+        Widget previewCard(VoidCallback openArticle) => panel(Semantics(
+              button: true,
+              child: isWide
+                  ? Stack(
+                      children: [
+                        preview,
+                        Positioned.fill(
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              mouseCursor: SystemMouseCursors.click,
+                              hoverColor: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.12),
+                              onTap: openArticle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : InkWell(
+                      mouseCursor: SystemMouseCursors.click,
+                      onTap: openArticle,
+                      child: preview),
+            ));
+        final card = _ArticleLauncher(
+          article: article,
+          wide: isWide && !tv,
+          color: panelColor,
+          builder: previewCard,
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            drawerEdge(TVFocusEffect(
+              enabled: tv,
+              borderRadius: _newsCardRadius,
+              scrollAlignment: 0.5,
+              child: card,
+            )),
+            const SizedBox(height: 6),
+            Center(
+              child: drawerEdge(TVFocusEffect(
+                enabled: tv,
+                borderRadius: _newsCardRadius,
+                scrollAlignment: 0.5,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    enabledMouseCursor: SystemMouseCursors.click,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: () =>
+                      unawaited(showNewsFeed(context, url, tag: tag)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.newspaper_rounded, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(strings.allNews)),
+                      const SizedBox(width: 12),
+                      Badge(
+                        backgroundColor: theme.colorScheme.secondary,
+                        textColor: theme.colorScheme.onSecondary,
+                        label: Text(MaterialLocalizations.of(context)
+                            .formatDecimal(articles.length)),
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+            ),
+          ],
+        );
+      },
+      loading: () => panel(NewsCardSkeleton(inset: inset)),
+      error: (_, __) => panel(Padding(
+          padding: EdgeInsets.all(inset),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(strings.news, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Text(strings.newsLoadFailed, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+                style: isWide
+                    ? OutlinedButton.styleFrom(
+                        enabledMouseCursor: SystemMouseCursors.click,
+                      )
+                    : null,
+                onPressed: () => refreshNews(ref, url),
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(strings.retry)),
+          ]))),
+    );
+    if (reduceMotion) return content;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      reverseDuration: Duration.zero,
+      switchInCurve: const Cubic(.31, .94, .34, 1),
+      layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+      child: KeyedSubtree(
+        key: ValueKey(feed.isLoading && !feed.hasValue && !feed.hasError),
+        child: content,
       ),
     );
   }
@@ -143,51 +221,73 @@ class NewsCardSkeleton extends StatelessWidget {
                 color: colors.onSurface.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(16))));
     final text = Padding(
-        padding: EdgeInsets.all(inset),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            bar(0.72, 24),
-            const SizedBox(height: 20),
-            bar(1, 14),
-            const SizedBox(height: 10),
-            bar(0.85, 14),
-            const SizedBox(height: 28),
-            Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: SizedBox(width: 200, child: bar(1, 40))),
+            bar(0.72, 20),
+            const SizedBox(height: 4),
+            bar(0.85, 16),
           ],
         ));
-    final media = DecoratedBox(
-        decoration: BoxDecoration(
-            color: colors.onSurface.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(16)));
     return Semantics(
         label: AppLocalizations.of(context).newsLoading,
         child: ExcludeSemantics(
-            child: LayoutBuilder(builder: (context, constraints) {
-          final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-          if (constraints.maxWidth / textScale < 600) {
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                      height:
-                          (constraints.maxWidth * 9 / 16).clamp(120.0, 320.0),
-                      child: media),
-                  text,
-                ]);
-          }
-          return Row(children: [
-            SizedBox(
-                width: (constraints.maxWidth * 0.36).clamp(220.0, 340.0),
-                height: 240,
-                child: media),
-            Expanded(child: text),
-          ]);
-        })));
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+                aspectRatio: 2,
+                child: ColoredBox(
+                    color: colors.onSurface.withValues(alpha: 0.06))),
+            text,
+          ],
+        )));
+  }
+}
+
+/// Wide windows use the same reading page from the feed and the dashboard.
+/// Reducing motion changes the transition, never the destination.
+class _ArticleLauncher extends StatelessWidget {
+  const _ArticleLauncher(
+      {required this.article,
+      required this.wide,
+      required this.color,
+      required this.builder});
+  final NewsArticle article;
+  final bool wide;
+  final Color color;
+  final Widget Function(VoidCallback open) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!wide) {
+      return builder(() => unawaited(showNewsArticle(context, article)));
+    }
+    return OpenContainer<void>(
+      tappable: false,
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      closedColor: color,
+      closedElevation: 0,
+      closedShape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
+      openColor: Theme.of(context).colorScheme.surface,
+      openElevation: 0,
+      closedBuilder: (_, openArticle) => builder(openArticle),
+      openBuilder: (_, __) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: NewsArticleView(article: article),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -245,47 +345,6 @@ class _ArticleCardBody extends StatelessWidget {
 
 /// A bounded cover keeps the dashboard usable on desktop and TV. The full image
 /// is also available in the article, without cropping.
-class _ArticleLauncher extends StatelessWidget {
-  const _ArticleLauncher(
-      {required this.article,
-      required this.wide,
-      required this.color,
-      required this.builder});
-  final NewsArticle article;
-  final bool wide;
-  final Color color;
-  final Widget Function(VoidCallback open) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!wide) {
-      return builder(() => unawaited(showNewsArticle(context, article)));
-    }
-    return OpenContainer<void>(
-      tappable: false,
-      transitionDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      closedColor: color,
-      closedElevation: 0,
-      closedShape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
-      openColor: Theme.of(context).colorScheme.surface,
-      openElevation: 0,
-      closedBuilder: (_, openArticle) => builder(openArticle),
-      openBuilder: (_, __) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: NewsArticleView(article: article),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 double _stackedCoverHeight(double width) =>
     (width * 9 / 16).clamp(120.0, 320.0);
 
@@ -359,8 +418,9 @@ class NewsCover extends StatelessWidget {
 }
 
 class _ArticlePreview extends StatelessWidget {
-  const _ArticlePreview({required this.article});
+  const _ArticlePreview({required this.article, this.compact = false});
   final NewsArticle article;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -372,9 +432,9 @@ class _ArticlePreview extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: newsHeadingStyle(context))),
       if (article.excerpt.isNotEmpty) ...[
-        const SizedBox(height: 16),
+        SizedBox(height: compact ? 4 : 16),
         EmojiText(article.excerpt,
-            maxLines: 3,
+            maxLines: compact ? 2 : 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
