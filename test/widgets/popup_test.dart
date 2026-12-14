@@ -217,26 +217,31 @@ void main() {
       expect(panelMaterial.color, colors.surfaceContainerLow);
       expect((panelMaterial.shape! as RoundedRectangleBorder).borderRadius,
           BorderRadius.circular(16));
+      expect((panelMaterial.shape! as OutlinedBorder).side, BorderSide.none);
       final panelRect = tester.getRect(panel);
       final rowRect = tester.getRect(rows.first);
       expect(rowRect.left - panelRect.left, 4);
-      expect(rowRect.top - panelRect.top, 2);
-      expect(panelRect.bottom - tester.getRect(rows.last).bottom, 2);
+      expect(rowRect.top - panelRect.top, 4);
+      expect(panelRect.bottom - tester.getRect(rows.last).bottom, 4);
       for (final row in tester.widgetList<MenuItemButton>(rows)) {
         final finder = find.byWidget(row);
         expect(tester.getSize(finder).height, 48);
         expect(row.style!.textStyle!.resolve({})!.fontSize, 16);
-        expect(row.style!.textStyle!.resolve({})!.fontWeight, FontWeight.w400);
+        expect(
+            row.style!.textStyle!.resolve({})!.fontWeight,
+            row == rows.evaluate().last.widget
+                ? FontWeight.w600
+                : FontWeight.w400);
       }
       expect(tester.getSize(find.byIcon(Icons.public)), const Size(20, 20));
       expect(
           tester.getRect(find.byIcon(Icons.public)).left -
               tester.getRect(rows.last).left,
-          12);
+          16);
       expect(
           tester.getRect(find.text('Global')).left -
               tester.getRect(find.byIcon(Icons.public)).right,
-          8);
+          12);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(
           tester.getSemantics(find.text('Global')).flagsCollection.isSelected,

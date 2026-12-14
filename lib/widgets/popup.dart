@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -101,7 +102,21 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
       _controller.close();
     } else if (widget.popup.items.isNotEmpty) {
       _triggerFocus.requestFocus();
-      _controller.open();
+      // MenuAnchor aligns the leading edge of the popup even for bottomEnd.
+      // Trailing actions need the opposite edge, with room for the shadow.
+      final anchor = context.findRenderObject()! as RenderBox;
+      final overlay = Overlay.of(context, rootOverlay: true)
+          .context
+          .findRenderObject()! as RenderBox;
+      final left = anchor.localToGlobal(Offset.zero, ancestor: overlay).dx;
+      final width = widget.popup.width(context);
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      final preferred = rtl ? left + 4 : left + anchor.size.width - width - 4;
+      final x =
+          preferred.clamp(8.0, math.max(8.0, overlay.size.width - width - 8));
+      _controller.open(
+          position:
+              Offset(x - left, anchor.size.height) + widget.alignmentOffset);
     }
   }
 
@@ -238,27 +253,63 @@ class CommonPopupMenu {
   const CommonPopupMenu({
     required this.items,
     this.minWidth = 200,
+    this.vibrant = false,
+    this.mouseCursor,
   });
   final List<PopupMenuItemData> items;
   final double minWidth;
+  final bool vibrant;
+  final WidgetStateProperty<MouseCursor>? mouseCursor;
 
-  MenuStyle menuStyle(BuildContext context) => MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          Theme.of(context).colorScheme.surfaceContainerLow,
-        ),
-        // Material elevation level 2 is 3dp.
-        elevation: const WidgetStatePropertyAll(3),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        ),
-        visualDensity: VisualDensity.standard,
-        minimumSize: WidgetStatePropertyAll(Size(minWidth, 0)),
-        maximumSize: const WidgetStatePropertyAll(Size(320, double.infinity)),
-        shape: const WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(16))),
-        ),
-      );
+  double width(BuildContext context) {
+    final available = math.max(0.0, MediaQuery.sizeOf(context).width - 16);
+    final cap = math.min(available, 320.0);
+    var width = math.min(minWidth, cap);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      for (final item in items) {
+        final style = Theme.of(context).textTheme.bodyLarge;
+        painter
+          ..text = TextSpan(
+              text: item.label,
+              style: (item.selected ?? false)
+                  ? style?.copyWith(fontWeight: FontWeight.w600)
+                  : style)
+          ..layout();
+        // Outer padding, item padding, then icon slots with their gaps.
+        final requiredWidth = 8 +
+            32 +
+            painter.width.ceilToDouble() +
+            (item.icon != null || item.iconWidget != null ? 32 : 0) +
+            (item.selected != null ? 32 : 0);
+        width = math.max(width, requiredWidth);
+        if (width >= cap) return cap;
+      }
+      return width;
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  MenuStyle menuStyle(BuildContext context, {double? fixedWidth}) {
+    final panelWidth = fixedWidth ?? width(context);
+    return actionMenuStyle(context).copyWith(
+      backgroundColor: vibrant
+          ? WidgetStatePropertyAll(
+              Theme.of(context).colorScheme.tertiaryContainer)
+          : null,
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.all(4),
+      ),
+      visualDensity: VisualDensity.standard,
+      minimumSize: WidgetStatePropertyAll(Size(panelWidth, 0)),
+      maximumSize: WidgetStatePropertyAll(Size(panelWidth, double.infinity)),
+    );
+  }
 
   List<Widget> buildItems(
     BuildContext context, {
@@ -268,6 +319,7 @@ class CommonPopupMenu {
     ValueChanged<PointerEvent>? onPointerInteraction,
   }) {
     final colors = Theme.of(context).colorScheme;
+    final foreground = vibrant ? colors.onTertiaryContainer : colors.onSurface;
     final firstEnabled = items.indexWhere((item) => item.onPressed != null);
     return [
       for (var index = 0; index < items.length; index++)
@@ -287,10 +339,11 @@ class CommonPopupMenu {
                 onPressed: items[index].onPressed,
                 overflowAxis: Axis.vertical,
                 style: ButtonStyle(
+                  mouseCursor: mouseCursor ?? WidgetStateMouseCursor.clickable,
                   visualDensity: VisualDensity.standard,
                   minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
                   padding: const WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+                      EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
                   backgroundColor: WidgetStateProperty.resolveWith((states) =>
                       (items[index].selected ?? false) &&
                               !states.contains(WidgetState.disabled)
@@ -301,14 +354,14 @@ class CommonPopupMenu {
                           ? colors.onSurface.withValues(alpha: 0.38)
                           : (items[index].selected ?? false)
                               ? colors.onTertiaryContainer
-                              : colors.onSurface),
+                              : foreground),
                   overlayColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.disabled)) {
                       return Colors.transparent;
                     }
                     final color = (items[index].selected ?? false)
                         ? colors.onTertiaryContainer
-                        : colors.onSurface;
+                        : foreground;
                     if (states.contains(WidgetState.pressed) ||
                         (showFocusHighlight &&
                             states.contains(WidgetState.focused))) {
@@ -332,9 +385,14 @@ class CommonPopupMenu {
                                 index == items.length - 1 ? 12 : 4)),
                   )),
                   textStyle: WidgetStatePropertyAll(
-                      Theme.of(context).textTheme.bodyLarge),
+                      (items[index].selected ?? false)
+                          ? Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(fontWeight: FontWeight.w600)
+                          : Theme.of(context).textTheme.bodyLarge),
                 ),
-                child: _MenuItemContent(item: items[index]),
+                child: _MenuItemContent(item: items[index], vibrant: vibrant),
               ),
             )),
           ),
@@ -344,7 +402,8 @@ class CommonPopupMenu {
 }
 
 class _MenuItemContent extends StatelessWidget {
-  const _MenuItemContent({required this.item});
+  const _MenuItemContent({required this.item, required this.vibrant});
+  final bool vibrant;
   final PopupMenuItemData item;
 
   @override
@@ -353,7 +412,7 @@ class _MenuItemContent extends StatelessWidget {
     final enabled = item.onPressed != null;
     final iconColor = !enabled
         ? colors.onSurface.withValues(alpha: 0.38)
-        : (item.selected ?? false)
+        : (vibrant || (item.selected ?? false))
             ? colors.onTertiaryContainer
             : colors.onSurfaceVariant;
     final leading = item.iconWidget ??
@@ -366,11 +425,11 @@ class _MenuItemContent extends StatelessWidget {
           child:
               SizedBox.square(dimension: 20, child: FittedBox(child: leading)),
         )),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
       ],
       Expanded(child: Text(item.label)),
       if (item.selected != null) ...[
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
         SizedBox.square(
             dimension: 20,
             child: (item.selected ?? false)
@@ -381,4 +440,18 @@ class _MenuItemContent extends StatelessWidget {
       ],
     ]);
   }
+}
+
+MenuStyle actionMenuStyle(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(3),
+    side: const WidgetStatePropertyAll(BorderSide.none),
+    shape: const WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16))),
+    ),
+  );
 }
