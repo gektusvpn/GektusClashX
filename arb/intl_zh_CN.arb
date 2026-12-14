@@ -91,6 +91,7 @@
   "edit": "编辑",
   "confirm": "确定",
   "update": "更新",
+  "updatingSubscription": "正在更新订阅",
   "add": "添加",
   "save": "保存",
   "delete": "删除",
@@ -494,6 +495,39 @@
   "subscriptionExpired": "您的订阅已过期",
   "renew": "续订",
   "subscriptionValidity": "有效期",
+  "subscriptionUntil": "至 {date}",
+  "subscriptionDaysLeft": "剩余 {days} 天",
+  "subscriptionEndsToday": "今天到期",
+  "subscriptionTrafficLimit": "共 {total}",
+  "subscriptionRefillToday": "流量今天重置",
+  "subscriptionRefillTomorrow": "流量明天重置",
+  "subscriptionRefillOn": "流量于{date}重置",
+  "@subscriptionRefillOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "@subscriptionUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionTrafficLimit": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionLifetime": "永久",
   "plans": "套餐",
   "announcement": "公告",

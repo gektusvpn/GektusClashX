@@ -38,9 +38,17 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(count) => "已选择 ${count} 项";
 
-  static String m9(days) => "您的订阅将在${days}天后到期";
+  static String m9(days) => "剩余 ${days} 天";
 
-  static String m10(label) => "${label}必须为URL";
+  static String m10(days) => "您的订阅将在${days}天后到期";
+
+  static String m11(date) => "流量于${date}重置";
+
+  static String m12(total) => "共 ${total}";
+
+  static String m13(date) => "至 ${date}";
+
+  static String m14(label) => "${label}必须为URL";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -566,8 +574,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("风格"),
     "subRule": MessageLookupByLibrary.simpleMessage("子规则"),
     "submit": MessageLookupByLibrary.simpleMessage("提交"),
+    "subscriptionDaysLeft": m9,
+    "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("今天到期"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已过期"),
-    "subscriptionExpiresInDays": m9,
+    "subscriptionExpiresInDays": m10,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "您的订阅今天到期",
@@ -576,6 +586,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "订阅链接已复制到剪贴板",
     ),
+    "subscriptionRefillOn": m11,
+    "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage("流量今天重置"),
+    "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
+      "流量明天重置",
+    ),
+    "subscriptionTrafficLimit": m12,
+    "subscriptionUntil": m13,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有效期"),
     "support": MessageLookupByLibrary.simpleMessage("支持"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -630,10 +647,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "updateChannelStable": MessageLookupByLibrary.simpleMessage("稳定版"),
     "updateChannelTesting": MessageLookupByLibrary.simpleMessage("测试版"),
+    "updatingSubscription": MessageLookupByLibrary.simpleMessage("正在更新订阅"),
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过URL获取配置文件"),
-    "urlTip": m10,
+    "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "value": MessageLookupByLibrary.simpleMessage("值"),

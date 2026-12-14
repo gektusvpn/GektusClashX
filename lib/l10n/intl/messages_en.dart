@@ -40,9 +40,17 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(count) => "${count} items have been selected";
 
-  static String m9(days) => "Your subscription expires in ${days} day(s)";
+  static String m9(days) => "${days} d left";
 
-  static String m10(label) => "${label} must be a url";
+  static String m10(days) => "Your subscription expires in ${days} day(s)";
+
+  static String m11(date) => "Traffic resets ${date}";
+
+  static String m12(total) => "of ${total}";
+
+  static String m13(date) => "Until ${date}";
+
+  static String m14(label) => "${label} must be a url";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -875,6 +883,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Submit"),
     "subscription": MessageLookupByLibrary.simpleMessage("Subscription"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Active"),
+    "subscriptionDaysLeft": m9,
+    "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
+      "Expires today",
+    ),
     "subscriptionEternal": MessageLookupByLibrary.simpleMessage(
       "Lifetime Subscription",
     ),
@@ -884,7 +896,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Expired",
     ),
-    "subscriptionExpiresInDays": m9,
+    "subscriptionExpiresInDays": m10,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Subscription expires soon",
     ),
@@ -895,9 +907,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "Subscription link copied to clipboard",
     ),
+    "subscriptionRefillOn": m11,
+    "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
+      "Traffic resets today",
+    ),
+    "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
+      "Traffic resets tomorrow",
+    ),
+    "subscriptionTrafficLimit": m12,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Lifetime Subscription",
     ),
+    "subscriptionUntil": m13,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("Validity"),
     "successTitle": MessageLookupByLibrary.simpleMessage("Success"),
     "support": MessageLookupByLibrary.simpleMessage("Support"),
@@ -977,12 +998,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateChannelStable": MessageLookupByLibrary.simpleMessage("Stable"),
     "updateChannelTesting": MessageLookupByLibrary.simpleMessage("Testing"),
     "updated": MessageLookupByLibrary.simpleMessage("Updated"),
+    "updatingSubscription": MessageLookupByLibrary.simpleMessage(
+      "Updating subscription",
+    ),
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m10,
+    "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "value": MessageLookupByLibrary.simpleMessage("Value"),

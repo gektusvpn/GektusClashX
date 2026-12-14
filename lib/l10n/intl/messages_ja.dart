@@ -38,9 +38,17 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(count) => "${count} 項目が選択されています";
 
-  static String m9(days) => "サブスクリプションは${days}日後に期限切れになります";
+  static String m9(days) => "残り${days}日";
 
-  static String m10(label) => "${label}はURLである必要があります";
+  static String m10(days) => "サブスクリプションは${days}日後に期限切れになります";
+
+  static String m11(date) => "通信量は${date}にリセット";
+
+  static String m12(total) => "上限 ${total}";
+
+  static String m13(date) => "${date}まで";
+
+  static String m14(label) => "${label}はURLである必要があります";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -652,10 +660,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
     "subRule": MessageLookupByLibrary.simpleMessage("サブルール"),
     "submit": MessageLookupByLibrary.simpleMessage("送信"),
+    "subscriptionDaysLeft": m9,
+    "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("本日まで"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションが期限切れになりました",
     ),
-    "subscriptionExpiresInDays": m9,
+    "subscriptionExpiresInDays": m10,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションがまもなく期限切れ",
     ),
@@ -666,6 +676,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションリンクをクリップボードにコピーしました",
     ),
+    "subscriptionRefillOn": m11,
+    "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
+      "通信量は本日リセット",
+    ),
+    "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
+      "通信量は明日リセット",
+    ),
+    "subscriptionTrafficLimit": m12,
+    "subscriptionUntil": m13,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有効期間"),
     "support": MessageLookupByLibrary.simpleMessage("サポート"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -726,10 +745,13 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "updateChannelStable": MessageLookupByLibrary.simpleMessage("安定版"),
     "updateChannelTesting": MessageLookupByLibrary.simpleMessage("テスト版"),
+    "updatingSubscription": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションを更新中",
+    ),
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("URL経由でプロファイルを取得"),
-    "urlTip": m10,
+    "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "value": MessageLookupByLibrary.simpleMessage("値"),

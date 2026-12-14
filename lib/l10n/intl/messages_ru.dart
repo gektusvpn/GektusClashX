@@ -39,9 +39,17 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(count) => "Выбрано ${count} элементов";
 
-  static String m9(days) => "Ваша подписка истекает через ${days} дн.";
+  static String m9(days) => "Осталось ${days} дн.";
 
-  static String m10(label) => "${label} должен быть URL";
+  static String m10(days) => "Ваша подписка истекает через ${days} дн.";
+
+  static String m11(date) => "Сброс трафика ${date}";
+
+  static String m12(total) => "из ${total}";
+
+  static String m13(date) => "до ${date}";
+
+  static String m14(label) => "${label} должен быть URL";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -914,6 +922,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Отправить"),
     "subscription": MessageLookupByLibrary.simpleMessage("Подписка"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Активна"),
+    "subscriptionDaysLeft": m9,
+    "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
+      "Истекает сегодня",
+    ),
     "subscriptionEternal": MessageLookupByLibrary.simpleMessage(
       "Бессрочная подписка",
     ),
@@ -923,7 +935,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Истекла",
     ),
-    "subscriptionExpiresInDays": m9,
+    "subscriptionExpiresInDays": m10,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Подписка скоро истекает",
     ),
@@ -934,9 +946,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "Ссылка подписки скопирована в буфер обмена",
     ),
+    "subscriptionRefillOn": m11,
+    "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
+      "Сброс трафика сегодня",
+    ),
+    "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
+      "Сброс трафика завтра",
+    ),
+    "subscriptionTrafficLimit": m12,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Бессрочная подписка",
     ),
+    "subscriptionUntil": m13,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage(
       "Срок действия",
     ),
@@ -1026,10 +1047,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateChannelStable": MessageLookupByLibrary.simpleMessage("Стабильная"),
     "updateChannelTesting": MessageLookupByLibrary.simpleMessage("Тестовая"),
     "updated": MessageLookupByLibrary.simpleMessage("Обновлено"),
+    "updatingSubscription": MessageLookupByLibrary.simpleMessage(
+      "Обновление подписки",
+    ),
     "upload": MessageLookupByLibrary.simpleMessage("Отправка"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("Загрузить профиль по URL"),
-    "urlTip": m10,
+    "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",

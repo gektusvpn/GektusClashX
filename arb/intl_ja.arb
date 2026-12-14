@@ -91,6 +91,7 @@
   "edit": "編集",
   "confirm": "確認",
   "update": "更新",
+  "updatingSubscription": "サブスクリプションを更新中",
   "add": "追加",
   "save": "保存",
   "delete": "削除",
@@ -494,6 +495,39 @@
   "subscriptionExpired": "サブスクリプションが期限切れになりました",
   "renew": "更新",
   "subscriptionValidity": "有効期間",
+  "subscriptionUntil": "{date}まで",
+  "subscriptionDaysLeft": "残り{days}日",
+  "subscriptionEndsToday": "本日まで",
+  "subscriptionTrafficLimit": "上限 {total}",
+  "subscriptionRefillToday": "通信量は本日リセット",
+  "subscriptionRefillTomorrow": "通信量は明日リセット",
+  "subscriptionRefillOn": "通信量は{date}にリセット",
+  "@subscriptionRefillOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "@subscriptionUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionTrafficLimit": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionLifetime": "無期限",
   "plans": "プラン",
   "announcement": "お知らせ",

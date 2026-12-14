@@ -112,6 +112,7 @@
   "edit": "Редактировать",
   "confirm": "Подтвердить",
   "update": "Обновить",
+  "updatingSubscription": "Обновление подписки",
   "add": "Добавить",
   "save": "Сохранить",
   "delete": "Удалить",
@@ -514,6 +515,39 @@
   "trafficUnlimited": "Безлимитный трафик",
   "subscriptionEternal": "Бессрочная подписка",
   "subscriptionValidity": "Срок действия",
+  "subscriptionUntil": "до {date}",
+  "subscriptionDaysLeft": "Осталось {days} дн.",
+  "subscriptionEndsToday": "Истекает сегодня",
+  "subscriptionTrafficLimit": "из {total}",
+  "subscriptionRefillToday": "Сброс трафика сегодня",
+  "subscriptionRefillTomorrow": "Сброс трафика завтра",
+  "subscriptionRefillOn": "Сброс трафика {date}",
+  "@subscriptionRefillOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "@subscriptionUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionTrafficLimit": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionLifetime": "Бессрочно",
   "expiresOn": "Истекает",
   "untilDate": "до",

@@ -959,6 +959,16 @@ class AppLocalizations {
     return Intl.message('Update', name: 'update', desc: '', args: []);
   }
 
+  /// `Updating subscription`
+  String get updatingSubscription {
+    return Intl.message(
+      'Updating subscription',
+      name: 'updatingSubscription',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Add`
   String get add {
     return Intl.message('Add', name: 'add', desc: '', args: []);
@@ -4021,6 +4031,76 @@ class AppLocalizations {
       name: 'subscriptionValidity',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Until {date}`
+  String subscriptionUntil(String date) {
+    return Intl.message(
+      'Until $date',
+      name: 'subscriptionUntil',
+      desc: '',
+      args: [date],
+    );
+  }
+
+  /// `{days} d left`
+  String subscriptionDaysLeft(String days) {
+    return Intl.message(
+      '$days d left',
+      name: 'subscriptionDaysLeft',
+      desc: '',
+      args: [days],
+    );
+  }
+
+  /// `Expires today`
+  String get subscriptionEndsToday {
+    return Intl.message(
+      'Expires today',
+      name: 'subscriptionEndsToday',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `of {total}`
+  String subscriptionTrafficLimit(String total) {
+    return Intl.message(
+      'of $total',
+      name: 'subscriptionTrafficLimit',
+      desc: '',
+      args: [total],
+    );
+  }
+
+  /// `Traffic resets today`
+  String get subscriptionRefillToday {
+    return Intl.message(
+      'Traffic resets today',
+      name: 'subscriptionRefillToday',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Traffic resets tomorrow`
+  String get subscriptionRefillTomorrow {
+    return Intl.message(
+      'Traffic resets tomorrow',
+      name: 'subscriptionRefillTomorrow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Traffic resets {date}`
+  String subscriptionRefillOn(String date) {
+    return Intl.message(
+      'Traffic resets $date',
+      name: 'subscriptionRefillOn',
+      desc: '',
+      args: [date],
     );
   }
 
