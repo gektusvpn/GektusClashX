@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
@@ -22,6 +23,9 @@ class CommonScaffold extends ConsumerStatefulWidget {
     this.bottomNavigationBar,
     this.leading,
     this.title,
+    this.titleContent,
+    this.titleSpacing,
+    this.actionsPadding,
     this.actions,
     this.automaticallyImplyLeading = true,
     this.centerTitle,
@@ -61,6 +65,9 @@ class CommonScaffold extends ConsumerStatefulWidget {
   final Widget? sideNavigationBar;
   final Color? backgroundColor;
   final String? title;
+  final Widget? titleContent;
+  final double? titleSpacing;
+  final EdgeInsetsGeometry? actionsPadding;
   final Widget? leading;
   final List<Widget>? actions;
   final bool automaticallyImplyLeading;
@@ -265,9 +272,23 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
           AxisDirection.down => metrics.extentBefore > 0,
           AxisDirection.left || AxisDirection.right => false,
         };
-    _appBarScrolledUnderByPage[widget.appBarStateId] = isScrolledUnder;
+    final page = widget.appBarStateId;
+    _appBarScrolledUnderByPage[page] = isScrolledUnder;
     if (_appBarScrolledUnder.value != isScrolledUnder) {
-      _appBarScrolledUnder.value = isScrolledUnder;
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        // Restoring a scroll offset during layout can dispatch a notification.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              widget.enableAppBarScrolledUnderEffect &&
+              widget.appBarStateId == page) {
+            _appBarScrolledUnder.value =
+                _appBarScrolledUnderByPage[page] ?? false;
+          }
+        });
+      } else {
+        _appBarScrolledUnder.value = isScrolledUnder;
+      }
     }
     return false;
   }
@@ -326,16 +347,17 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
             hintText: appLocalizations.search,
           ),
         )
-      : Text(
-          !_isEdit
-              ? widget.title!
-              : appLocalizations.selectedCountTitle(
-                  "${_appBarState.value.editState?.editCount ?? 0}",
-                ),
-          style: context.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        );
+      : (!_isEdit ? widget.titleContent : null) ??
+          Text(
+            !_isEdit
+                ? widget.title!
+                : appLocalizations.selectedCountTitle(
+                    "${_appBarState.value.editState?.editCount ?? 0}",
+                  ),
+            style: context.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          );
 
   List<Widget> _buildActions(
     AppBarSearchState? searchState,
@@ -436,7 +458,7 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
                         toolbarHeight: isAndroidTV ? 72 : null,
                         actionsPadding: isAndroidTV
                             ? const EdgeInsetsDirectional.only(end: 32)
-                            : null,
+                            : widget.actionsPadding,
                         backgroundColor: widget.enableAppBarScrolledUnderEffect
                             ? isScrolledUnder
                                 ? context.colorScheme.surfaceContainer
@@ -458,6 +480,7 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
                             : null,
                         animateColor: true,
                         centerTitle: widget.centerTitle ?? false,
+                        titleSpacing: widget.titleSpacing,
                         automaticallyImplyLeading: isAndroidTV
                             ? false
                             : widget.automaticallyImplyLeading,
@@ -535,7 +558,10 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
   @override
   Widget build(BuildContext context) {
     assert(
-      !widget.showAppBar || widget.appBar != null || widget.title != null,
+      !widget.showAppBar ||
+          widget.appBar != null ||
+          widget.title != null ||
+          widget.titleContent != null,
     );
     final backgroundUrl =
         widget.disableBackground ? null : ref.watch(backgroundUrlProvider);
