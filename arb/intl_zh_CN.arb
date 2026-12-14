@@ -106,7 +106,10 @@
   "qrcode": "二维码",
   "qrcodeDesc": "扫描二维码获取配置文件",
   "url": "URL",
-  "urlDesc": "通过URL获取配置文件",
+  "urlDesc": "通过链接加载配置文件",
+  "subscriptionLinkLabel": "订阅链接",
+  "subscriptionLinkHint": "粘贴服务商提供的订阅链接。",
+  "subscriptionLinkInvalid": "请输入以 https:// 或 http:// 开头的有效链接。",
   "file": "文件",
   "fileDesc": "直接上传配置文件",
   "fileTooLarge": "文件过大",
@@ -507,6 +510,8 @@
       "date": {"type": "String"}
     }
   },
+  "manageProfiles": "管理",
+  "editProfile": "编辑配置",
   "@subscriptionUntil": {
     "placeholders": {
       "date": {
@@ -559,5 +564,12 @@
   "scanProfileWithPhone": "请使用手机相机扫描此二维码。将两台设备连接到同一网络，然后在手机上粘贴订阅链接。",
   "receivingProfile": "正在接收配置…",
   "profileReceived": "配置已添加",
-  "profileReceiveFailed": "无法添加配置"
+  "profileReceiveFailed": "无法添加配置",
+  "profileImportErrorTitle": "无法添加配置",
+  "profileImportLinkNotFound": "未找到订阅。请检查链接后重试。",
+  "profileImportAccessDenied": "服务器拒绝访问此订阅。请确认链接仍然有效。",
+  "profileImportNetworkError": "无法连接到订阅服务器。请检查网络连接后重试。",
+  "profileImportServerError": "订阅服务器返回错误。请稍后重试。",
+  "profileImportInvalidResponse": "无法加载或应用订阅。请检查链接或联系提供商。",
+  "profileImportCheckLink": "检查链接"
 }

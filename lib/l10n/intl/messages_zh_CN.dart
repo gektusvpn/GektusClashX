@@ -246,6 +246,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "正在下载 Zashboard…",
     ),
     "edit": MessageLookupByLibrary.simpleMessage("编辑"),
+    "editProfile": MessageLookupByLibrary.simpleMessage("编辑配置"),
     "email": MessageLookupByLibrary.simpleMessage("电子邮件"),
     "emptyTip": m3,
     "en": MessageLookupByLibrary.simpleMessage("英语"),
@@ -345,6 +346,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "loopback": MessageLookupByLibrary.simpleMessage("回环解锁工具"),
     "loopbackDesc": MessageLookupByLibrary.simpleMessage("用于UWP回环解锁"),
     "loose": MessageLookupByLibrary.simpleMessage("宽松"),
+    "manageProfiles": MessageLookupByLibrary.simpleMessage("管理"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage("这些设置由您的提供商管理"),
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
       "这些参数由您的提供商管理",
@@ -457,6 +459,23 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("请输入自动更新间隔时间"),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "配置文件已经修改,是否关闭自动更新 ",
+    ),
+    "profileImportAccessDenied": MessageLookupByLibrary.simpleMessage(
+      "服务器拒绝访问此订阅。请确认链接仍然有效。",
+    ),
+    "profileImportCheckLink": MessageLookupByLibrary.simpleMessage("检查链接"),
+    "profileImportErrorTitle": MessageLookupByLibrary.simpleMessage("无法添加配置"),
+    "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "无法加载或应用订阅。请检查链接或联系提供商。",
+    ),
+    "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
+      "未找到订阅。请检查链接后重试。",
+    ),
+    "profileImportNetworkError": MessageLookupByLibrary.simpleMessage(
+      "无法连接到订阅服务器。请检查网络连接后重试。",
+    ),
+    "profileImportServerError": MessageLookupByLibrary.simpleMessage(
+      "订阅服务器返回错误。请稍后重试。",
     ),
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "请输入配置名称",
@@ -586,6 +605,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "订阅链接已复制到剪贴板",
     ),
+    "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
+      "粘贴服务商提供的订阅链接。",
+    ),
+    "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
+      "请输入以 https:// 或 http:// 开头的有效链接。",
+    ),
+    "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage("订阅链接"),
     "subscriptionRefillOn": m11,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage("流量今天重置"),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
@@ -650,7 +676,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updatingSubscription": MessageLookupByLibrary.simpleMessage("正在更新订阅"),
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlDesc": MessageLookupByLibrary.simpleMessage("通过URL获取配置文件"),
+    "urlDesc": MessageLookupByLibrary.simpleMessage("通过链接加载配置文件"),
     "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),

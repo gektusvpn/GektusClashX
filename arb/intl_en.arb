@@ -132,7 +132,10 @@
   "qrcode": "QR code",
   "qrcodeDesc": "Scan QR code to obtain profile",
   "url": "URL",
-  "urlDesc": "Obtain profile through URL",
+  "urlDesc": "Load a profile from a link",
+  "subscriptionLinkLabel": "Subscription link",
+  "subscriptionLinkHint": "Paste the subscription link from your provider.",
+  "subscriptionLinkInvalid": "Enter a valid link starting with https:// or http://.",
   "file": "File",
   "fileDesc": "Directly upload profile",
   "fileTooLarge": "File is too large",
@@ -526,6 +529,8 @@
       "date": {"type": "String"}
     }
   },
+  "manageProfiles": "Manage",
+  "editProfile": "Edit profile",
   "@subscriptionUntil": {
     "placeholders": {
       "date": {
@@ -614,5 +619,12 @@
   "scanProfileWithPhone": "Scan this code with your phone camera. Keep both devices on the same network, then paste your subscription link on the phone.",
   "receivingProfile": "Receiving profile…",
   "profileReceived": "Profile added",
-  "profileReceiveFailed": "Could not add the profile"
+  "profileReceiveFailed": "Could not add the profile",
+  "profileImportErrorTitle": "Could not add the profile",
+  "profileImportLinkNotFound": "The subscription was not found. Check the link and try again.",
+  "profileImportAccessDenied": "The server denied access to this subscription. Check that the link is still valid.",
+  "profileImportNetworkError": "Could not reach the subscription server. Check your connection and try again.",
+  "profileImportServerError": "The subscription server returned an error. Try again later.",
+  "profileImportInvalidResponse": "The subscription could not be loaded or applied. Check the link or contact your provider.",
+  "profileImportCheckLink": "Check link"
 }

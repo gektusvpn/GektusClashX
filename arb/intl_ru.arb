@@ -132,7 +132,10 @@
   "qrcode": "QR-код",
   "qrcodeDesc": "Сканировать QR-код для получения профиля",
   "url": "URL",
-  "urlDesc": "Загрузить профиль по URL",
+  "urlDesc": "Загрузить профиль по ссылке",
+  "subscriptionLinkLabel": "Ссылка на подписку",
+  "subscriptionLinkHint": "Вставьте ссылку, которую вы получили от провайдера.",
+  "subscriptionLinkInvalid": "Проверьте ссылку. Она должна начинаться с https:// или http://.",
   "file": "Файл",
   "fileDesc": "Загрузить профиль из файла",
   "fileTooLarge": "Файл слишком большой",
@@ -527,6 +530,8 @@
       "date": {"type": "String"}
     }
   },
+  "manageProfiles": "Управление",
+  "editProfile": "Редактировать профиль",
   "@subscriptionUntil": {
     "placeholders": {
       "date": {
@@ -615,5 +620,12 @@
   "scanProfileWithPhone": "Отсканируйте код камерой телефона. Подключите оба устройства к одной сети и вставьте ссылку на подписку на телефоне.",
   "receivingProfile": "Получаю профиль…",
   "profileReceived": "Профиль добавлен",
-  "profileReceiveFailed": "Не удалось добавить профиль"
+  "profileReceiveFailed": "Не удалось добавить профиль",
+  "profileImportErrorTitle": "Не удалось добавить профиль",
+  "profileImportLinkNotFound": "Подписка по этой ссылке не найдена. Проверьте ссылку и попробуйте ещё раз.",
+  "profileImportAccessDenied": "Сервер отказал в доступе к подписке. Проверьте, что ссылка ещё действительна.",
+  "profileImportNetworkError": "Не удалось связаться с сервером подписки. Проверьте подключение и попробуйте ещё раз.",
+  "profileImportServerError": "Сервер подписки вернул ошибку. Попробуйте ещё раз позже.",
+  "profileImportInvalidResponse": "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к провайдеру.",
+  "profileImportCheckLink": "Проверить ссылку"
 }

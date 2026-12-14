@@ -106,7 +106,10 @@
   "qrcode": "QRコード",
   "qrcodeDesc": "QRコードをスキャンしてプロファイルを取得",
   "url": "URL",
-  "urlDesc": "URL経由でプロファイルを取得",
+  "urlDesc": "リンクからプロファイルを読み込む",
+  "subscriptionLinkLabel": "サブスクリプションのリンク",
+  "subscriptionLinkHint": "プロバイダから受け取ったリンクを貼り付けてください。",
+  "subscriptionLinkInvalid": "https:// または http:// で始まる有効なリンクを入力してください。",
   "file": "ファイル",
   "fileDesc": "プロファイルを直接アップロード",
   "fileTooLarge": "ファイルが大きすぎます",
@@ -507,6 +510,8 @@
       "date": {"type": "String"}
     }
   },
+  "manageProfiles": "管理",
+  "editProfile": "プロファイルを編集",
   "@subscriptionUntil": {
     "placeholders": {
       "date": {
@@ -559,5 +564,12 @@
   "scanProfileWithPhone": "スマートフォンのカメラでコードを読み取ってください。両方のデバイスを同じネットワークに接続し、スマートフォンにサブスクリプションのリンクを貼り付けてください。",
   "receivingProfile": "プロファイルを受信中…",
   "profileReceived": "プロファイルを追加しました",
-  "profileReceiveFailed": "プロファイルを追加できませんでした"
+  "profileReceiveFailed": "プロファイルを追加できませんでした",
+  "profileImportErrorTitle": "プロファイルを追加できませんでした",
+  "profileImportLinkNotFound": "サブスクリプションが見つかりません。リンクを確認して、もう一度お試しください。",
+  "profileImportAccessDenied": "サーバーがサブスクリプションへのアクセスを拒否しました。リンクが有効か確認してください。",
+  "profileImportNetworkError": "サブスクリプションサーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
+  "profileImportServerError": "サブスクリプションサーバーでエラーが発生しました。時間をおいてお試しください。",
+  "profileImportInvalidResponse": "サブスクリプションを取得または適用できませんでした。リンクを確認するか、提供元にお問い合わせください。",
+  "profileImportCheckLink": "リンクを確認"
 }

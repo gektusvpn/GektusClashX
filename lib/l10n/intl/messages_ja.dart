@@ -272,6 +272,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Zashboard をダウンロード中…",
     ),
     "edit": MessageLookupByLibrary.simpleMessage("編集"),
+    "editProfile": MessageLookupByLibrary.simpleMessage("プロファイルを編集"),
     "email": MessageLookupByLibrary.simpleMessage("メール"),
     "emptyTip": m3,
     "en": MessageLookupByLibrary.simpleMessage("英語"),
@@ -385,6 +386,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "loopback": MessageLookupByLibrary.simpleMessage("ループバック解除ツール"),
     "loopbackDesc": MessageLookupByLibrary.simpleMessage("UWPループバック解除用"),
     "loose": MessageLookupByLibrary.simpleMessage("疎"),
+    "manageProfiles": MessageLookupByLibrary.simpleMessage("管理"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
       "これらの設定はプロバイダーによって管理されています",
     ),
@@ -525,6 +527,25 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("自動更新間隔を入力してください"),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "プロファイルが変更されました。自動更新を無効化しますか？",
+    ),
+    "profileImportAccessDenied": MessageLookupByLibrary.simpleMessage(
+      "サーバーがサブスクリプションへのアクセスを拒否しました。リンクが有効か確認してください。",
+    ),
+    "profileImportCheckLink": MessageLookupByLibrary.simpleMessage("リンクを確認"),
+    "profileImportErrorTitle": MessageLookupByLibrary.simpleMessage(
+      "プロファイルを追加できませんでした",
+    ),
+    "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションを取得または適用できませんでした。リンクを確認するか、提供元にお問い合わせください。",
+    ),
+    "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションが見つかりません。リンクを確認して、もう一度お試しください。",
+    ),
+    "profileImportNetworkError": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションサーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
+    ),
+    "profileImportServerError": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションサーバーでエラーが発生しました。時間をおいてお試しください。",
     ),
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "プロファイル名を入力してください",
@@ -676,6 +697,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションリンクをクリップボードにコピーしました",
     ),
+    "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
+      "プロバイダから受け取ったリンクを貼り付けてください。",
+    ),
+    "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
+      "https:// または http:// で始まる有効なリンクを入力してください。",
+    ),
+    "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションのリンク",
+    ),
     "subscriptionRefillOn": m11,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "通信量は本日リセット",
@@ -750,7 +780,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlDesc": MessageLookupByLibrary.simpleMessage("URL経由でプロファイルを取得"),
+    "urlDesc": MessageLookupByLibrary.simpleMessage("リンクからプロファイルを読み込む"),
     "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),

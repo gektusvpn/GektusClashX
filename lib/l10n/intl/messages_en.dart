@@ -362,6 +362,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Downloading Zashboard…",
     ),
     "edit": MessageLookupByLibrary.simpleMessage("Edit"),
+    "editProfile": MessageLookupByLibrary.simpleMessage("Edit profile"),
     "email": MessageLookupByLibrary.simpleMessage("Email"),
     "emptyTip": m3,
     "en": MessageLookupByLibrary.simpleMessage("English"),
@@ -526,6 +527,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Used for UWP loopback unlocking",
     ),
     "loose": MessageLookupByLibrary.simpleMessage("Loose"),
+    "manageProfiles": MessageLookupByLibrary.simpleMessage("Manage"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
       "These settings are managed by your provider",
     ),
@@ -700,6 +702,27 @@ class MessageLookup extends MessageLookupByLibrary {
         ),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "The profile has been modified. Do you want to disable auto update?",
+    ),
+    "profileImportAccessDenied": MessageLookupByLibrary.simpleMessage(
+      "The server denied access to this subscription. Check that the link is still valid.",
+    ),
+    "profileImportCheckLink": MessageLookupByLibrary.simpleMessage(
+      "Check link",
+    ),
+    "profileImportErrorTitle": MessageLookupByLibrary.simpleMessage(
+      "Could not add the profile",
+    ),
+    "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "The subscription could not be loaded or applied. Check the link or contact your provider.",
+    ),
+    "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
+      "The subscription was not found. Check the link and try again.",
+    ),
+    "profileImportNetworkError": MessageLookupByLibrary.simpleMessage(
+      "Could not reach the subscription server. Check your connection and try again.",
+    ),
+    "profileImportServerError": MessageLookupByLibrary.simpleMessage(
+      "The subscription server returned an error. Try again later.",
     ),
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "Please input the profile name",
@@ -907,6 +930,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "Subscription link copied to clipboard",
     ),
+    "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
+      "Paste the subscription link from your provider.",
+    ),
+    "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
+      "Enter a valid link starting with https:// or http://.",
+    ),
+    "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
+      "Subscription link",
+    ),
     "subscriptionRefillOn": m11,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Traffic resets today",
@@ -1004,7 +1036,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage(
-      "Obtain profile through URL",
+      "Load a profile from a link",
     ),
     "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),

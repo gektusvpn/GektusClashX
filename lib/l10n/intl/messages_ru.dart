@@ -371,6 +371,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Качаю Zashboard…",
     ),
     "edit": MessageLookupByLibrary.simpleMessage("Редактировать"),
+    "editProfile": MessageLookupByLibrary.simpleMessage(
+      "Редактировать профиль",
+    ),
     "email": MessageLookupByLibrary.simpleMessage("Почта"),
     "emptyTip": m3,
     "en": MessageLookupByLibrary.simpleMessage("Английский"),
@@ -547,6 +550,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Разблокировать Loopback для UWP-приложений",
     ),
     "loose": MessageLookupByLibrary.simpleMessage("Свободный"),
+    "manageProfiles": MessageLookupByLibrary.simpleMessage("Управление"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
       "Заблокированными настройками управляет ваш провайдер",
     ),
@@ -731,6 +735,27 @@ class MessageLookup extends MessageLookupByLibrary {
         ),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "Профиль был изменён. Отключить автообновление?",
+    ),
+    "profileImportAccessDenied": MessageLookupByLibrary.simpleMessage(
+      "Сервер отказал в доступе к подписке. Проверьте, что ссылка ещё действительна.",
+    ),
+    "profileImportCheckLink": MessageLookupByLibrary.simpleMessage(
+      "Проверить ссылку",
+    ),
+    "profileImportErrorTitle": MessageLookupByLibrary.simpleMessage(
+      "Не удалось добавить профиль",
+    ),
+    "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
+      "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к провайдеру.",
+    ),
+    "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
+      "Подписка по этой ссылке не найдена. Проверьте ссылку и попробуйте ещё раз.",
+    ),
+    "profileImportNetworkError": MessageLookupByLibrary.simpleMessage(
+      "Не удалось связаться с сервером подписки. Проверьте подключение и попробуйте ещё раз.",
+    ),
+    "profileImportServerError": MessageLookupByLibrary.simpleMessage(
+      "Сервер подписки вернул ошибку. Попробуйте ещё раз позже.",
     ),
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "Пожалуйста, введите имя профиля",
@@ -946,6 +971,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkCopied": MessageLookupByLibrary.simpleMessage(
       "Ссылка подписки скопирована в буфер обмена",
     ),
+    "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
+      "Вставьте ссылку, которую вы получили от провайдера.",
+    ),
+    "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
+      "Проверьте ссылку. Она должна начинаться с https:// или http://.",
+    ),
+    "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
+      "Ссылка на подписку",
+    ),
     "subscriptionRefillOn": m11,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика сегодня",
@@ -1052,7 +1086,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "upload": MessageLookupByLibrary.simpleMessage("Отправка"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlDesc": MessageLookupByLibrary.simpleMessage("Загрузить профиль по URL"),
+    "urlDesc": MessageLookupByLibrary.simpleMessage(
+      "Загрузить профиль по ссылке",
+    ),
     "urlTip": m14,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(

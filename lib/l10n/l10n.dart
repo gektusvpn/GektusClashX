@@ -1069,11 +1069,41 @@ class AppLocalizations {
     return Intl.message('URL', name: 'url', desc: '', args: []);
   }
 
-  /// `Obtain profile through URL`
+  /// `Load a profile from a link`
   String get urlDesc {
     return Intl.message(
-      'Obtain profile through URL',
+      'Load a profile from a link',
       name: 'urlDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Subscription link`
+  String get subscriptionLinkLabel {
+    return Intl.message(
+      'Subscription link',
+      name: 'subscriptionLinkLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paste the subscription link from your provider.`
+  String get subscriptionLinkHint {
+    return Intl.message(
+      'Paste the subscription link from your provider.',
+      name: 'subscriptionLinkHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid link starting with https:// or http://.`
+  String get subscriptionLinkInvalid {
+    return Intl.message(
+      'Enter a valid link starting with https:// or http://.',
+      name: 'subscriptionLinkInvalid',
       desc: '',
       args: [],
     );
@@ -4104,6 +4134,21 @@ class AppLocalizations {
     );
   }
 
+  /// `Manage`
+  String get manageProfiles {
+    return Intl.message('Manage', name: 'manageProfiles', desc: '', args: []);
+  }
+
+  /// `Edit profile`
+  String get editProfile {
+    return Intl.message(
+      'Edit profile',
+      name: 'editProfile',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Lifetime`
   String get subscriptionLifetime {
     return Intl.message(
@@ -4634,6 +4679,76 @@ class AppLocalizations {
     return Intl.message(
       'Could not add the profile',
       name: 'profileReceiveFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not add the profile`
+  String get profileImportErrorTitle {
+    return Intl.message(
+      'Could not add the profile',
+      name: 'profileImportErrorTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The subscription was not found. Check the link and try again.`
+  String get profileImportLinkNotFound {
+    return Intl.message(
+      'The subscription was not found. Check the link and try again.',
+      name: 'profileImportLinkNotFound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server denied access to this subscription. Check that the link is still valid.`
+  String get profileImportAccessDenied {
+    return Intl.message(
+      'The server denied access to this subscription. Check that the link is still valid.',
+      name: 'profileImportAccessDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not reach the subscription server. Check your connection and try again.`
+  String get profileImportNetworkError {
+    return Intl.message(
+      'Could not reach the subscription server. Check your connection and try again.',
+      name: 'profileImportNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The subscription server returned an error. Try again later.`
+  String get profileImportServerError {
+    return Intl.message(
+      'The subscription server returned an error. Try again later.',
+      name: 'profileImportServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The subscription could not be loaded or applied. Check the link or contact your provider.`
+  String get profileImportInvalidResponse {
+    return Intl.message(
+      'The subscription could not be loaded or applied. Check the link or contact your provider.',
+      name: 'profileImportInvalidResponse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check link`
+  String get profileImportCheckLink {
+    return Intl.message(
+      'Check link',
+      name: 'profileImportCheckLink',
       desc: '',
       args: [],
     );
