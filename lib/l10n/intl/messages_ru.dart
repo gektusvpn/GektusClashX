@@ -51,6 +51,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m14(label) => "${label} должен быть URL";
 
+  static String m15(days, time) => "${days} д. ${time}";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("О приложении"),
@@ -135,6 +137,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Это обновление нельзя установить поверх текущей сборки. Один раз переустановите приложение — следующие обновления будут устанавливаться обычно.",
     ),
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("Позже"),
+    "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("Новая версия"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
       "Вы можете пользоваться приложением во время загрузки. Ход загрузки и установка будут доступны в блоке обновления на главной странице.",
     ),
@@ -248,6 +251,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Импорт из буфера обмена",
     ),
     "collapseAll": MessageLookupByLibrary.simpleMessage("Свернуть всё"),
+    "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
+      "Свернуть меню",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("Цвет"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("Цветовые схемы"),
     "columns": MessageLookupByLibrary.simpleMessage("Столбцы"),
@@ -392,6 +398,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "exit": MessageLookupByLibrary.simpleMessage("Выход"),
     "expand": MessageLookupByLibrary.simpleMessage("Стандартный"),
     "expandAll": MessageLookupByLibrary.simpleMessage("Развернуть всё"),
+    "expandNavigationRail": MessageLookupByLibrary.simpleMessage(
+      "Развернуть меню",
+    ),
     "expirationTime": MessageLookupByLibrary.simpleMessage("Время истечения"),
     "expiresOn": MessageLookupByLibrary.simpleMessage("Истекает"),
     "exportFile": MessageLookupByLibrary.simpleMessage("Экспорт файла"),
@@ -557,6 +566,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
       "Этими параметрами управляет ваш провайдер",
     ),
+    "maximizeWindow": MessageLookupByLibrary.simpleMessage("Развернуть окно"),
     "megabyteUnit": MessageLookupByLibrary.simpleMessage("МБ"),
     "memoryInfo": MessageLookupByLibrary.simpleMessage("Информация о памяти"),
     "messageTest": MessageLookupByLibrary.simpleMessage(
@@ -570,6 +580,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Сворачивать приложение в трей вместо закрытия",
     ),
+    "minimizeWindow": MessageLookupByLibrary.simpleMessage("Свернуть окно"),
     "minutes": MessageLookupByLibrary.simpleMessage("Минут"),
     "mixedPort": MessageLookupByLibrary.simpleMessage("Смешанный порт"),
     "mode": MessageLookupByLibrary.simpleMessage("Режим"),
@@ -695,6 +706,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "password": MessageLookupByLibrary.simpleMessage("Пароль"),
     "paste": MessageLookupByLibrary.simpleMessage("Вставить"),
     "pasteFromClipboard": MessageLookupByLibrary.simpleMessage("Вставить"),
+    "pinWindow": MessageLookupByLibrary.simpleMessage("Закрепить окно"),
     "plans": MessageLookupByLibrary.simpleMessage("Тарифы"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "Пожалуйста, привяжите WebDAV",
@@ -864,6 +876,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "restart": MessageLookupByLibrary.simpleMessage("Перезапустить"),
     "restartCore": MessageLookupByLibrary.simpleMessage("Перезапустить ядро"),
+    "restoreWindow": MessageLookupByLibrary.simpleMessage(
+      "Восстановить размер окна",
+    ),
     "retry": MessageLookupByLibrary.simpleMessage("Повторить"),
     "routeAddress": MessageLookupByLibrary.simpleMessage("Адрес маршрутизации"),
     "routeAddressDesc": MessageLookupByLibrary.simpleMessage(
@@ -940,6 +955,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "При выключении будет использоваться системный DNS",
     ),
     "stop": MessageLookupByLibrary.simpleMessage("Стоп"),
+    "stopRailVpn": MessageLookupByLibrary.simpleMessage("Остановить"),
     "stopVpn": MessageLookupByLibrary.simpleMessage("Остановка VPN..."),
     "stopped": MessageLookupByLibrary.simpleMessage("Остановлено"),
     "style": MessageLookupByLibrary.simpleMessage("Стиль"),
@@ -1014,7 +1030,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tab": MessageLookupByLibrary.simpleMessage("Вкладка"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("Анимация вкладок"),
     "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
-      "Работает только в мобильном режиме",
+      "Плавная смена основных разделов",
     ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("Параллельный TCP"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage(
@@ -1069,6 +1085,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("Неизвестно"),
     "unnamed": MessageLookupByLibrary.simpleMessage("Без имени"),
+    "unpinWindow": MessageLookupByLibrary.simpleMessage("Открепить окно"),
     "untilDate": MessageLookupByLibrary.simpleMessage("до"),
     "update": MessageLookupByLibrary.simpleMessage("Обновить"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage(
@@ -1097,6 +1114,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Значение"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Яркие"),
     "view": MessageLookupByLibrary.simpleMessage("Просмотр"),
+    "vpnConnectionTimeWithDays": m15,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Изменение настроек, связанных с VPN",
     ),

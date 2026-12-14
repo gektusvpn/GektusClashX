@@ -50,6 +50,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m14(label) => "${label}はURLである必要があります";
 
+  static String m15(days, time) => "${days}日 ${time}";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("について"),
@@ -118,6 +120,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "現在のビルドにはこのアップデートを上書きインストールできません。一度アプリを再インストールすると、以降は通常どおり更新できます。",
     ),
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("後で"),
+    "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("新しいバージョン"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
       "ダウンロード中もアプリを使用できます。進行状況とインストールはホーム画面の更新カードに表示されます。",
     ),
@@ -190,6 +193,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("クリップボードにエクスポート"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("クリップボードからインポート"),
+    "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
+      "メニューを折りたたむ",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("カラー"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("カラースキーム"),
     "columns": MessageLookupByLibrary.simpleMessage("列"),
@@ -286,6 +292,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "existsTip": m4,
     "exit": MessageLookupByLibrary.simpleMessage("終了"),
     "expand": MessageLookupByLibrary.simpleMessage("標準"),
+    "expandNavigationRail": MessageLookupByLibrary.simpleMessage("メニューを展開"),
     "expirationTime": MessageLookupByLibrary.simpleMessage("有効期限"),
     "exportFile": MessageLookupByLibrary.simpleMessage("ファイルをエクスポート"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("ログをエクスポート"),
@@ -393,6 +400,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
       "これらのパラメータはプロバイダーによって管理されています",
     ),
+    "maximizeWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最大化"),
     "memoryInfo": MessageLookupByLibrary.simpleMessage("メモリ情報"),
     "messageTest": MessageLookupByLibrary.simpleMessage("メッセージテスト"),
     "messageTestTip": MessageLookupByLibrary.simpleMessage("これはメッセージです。"),
@@ -401,6 +409,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "システムの終了イベントを変更",
     ),
+    "minimizeWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最小化"),
     "minutes": MessageLookupByLibrary.simpleMessage("分"),
     "mixedPort": MessageLookupByLibrary.simpleMessage("混合ポート"),
     "mode": MessageLookupByLibrary.simpleMessage("モード"),
@@ -497,6 +506,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "palette": MessageLookupByLibrary.simpleMessage("パレット"),
     "password": MessageLookupByLibrary.simpleMessage("パスワード"),
     "paste": MessageLookupByLibrary.simpleMessage("貼り付け"),
+    "pinWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最前面に固定"),
     "plans": MessageLookupByLibrary.simpleMessage("プラン"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "WebDAVをバインドしてください",
@@ -625,6 +635,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "DNS接続がルールに従う（proxy-server-nameserverの設定が必要）",
     ),
     "restart": MessageLookupByLibrary.simpleMessage("再起動"),
+    "restoreWindow": MessageLookupByLibrary.simpleMessage("ウィンドウのサイズを元に戻す"),
     "retry": MessageLookupByLibrary.simpleMessage("再試行"),
     "routeAddress": MessageLookupByLibrary.simpleMessage("ルートアドレス"),
     "routeAddressDesc": MessageLookupByLibrary.simpleMessage("ルートアドレスを設定"),
@@ -676,6 +687,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "status": MessageLookupByLibrary.simpleMessage("ステータス"),
     "statusDesc": MessageLookupByLibrary.simpleMessage("無効時はシステムDNSを使用"),
     "stop": MessageLookupByLibrary.simpleMessage("停止"),
+    "stopRailVpn": MessageLookupByLibrary.simpleMessage("停止"),
     "stopVpn": MessageLookupByLibrary.simpleMessage("VPNを停止中..."),
     "stopped": MessageLookupByLibrary.simpleMessage("停止中"),
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
@@ -731,7 +743,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tab": MessageLookupByLibrary.simpleMessage("タブ"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("タブアニメーション"),
-    "tabAnimationDesc": MessageLookupByLibrary.simpleMessage("モバイル表示でのみ有効"),
+    "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
+      "メイン画面の切り替え時にフェードします",
+    ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP並列処理"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage("TCP並列処理を許可"),
     "termsOfService": MessageLookupByLibrary.simpleMessage("利用規約"),
@@ -767,6 +781,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("不明"),
     "unnamed": MessageLookupByLibrary.simpleMessage("無題"),
+    "unpinWindow": MessageLookupByLibrary.simpleMessage("最前面の固定を解除"),
     "update": MessageLookupByLibrary.simpleMessage("更新"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage("すべての地理データを更新"),
     "updateChannel": MessageLookupByLibrary.simpleMessage("更新チャンネル"),
@@ -787,6 +802,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("ビブラント"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
+    "vpnConnectionTimeWithDays": m15,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("VPN関連設定の変更"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",

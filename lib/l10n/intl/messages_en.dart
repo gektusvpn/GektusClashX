@@ -52,6 +52,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m14(label) => "${label} must be a url";
 
+  static String m15(days, time) => "${days}d ${time}";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("About"),
@@ -138,6 +140,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "This update cannot be installed over the current build. Reinstall the app once; future updates will then install normally.",
     ),
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("Later"),
+    "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("New version"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
       "You can keep using the app while the update downloads. Download progress and installation will appear in the update card on the home screen.",
     ),
@@ -243,6 +246,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "clipboardExport": MessageLookupByLibrary.simpleMessage("Export clipboard"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("Clipboard import"),
     "collapseAll": MessageLookupByLibrary.simpleMessage("Collapse all"),
+    "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
+      "Collapse menu",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("Color"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("Color schemes"),
     "columns": MessageLookupByLibrary.simpleMessage("Columns"),
@@ -379,6 +385,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "exit": MessageLookupByLibrary.simpleMessage("Exit"),
     "expand": MessageLookupByLibrary.simpleMessage("Standard"),
     "expandAll": MessageLookupByLibrary.simpleMessage("Expand all"),
+    "expandNavigationRail": MessageLookupByLibrary.simpleMessage("Expand menu"),
     "expirationTime": MessageLookupByLibrary.simpleMessage("Expiration time"),
     "expiresOn": MessageLookupByLibrary.simpleMessage("Expires on"),
     "exportFile": MessageLookupByLibrary.simpleMessage("Export file"),
@@ -534,6 +541,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
       "These parameters are managed by your provider",
     ),
+    "maximizeWindow": MessageLookupByLibrary.simpleMessage("Maximize window"),
     "megabyteUnit": MessageLookupByLibrary.simpleMessage("MB"),
     "memoryInfo": MessageLookupByLibrary.simpleMessage("Memory info"),
     "messageTest": MessageLookupByLibrary.simpleMessage("Message test"),
@@ -545,6 +553,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Modify the default system exit event",
     ),
+    "minimizeWindow": MessageLookupByLibrary.simpleMessage("Minimize window"),
     "minutes": MessageLookupByLibrary.simpleMessage("Minutes"),
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed Port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
@@ -662,6 +671,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "password": MessageLookupByLibrary.simpleMessage("Password"),
     "paste": MessageLookupByLibrary.simpleMessage("Paste"),
     "pasteFromClipboard": MessageLookupByLibrary.simpleMessage("Paste"),
+    "pinWindow": MessageLookupByLibrary.simpleMessage("Pin window"),
     "plans": MessageLookupByLibrary.simpleMessage("Plans"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "Please bind WebDAV",
@@ -823,6 +833,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "restart": MessageLookupByLibrary.simpleMessage("Restart"),
     "restartCore": MessageLookupByLibrary.simpleMessage("Restart core"),
+    "restoreWindow": MessageLookupByLibrary.simpleMessage("Restore window"),
     "retry": MessageLookupByLibrary.simpleMessage("Retry"),
     "routeAddress": MessageLookupByLibrary.simpleMessage("Route address"),
     "routeAddressDesc": MessageLookupByLibrary.simpleMessage(
@@ -899,6 +910,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "System DNS will be used when turned off",
     ),
     "stop": MessageLookupByLibrary.simpleMessage("Stop"),
+    "stopRailVpn": MessageLookupByLibrary.simpleMessage("Stop"),
     "stopVpn": MessageLookupByLibrary.simpleMessage("Stopping VPN..."),
     "stopped": MessageLookupByLibrary.simpleMessage("Stopped"),
     "style": MessageLookupByLibrary.simpleMessage("Style"),
@@ -969,7 +981,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tab": MessageLookupByLibrary.simpleMessage("Tab"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("Tab animation"),
     "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
-      "Effective only in mobile view",
+      "Fades between main sections",
     ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP concurrent"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage(
@@ -1018,6 +1030,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("Unknown"),
     "unnamed": MessageLookupByLibrary.simpleMessage("Unnamed"),
+    "unpinWindow": MessageLookupByLibrary.simpleMessage("Unpin window"),
     "untilDate": MessageLookupByLibrary.simpleMessage("until"),
     "update": MessageLookupByLibrary.simpleMessage("Update"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage(
@@ -1044,6 +1057,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Value"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Vibrant"),
     "view": MessageLookupByLibrary.simpleMessage("View"),
+    "vpnConnectionTimeWithDays": m15,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Modify VPN related settings",
     ),

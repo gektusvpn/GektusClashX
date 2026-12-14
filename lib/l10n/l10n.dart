@@ -264,6 +264,16 @@ class AppLocalizations {
     return Intl.message('Later', name: 'appUpdateLater', desc: '', args: []);
   }
 
+  /// `New version`
+  String get appUpdateNewVersion {
+    return Intl.message(
+      'New version',
+      name: 'appUpdateNewVersion',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Include in VPN`
   String get includeInVpn {
     return Intl.message(
@@ -1002,6 +1012,16 @@ class AppLocalizations {
   /// `day`
   String get day {
     return Intl.message('day', name: 'day', desc: '', args: []);
+  }
+
+  /// `{days}d {time}`
+  String vpnConnectionTimeWithDays(int days, String time) {
+    return Intl.message(
+      '${days}d $time',
+      name: 'vpnConnectionTimeWithDays',
+      desc: '',
+      args: [days, time],
+    );
   }
 
   /// `days`
@@ -2559,6 +2579,31 @@ class AppLocalizations {
     return Intl.message('Stop', name: 'stop', desc: '', args: []);
   }
 
+  /// `Expand menu`
+  String get expandNavigationRail {
+    return Intl.message(
+      'Expand menu',
+      name: 'expandNavigationRail',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collapse menu`
+  String get collapseNavigationRail {
+    return Intl.message(
+      'Collapse menu',
+      name: 'collapseNavigationRail',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop`
+  String get stopRailVpn {
+    return Intl.message('Stop', name: 'stopRailVpn', desc: '', args: []);
+  }
+
   /// `Enable`
   String get enableVpn {
     return Intl.message('Enable', name: 'enableVpn', desc: '', args: []);
@@ -3509,10 +3554,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Effective only in mobile view`
+  /// `Fades between main sections`
   String get tabAnimationDesc {
     return Intl.message(
-      'Effective only in mobile view',
+      'Fades between main sections',
       name: 'tabAnimationDesc',
       desc: '',
       args: [],
@@ -4679,6 +4724,51 @@ class AppLocalizations {
     return Intl.message(
       'Could not add the profile',
       name: 'profileReceiveFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pin window`
+  String get pinWindow {
+    return Intl.message('Pin window', name: 'pinWindow', desc: '', args: []);
+  }
+
+  /// `Unpin window`
+  String get unpinWindow {
+    return Intl.message(
+      'Unpin window',
+      name: 'unpinWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Minimize window`
+  String get minimizeWindow {
+    return Intl.message(
+      'Minimize window',
+      name: 'minimizeWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Maximize window`
+  String get maximizeWindow {
+    return Intl.message(
+      'Maximize window',
+      name: 'maximizeWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore window`
+  String get restoreWindow {
+    return Intl.message(
+      'Restore window',
+      name: 'restoreWindow',
       desc: '',
       args: [],
     );
