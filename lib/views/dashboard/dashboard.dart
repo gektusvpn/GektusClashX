@@ -33,5 +33,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> with PageMixin {
   List<Widget> get actions => const [DashboardHeaderActions()];
 
   @override
-  Widget build(BuildContext context) => const HeroConnect();
+  Widget build(BuildContext context) => HeroConnect(
+        viewMode: utils.getViewMode(MediaQuery.sizeOf(context).width),
+      );
 }
