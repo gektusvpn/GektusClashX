@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
-import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/providers.dart';
-import 'package:gektusclashx/views/tools.dart';
-import 'package:gektusclashx/widgets/widgets.dart';
 
 import 'widgets/hero_connect.dart';
 import 'widgets/support.dart';
@@ -33,22 +30,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> with PageMixin {
   }
 
   @override
-  List<Widget> get actions => [
-        DashboardHeaderActions(onSettings: _openSettings),
-      ];
-
-  Future<void> _openSettings() async {
-    final localizations = AppLocalizations.of(context);
-    await showExtend<void>(
-      context,
-      props: const ExtendProps(maxWidth: 480),
-      builder: (_, type) => AdaptiveSheetScaffold(
-        type: type,
-        title: localizations.settings,
-        body: const ToolsView(),
-      ),
-    );
-  }
+  List<Widget> get actions => const [DashboardHeaderActions()];
 
   @override
   Widget build(BuildContext context) => const HeroConnect();

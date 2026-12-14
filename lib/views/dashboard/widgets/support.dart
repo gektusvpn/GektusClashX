@@ -13,9 +13,7 @@ enum _SupportMethod { website, email }
 
 /// Keeps the dashboard actions together and follows the active subscription.
 class DashboardHeaderActions extends ConsumerStatefulWidget {
-  const DashboardHeaderActions({super.key, required this.onSettings});
-
-  final VoidCallback onSettings;
+  const DashboardHeaderActions({super.key});
 
   @override
   ConsumerState<DashboardHeaderActions> createState() =>
@@ -37,6 +35,7 @@ class _DashboardHeaderActionsState
     final headers = ref.watch(currentProfileProvider)?.providerHeaders;
     final url = headers?['support-url']?.trim() ?? '';
     final email = headers?['support-email']?.trim() ?? '';
+    if (url.isEmpty && email.isEmpty) return const SizedBox.shrink();
     final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
     final strings = AppLocalizations.of(context);
     final colors = context.colorScheme;
@@ -48,12 +47,12 @@ class _DashboardHeaderActionsState
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 1,
       )..layout();
-      // Reserve space for the leading control, page title, and toolbar insets.
+      // Reserve the profile trigger's width and the two title insets.
       final available = constraints.maxWidth.isFinite
           ? constraints.maxWidth
           : MediaQuery.sizeOf(context).width;
       final showLabel =
-          available >= label.width + 24 + 8 + 32 + 8 + 48 + 4 + 64;
+          available >= label.width + 24 + 8 + 32 + 8 + 66 + 32 + 8;
       label.dispose();
       Widget supportButton(VoidCallback onPressed,
               {WidgetStatesController? statesController}) =>
@@ -68,6 +67,7 @@ class _DashboardHeaderActionsState
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(40, 40),
                       fixedSize: const Size.fromHeight(40),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       visualDensity: VisualDensity.standard,
                       tapTargetSize: MaterialTapTargetSize.padded,
                       backgroundColor: colors.surfaceContainerHigh,
@@ -85,44 +85,30 @@ class _DashboardHeaderActionsState
                   onPressed: onPressed,
                   icon: const Icon(Icons.support_agent_rounded),
                 );
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        if (url.isNotEmpty || email.isNotEmpty) ...[
-          if (url.isNotEmpty && email.isNotEmpty && !isTV)
-            Builder(builder: (context) {
-              final popup = CommonPopupMenu(items: [
-                PopupMenuItemData(
-                  icon: _isTelegramUrl(url) ? null : Icons.language_rounded,
-                  iconWidget: _isTelegramUrl(url) ? const TelegramIcon() : null,
-                  label: _isTelegramUrl(url) ? 'Telegram' : strings.website,
-                  onPressed: () => unawaited(globalState.openUrl(url)),
-                ),
-                PopupMenuItemData(
-                  icon: Icons.mail_rounded,
-                  label: strings.email,
-                  onPressed: () =>
-                      unawaited(globalState.openUrl(_emailUri(email))),
-                ),
-              ]);
-              return CommonPopupBox(
-                focusNode: _supportFocus,
-                popup: popup,
-                targetBuilder: (open, focusNode, statesController) =>
-                    supportButton(open, statesController: statesController),
-              );
-            })
-          else
-            supportButton(() => unawaited(url.isNotEmpty && email.isNotEmpty
-                ? _showMethods(context, url, email)
-                : globalState
-                    .openUrl(url.isNotEmpty ? url : _emailUri(email)))),
-          const SizedBox(width: 4),
-        ],
-        CommonHeaderIconButton(
-          tooltip: strings.settings,
-          onPressed: widget.onSettings,
-          icon: const Icon(Icons.settings_rounded),
-        ),
-      ]);
+      if (url.isNotEmpty && email.isNotEmpty && !isTV) {
+        final popup = CommonPopupMenu(items: [
+          PopupMenuItemData(
+            icon: _isTelegramUrl(url) ? null : Icons.language_rounded,
+            iconWidget: _isTelegramUrl(url) ? const TelegramIcon() : null,
+            label: _isTelegramUrl(url) ? 'Telegram' : strings.website,
+            onPressed: () => unawaited(globalState.openUrl(url)),
+          ),
+          PopupMenuItemData(
+            icon: Icons.mail_rounded,
+            label: strings.email,
+            onPressed: () => unawaited(globalState.openUrl(_emailUri(email))),
+          ),
+        ]);
+        return CommonPopupBox(
+          focusNode: _supportFocus,
+          popup: popup,
+          targetBuilder: (open, focusNode, statesController) =>
+              supportButton(open, statesController: statesController),
+        );
+      }
+      return supportButton(() => unawaited(url.isNotEmpty && email.isNotEmpty
+          ? _showMethods(context, url, email)
+          : globalState.openUrl(url.isNotEmpty ? url : _emailUri(email))));
     });
   }
 

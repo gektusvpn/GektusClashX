@@ -9,6 +9,10 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/dashboard/widgets/support.dart';
+import 'package:gektusclashx/views/profiles/add_profile.dart';
+import 'package:gektusclashx/views/profiles/profile_switcher.dart';
+import 'package:gektusclashx/views/profiles/profiles.dart';
+import 'package:gektusclashx/widgets/profile_avatar.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -27,8 +31,6 @@ class _RecordingUrlLauncher extends UrlLauncherPlatform {
   }
 }
 
-final _profile = StateProvider<Profile?>((ref) => null);
-
 Profile _withContacts(Map<String, String> headers) => Profile(
       id: 'support-test',
       label: 'Support test',
@@ -43,7 +45,8 @@ Future<ProviderContainer> _pumpHeader(WidgetTester tester,
     double textScale = 1,
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
-    VoidCallback? onSettings}) async {
+    List<Profile> otherProfiles = const [],
+    String profileName = 'Support test'}) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -52,9 +55,12 @@ Future<ProviderContainer> _pumpHeader(WidgetTester tester,
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final container = ProviderContainer(overrides: [
     isAndroidTVProvider.overrideWith((ref) async => tv),
-    currentProfileProvider.overrideWith((ref) => ref.watch(_profile)),
   ]);
-  container.read(_profile.notifier).state = _withContacts(headers);
+  final profile = _withContacts(headers).copyWith(label: profileName);
+  globalState.config = globalState.config.copyWith(
+    profiles: [profile, ...otherProfiles],
+    currentProfileId: profile.id,
+  );
   await container.read(isAndroidTVProvider.future);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
@@ -74,7 +80,9 @@ Future<ProviderContainer> _pumpHeader(WidgetTester tester,
       ],
       home: CommonScaffold(
         title: locale.languageCode == 'ru' ? 'Главная' : 'Home',
-        actions: [DashboardHeaderActions(onSettings: onSettings ?? () {})],
+        titleContent: tv ? null : ProfileSwitcherButton(isMobile: width <= 600),
+        titleSpacing: tv ? null : 16,
+        actions: const [DashboardHeaderActions()],
         body: const SizedBox(),
       ),
     ),
@@ -106,21 +114,17 @@ void main() {
 
   testWidgets('header follows subscription changes and ignores empty contacts',
       (tester) async {
-    var settingsOpened = false;
     final container = await _pumpHeader(tester,
-        headers: {'support-url': '  ', 'support-email': '\t'},
-        onSettings: () => settingsOpened = true);
+        headers: {'support-url': '  ', 'support-email': '\t'});
     expect(find.byIcon(Icons.support_agent_rounded), findsNothing);
-    await tester.tap(find.byTooltip('Settings'));
-    expect(settingsOpened, isTrue);
+    expect(find.byTooltip('Settings'), findsNothing);
 
-    container.read(_profile.notifier).state =
-        _withContacts({'support-email': 'help@example.com'});
+    container
+        .read(profilesProvider.notifier)
+        .setProfile(_withContacts({'support-email': 'help@example.com'}));
     await tester.pumpAndSettle();
     expect(find.text('Support'), findsOneWidget);
-    expect(tester.getTopLeft(find.byIcon(Icons.support_agent_rounded)).dx,
-        lessThan(tester.getTopLeft(find.byIcon(Icons.settings_rounded)).dx));
-    container.read(_profile.notifier).state = null;
+    container.read(currentProfileIdProvider.notifier).value = null;
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.support_agent_rounded), findsNothing);
     expect(tester.takeException(), isNull);
@@ -140,8 +144,8 @@ void main() {
     expect(find.text('Email'), findsOneWidget);
     expect(find.byType(AdaptiveSheetScaffold), findsNothing);
     final menu = tester.getRect(find.byType(MenuItemButton).first);
-    expect(menu.left, greaterThanOrEqualTo(0));
-    expect(menu.right, lessThanOrEqualTo(360));
+    expect(menu.left, greaterThanOrEqualTo(8));
+    expect(menu.right, lessThanOrEqualTo(352));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNothing);
@@ -210,27 +214,26 @@ void main() {
     for (final width in [320.0, 360.0, 390.0]) {
       testWidgets('mobile header shows support label ($locale, $width)',
           (tester) async {
-        var settingsOpened = false;
         await _pumpHeader(tester,
             width: width,
             locale: locale,
-            headers: {'support-url': 'https://example.com'},
-            onSettings: () => settingsOpened = true);
+            headers: {'support-url': 'https://example.com'});
         final label =
             find.text(locale.languageCode == 'ru' ? 'Поддержка' : 'Support');
         expect(label, findsOneWidget);
-        expect(find.byType(FilledButton), findsOneWidget);
-        final button = tester.getRect(find.byType(FilledButton));
+        final button = tester.getRect(
+            find.ancestor(of: label, matching: find.byType(FilledButton)));
         expect(button.left, greaterThanOrEqualTo(0));
         expect(button.right, lessThanOrEqualTo(width));
-        await tester.tap(find.byIcon(Icons.settings_rounded));
-        expect(settingsOpened, isTrue);
+        expect(tester.getRect(find.byType(ProfileSwitcherButton)).right,
+            lessThanOrEqualTo(button.left));
         expect(tester.takeException(), isNull);
       });
     }
   }
 
-  testWidgets('narrow header with large text uses accessible icon buttons',
+  testWidgets(
+      'narrow header with large text keeps the profile pill and support',
       (tester) async {
     await _pumpHeader(tester,
         width: 320,
@@ -238,59 +241,196 @@ void main() {
         headers: {'support-url': 'https://example.com'});
     expect(find.text('Support'), findsNothing);
     expect(find.byTooltip('Support'), findsOneWidget);
-    for (final icon in [Icons.support_agent_rounded, Icons.settings_rounded]) {
-      final button = find.ancestor(
-          of: find.byIcon(icon), matching: find.byType(IconButton));
-      final size = tester.getSize(button);
-      expect(size.width, greaterThanOrEqualTo(48));
-      expect(size.height, greaterThanOrEqualTo(48));
-    }
-    final supportVisual = find.descendant(
-        of: find.ancestor(
-            of: find.byIcon(Icons.support_agent_rounded),
-            matching: find.byType(IconButton)),
-        matching: find.byType(Material));
-    final settingsVisual = find.descendant(
-        of: find.ancestor(
-            of: find.byIcon(Icons.settings_rounded),
-            matching: find.byType(IconButton)),
-        matching: find.byType(Material));
-    expect(
-        tester.getRect(settingsVisual).left -
-            tester.getRect(supportVisual).right,
-        12);
+    final support = find.ancestor(
+        of: find.byIcon(Icons.support_agent_rounded),
+        matching: find.byType(IconButton));
+    expect(tester.getSize(support), const Size(48, 48));
+    final pill = find.byType(ProfileSwitcherButton);
+    expect(tester.getRect(pill).right,
+        lessThanOrEqualTo(tester.getRect(support).left));
     expect(tester.takeException(), isNull);
   });
 
   for (final brightness in Brightness.values) {
     testWidgets(
-        'header has matching 40dp visuals and 48dp targets ($brightness)',
+        'profile pill fits beside labeled support at 360dp ($brightness)',
         (tester) async {
       await _pumpHeader(tester,
           brightness: brightness,
+          width: 360,
+          locale: const Locale('ru'),
+          textScale: 1.4,
           headers: {'support-url': 'https://example.com'});
-      final support = find.byType(FilledButton);
-      final settings = find.ancestor(
-          of: find.byIcon(Icons.settings_rounded),
-          matching: find.byType(IconButton));
+      final support = find.ancestor(
+          of: find.text('Поддержка'), matching: find.byType(FilledButton));
+      final profile = find.descendant(
+          of: find.byType(ProfileSwitcherButton),
+          matching: find.byType(FilledButton));
       final supportVisual =
           find.descendant(of: support, matching: find.byType(Material));
-      final settingsVisual =
-          find.descendant(of: settings, matching: find.byType(Material));
+      final profileVisual = find.descendant(
+          of: profile,
+          matching: find.byWidgetPredicate(
+              (widget) => widget is Material && widget.shape is StadiumBorder));
+      final avatar =
+          find.descendant(of: profile, matching: find.byType(ProfileAvatar));
+      final chevron = find.descendant(
+          of: profile,
+          matching: find.byIcon(Icons.keyboard_arrow_down_rounded));
+      final profileBox = tester.getRect(profileVisual);
+      final avatarBox = tester.getRect(avatar);
+      final chevronBox = tester.getRect(chevron);
+      final surface = tester.widget<Material>(profileVisual);
+      final colors = Theme.of(tester.element(profileVisual)).colorScheme;
+      expect(surface.color, colors.surfaceContainerHigh);
+      expect((surface.shape! as StadiumBorder).side, BorderSide.none);
+      expect(
+          IconTheme.of(tester.element(chevron)).color, colors.onSurfaceVariant);
       expect(tester.getSize(supportVisual).height, 40);
-      expect(tester.getSize(settingsVisual), const Size(40, 40));
+      expect(profileBox.size, const Size(66, 40));
+      expect(profileBox.left, 16);
+      expect(avatarBox.size, const Size(28, 28));
+      expect(avatarBox.topLeft - profileBox.topLeft, const Offset(6, 6));
+      expect(chevronBox.size, const Size(18, 18));
+      expect(chevronBox.left - avatarBox.right, 4);
+      expect(profileBox.right - chevronBox.right, 10);
       expect(tester.getSize(support).height, 48);
-      expect(tester.getSize(settings), const Size(48, 48));
+      expect(tester.getSize(profile), const Size(66, 48));
+      expect(find.text('Support test'), findsNothing);
+      expect(find.byTooltip('Support test'), findsOneWidget);
       expect(tester.getCenter(supportVisual).dy,
-          tester.getCenter(settingsVisual).dy);
+          tester.getCenter(profileVisual).dy);
+      expect(tester.getRect(profileVisual).right,
+          lessThan(tester.getRect(supportVisual).left));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final mobile in [true, false]) {
+    testWidgets(
+        'profile switcher selects and opens management (mobile: $mobile)',
+        (tester) async {
+      const second = Profile(
+        id: 'second',
+        label: '🇸🇪 Second profile',
+        autoUpdateDuration: Duration(hours: 1),
+        subscriptionInfo:
+            SubscriptionInfo(download: 28542239, total: 1073741824),
+      );
+      final container = await _pumpHeader(
+        tester,
+        width: mobile ? 360 : 1000,
+        locale: mobile ? const Locale('ru') : const Locale('en'),
+        textScale: mobile ? 1.8 : 1,
+        brightness: mobile ? Brightness.dark : Brightness.light,
+        profileName: 'A very long profile name that must fit in the header',
+        headers: {'support-email': 'help@example.com'},
+        otherProfiles: [second],
+      );
+      final pill = find.byType(ProfileSwitcherButton);
+      final profiles = mobile ? 'Профили' : 'Profiles';
+      final addProfile = mobile ? 'Добавить профиль' : 'Add Profile';
+      final manage = mobile ? 'Управление' : 'Manage';
+      final support = find.byIcon(Icons.support_agent_rounded);
       expect(
-          tester.getRect(settingsVisual).left -
-              tester.getRect(supportVisual).right,
-          12);
+          tester.getRect(pill).right, lessThan(tester.getRect(support).left));
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), mobile ? findsOneWidget : findsNothing);
+      expect(find.text(profiles), findsOneWidget);
+      expect(find.text(addProfile), findsOneWidget);
+      expect(find.text(mobile ? '27,22 МБ / 1 ГБ' : '27.22 MB / 1 GB'),
+          findsOneWidget);
+      final manageButton = find.byTooltip(manage);
+      final manageTarget =
+          find.ancestor(of: manageButton, matching: find.byType(IconButton));
+      expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
+      expect(find.text(manage), findsNothing);
+      expect(tester.getSize(manageTarget), const Size.square(48));
+      final secondRow = find
+          .ancestor(
+              of: find.text(second.label!), matching: find.byType(Material))
+          .first;
+      expect(tester.getRect(manageTarget).right,
+          closeTo(tester.getRect(secondRow).right, 0.01));
+      final add = find.ancestor(
+          of: find.text(addProfile), matching: find.byType(FilledButton));
+      final addMaterial =
+          find.descendant(of: add, matching: find.byType(Material));
+      final colors = Theme.of(tester.element(add)).colorScheme;
       expect(
-          IconTheme.of(tester.element(find.byIcon(Icons.settings_rounded)))
-              .size,
-          24);
+          tester.widget<Material>(addMaterial).color,
+          mobile
+              ? colors.surfaceContainerHighest
+              : colors.surfaceContainerHigh);
+      expect(tester.getSize(addMaterial).height, 48);
+      final switcherPadding = find.ancestor(
+          of: add,
+          matching: find.byWidgetPredicate((widget) =>
+              widget is Padding &&
+              widget.padding == const EdgeInsets.fromLTRB(16, 8, 16, 20)));
+      expect(
+          tester.getRect(switcherPadding).bottom - tester.getRect(add).bottom,
+          greaterThanOrEqualTo(20));
+      final secondAvatar =
+          find.descendant(of: secondRow, matching: find.byType(ProfileAvatar));
+      final secondAvatarMaterial =
+          find.descendant(of: secondAvatar, matching: find.byType(Material));
+      final inactiveAvatarColor =
+          tester.widget<Material>(secondAvatarMaterial).color;
+      if (!mobile) {
+        expect(
+            tester.widget<Material>(secondRow).color, colors.surfaceContainer);
+        final popover = find
+            .ancestor(of: find.text(profiles), matching: find.byType(Material))
+            .first;
+        expect(
+            tester.widget<Material>(popover).color, colors.surfaceContainerLow);
+        expect(tester.getRect(popover).top,
+            greaterThanOrEqualTo(tester.getRect(pill).bottom));
+        expect(tester.getRect(popover).left,
+            closeTo(tester.getRect(pill).left, 1));
+        await globalState.navigatorKey.currentState!.maybePop();
+        await tester.pumpAndSettle();
+        expect(find.text(profiles), findsNothing);
+        await tester.tap(pill);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text(second.label!));
+      await tester.pumpAndSettle();
+      expect(container.read(currentProfileIdProvider), second.id);
+      expect(find.text(profiles), findsNothing);
+      expect(find.text(second.label!), findsNothing);
+      expect(find.byTooltip(second.label!), findsOneWidget);
+      final avatar =
+          find.descendant(of: pill, matching: find.byType(EmojiText));
+      expect(tester.widget<EmojiText>(avatar).text, '🇸🇪');
+
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ProfileAvatar>(secondAvatar).isSelected, isTrue);
+      expect(tester.widget<Material>(secondAvatarMaterial).color,
+          isNot(inactiveAvatarColor));
+      await tester.tap(find.text(addProfile));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddProfileView), findsOneWidget);
+      expect(manageButton, findsNothing);
+      globalState.navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      await tester.tap(manageButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilesView), findsOneWidget);
+      expect(find.byType(BackButtonIcon), findsOneWidget);
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(find.byIcon(Icons.sort), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilesView), findsNothing);
+      expect(find.byTooltip(second.label!), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
