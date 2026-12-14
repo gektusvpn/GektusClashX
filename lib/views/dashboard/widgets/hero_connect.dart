@@ -17,8 +17,9 @@ import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/profiles/add_profile.dart';
 import 'package:gektusclashx/views/news/news.dart';
 import 'package:gektusclashx/views/profiles/receive_profile_dialog.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:intl/intl.dart' show DateFormat;
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
 import 'tv_dashboard.dart';
@@ -1025,6 +1026,139 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
   }
 }
 
+class RailUpdateAction extends StatelessWidget {
+  const RailUpdateAction({super.key, required this.state});
+
+  final AppUpdateState state;
+
+  Future<void> _showDetails(BuildContext context) {
+    final updates = globalState.appController.appUpdateState;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        constraints: const BoxConstraints(maxWidth: 480),
+        clipBehavior: Clip.antiAlias,
+        child: ValueListenableBuilder<AppUpdateState?>(
+          valueListenable: updates,
+          builder: (context, update, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (update != null) _AppUpdateBanner(state: update),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                        MaterialLocalizations.of(context).closeButtonLabel),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final colors = context.colorScheme;
+    final downloading = state.phase == AppUpdatePhase.downloading;
+    final percent = downloading && state.progress != null
+        ? NumberFormat.percentPattern(
+                Localizations.localeOf(context).toString())
+            .format(state.progress)
+        : null;
+    final tooltip = switch (state.phase) {
+      AppUpdatePhase.available =>
+        '${strings.appUpdateNewVersion} ${state.version}',
+      AppUpdatePhase.downloading => strings.downloadingAppUpdate,
+      AppUpdatePhase.readyToInstall ||
+      AppUpdatePhase.installing =>
+        strings.install,
+      AppUpdatePhase.failed => strings.retry,
+    };
+    final onPressed = switch (state.phase) {
+      AppUpdatePhase.available ||
+      AppUpdatePhase.readyToInstall ||
+      AppUpdatePhase.installing =>
+        _AppUpdateBanner.actionFor(state),
+      AppUpdatePhase.downloading || AppUpdatePhase.failed => () =>
+          unawaited(_showDetails(context)),
+    };
+    final icon = switch (state.phase) {
+      AppUpdatePhase.readyToInstall ||
+      AppUpdatePhase.installing =>
+        Icons.system_update_rounded,
+      AppUpdatePhase.failed => Icons.refresh_rounded,
+      _ => Icons.download_rounded,
+    };
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SizedBox.square(
+        dimension: 56,
+        child: Semantics(
+          value: percent,
+          child: IconButton.filledTonal(
+            onPressed: onPressed,
+            tooltip: tooltip,
+            style: IconButton.styleFrom(
+              backgroundColor: colors.tertiaryContainer,
+              foregroundColor: colors.onTertiaryContainer,
+              enabledMouseCursor: SystemMouseCursors.click,
+              padding: const EdgeInsets.all(6),
+              shape: const RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.all(Radius.circular(16)),
+              ),
+            ),
+            icon: !downloading
+                ? Icon(icon)
+                : ExcludeSemantics(
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Stack(alignment: Alignment.center, children: [
+                        if (percent != null ||
+                            !MediaQuery.disableAnimationsOf(context))
+                          Positioned.fill(
+                            child: CircularProgressIndicator(
+                              value: state.progress,
+                              strokeWidth: 3,
+                              color: colors.onTertiaryContainer,
+                              backgroundColor: Colors.transparent,
+                            ),
+                          ),
+                        if (percent == null)
+                          const Icon(Icons.download_rounded, size: 20)
+                        else
+                          Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                percent,
+                                maxLines: 1,
+                                style: context.textTheme.labelMedium?.copyWith(
+                                  color: colors.onTertiaryContainer,
+                                  fontFeatures: const [
+                                    ui.FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AppUpdateBanner extends StatelessWidget {
   const _AppUpdateBanner({required this.state, this.isAndroidTV = false});
 
@@ -1064,7 +1198,7 @@ class _AppUpdateBanner extends StatelessWidget {
           state.apk == null ? appLocalizations.retry : appLocalizations.install,
       };
 
-  VoidCallback? _action() => switch (state.phase) {
+  static VoidCallback? actionFor(AppUpdateState state) => switch (state.phase) {
         AppUpdatePhase.available => Platform.isAndroid
             ? () => unawaited(
                   globalState.appController.downloadAndroidAppUpdate(),
@@ -1106,14 +1240,12 @@ class _AppUpdateBanner extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
-      onPressed: _action(),
+      onPressed: actionFor(state),
       child: isInstalling
-          ? SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: colorScheme.onTertiaryContainer,
-              ),
+          ? ExpressiveLoadingIndicator(
+              color: colorScheme.onTertiaryContainer,
+              semanticsLabel: appLocalizations.install,
+              placeholder: const Icon(Icons.system_update_rounded),
             )
           : Text(_actionLabel()),
     );
