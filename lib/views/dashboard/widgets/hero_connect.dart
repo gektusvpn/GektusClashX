@@ -843,150 +843,219 @@ class _SubscriptionCard extends ConsumerWidget {
             ],
           ],
           SizedBox(height: refillText == null ? 20 : 16),
-          SizedBox(
-            width: double.infinity,
-            height: isAndroidTV ? 48 : _smallButtonHeight,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!isAndroidTV) ...[
-                  Builder(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scaler = MediaQuery.textScalerOf(context);
+              final labelStyle =
+                  textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600);
+
+              double actionWidth(String label, double iconSize) {
+                final painter = TextPainter(
+                  text: TextSpan(text: label, style: labelStyle),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
+                  maxLines: 1,
+                )..layout();
+                // Horizontal button padding and the gap between icon and label.
+                final width = painter.width + iconSize + 24;
+                painter.dispose();
+                return width;
+              }
+
+              final gap = isAndroidTV ? 8.0 : 4.0;
+              final available = constraints.maxWidth -
+                  (isAndroidTV ? 0 : _smallButtonHeight + gap);
+              final buttonWidth = hasAction ? (available - gap) / 2 : available;
+              final stacked =
+                  actionWidth(updateLabel, ExpressiveLoadingIndicator.size) >
+                          buttonWidth ||
+                      (hasAction &&
+                          actionWidth(actionLabel, _smallButtonIconSize) >
+                              buttonWidth);
+              final regularHeight = isAndroidTV ? 48.0 : _smallButtonHeight;
+              final textStyle = labelStyle!;
+              final lineHeight =
+                  scaler.scale(textStyle.fontSize!) * (textStyle.height ?? 1.4);
+              final stackHeight = math.max(48.0, lineHeight + 16);
+              final groupOuterRadius = Radius.circular(regularHeight / 2);
+              const joinedRadius = Radius.circular(8);
+
+              Widget shareButton() => Builder(
                     builder: (buttonContext) => Tooltip(
                       message: appLocalizations.share,
-                      child: TVFocusEffect(
-                        enabled: isAndroidTV,
-                        borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(_smallButtonHeight / 2),
-                          right: Radius.circular(8),
-                        ),
-                        child: SizedBox(
-                          width: _smallButtonHeight,
-                          child: OutlinedButton(
-                            style: _outlinedGroupButtonStyle(
-                              context,
-                              const BorderRadius.horizontal(
-                                left: Radius.circular(_smallButtonHeight / 2),
-                                right: Radius.circular(8),
-                              ),
-                            ).copyWith(
-                              padding:
-                                  const WidgetStatePropertyAll(EdgeInsets.zero),
+                      child: SizedBox(
+                        width: stacked ? 48 : _smallButtonHeight,
+                        child: FilledButton(
+                          style: _groupButtonStyle(
+                            context,
+                            BorderRadiusDirectional.horizontal(
+                              start: groupOuterRadius,
+                              end: joinedRadius,
+                            ).resolve(Directionality.of(context)),
+                          ).copyWith(
+                            minimumSize: WidgetStatePropertyAll(
+                              stacked ? Size(48, stackHeight) : Size.zero,
                             ),
-                            onPressed: (shareUrl?.trim().isNotEmpty ?? false)
-                                ? () => unawaited(_share(buttonContext))
-                                : null,
-                            child: const Icon(
-                              Icons.share_rounded,
-                              size: _smallButtonIconSize,
-                            ),
+                            padding:
+                                const WidgetStatePropertyAll(EdgeInsets.zero),
                           ),
+                          onPressed: (shareUrl?.trim().isNotEmpty ?? false)
+                              ? () => unawaited(_share(buttonContext))
+                              : null,
+                          child: const Icon(Icons.share_rounded,
+                              size: _smallButtonIconSize),
                         ),
                       ),
                     ),
+                  );
+
+              final updateRadius = isAndroidTV
+                  ? BorderRadius.circular(24)
+                  : BorderRadiusDirectional.horizontal(
+                      start: joinedRadius,
+                      end: hasAction && !stacked
+                          ? joinedRadius
+                          : groupOuterRadius,
+                    ).resolve(Directionality.of(context));
+              final loadingForeground = colorScheme.onSurface;
+              const refreshIcon =
+                  Icon(Icons.refresh_rounded, size: _smallButtonIconSize);
+              final update = TVFocusEffect(
+                enabled: isAndroidTV,
+                borderRadius: updateRadius,
+                scrollAlignment: 0.5,
+                child: FilledButton.icon(
+                  style: _groupButtonStyle(context, updateRadius).copyWith(
+                    minimumSize: stacked
+                        ? WidgetStatePropertyAll(Size(0, stackHeight))
+                        : null,
+                    backgroundColor: isUpdating
+                        ? WidgetStatePropertyAll(
+                            colorScheme.surfaceContainerHighest)
+                        : null,
+                    foregroundColor: isUpdating
+                        ? WidgetStatePropertyAll(loadingForeground)
+                        : null,
                   ),
-                  const SizedBox(width: 2),
-                ],
-                Expanded(
-                  child: Builder(builder: (context) {
-                    final updateRadius = isAndroidTV
-                        ? BorderRadius.circular(24)
-                        : hasAction
-                            ? BorderRadius.circular(8)
-                            : const BorderRadius.horizontal(
-                                left: Radius.circular(8),
-                                right: Radius.circular(_smallButtonHeight / 2),
-                              );
-                    final button = TVFocusEffect(
-                      enabled: isAndroidTV,
-                      borderRadius: updateRadius,
-                      scrollAlignment: 0.5,
-                      child: OutlinedButton.icon(
-                        style: _outlinedGroupButtonStyle(
-                          context,
-                          updateRadius,
+                  onPressed: isUpdating ? null : onUpdate,
+                  icon: isUpdating
+                      ? ExpressiveLoadingIndicator(
+                          color: loadingForeground,
+                          semanticsLabel: strings.updatingSubscription,
+                          placeholder: refreshIcon,
+                        )
+                      : const SizedBox.square(
+                          dimension: ExpressiveLoadingIndicator.size,
+                          child: Center(child: refreshIcon),
                         ),
-                        onPressed: isUpdating ? null : onUpdate,
-                        icon: SizedBox.square(
-                          dimension: _smallButtonIconSize,
-                          child: isUpdating
-                              ? Center(
-                                  child: SizedBox.square(
-                                    dimension: 16.0,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.refresh_rounded,
-                                  size: _smallButtonIconSize,
-                                ),
-                        ),
-                        label: Text(appLocalizations.update),
-                      ),
-                    );
-                    return isAndroidTV ? TVDrawerEdge(child: button) : button;
-                  }),
+                  label: Text(
+                    updateLabel,
+                    maxLines: stacked ? null : 1,
+                    overflow: stacked ? null : TextOverflow.ellipsis,
+                  ),
                 ),
-                if (hasAction) ...[
-                  SizedBox(width: isAndroidTV ? 8 : 2),
+              );
+
+              Widget renewalButton() {
+                final radius = isAndroidTV || stacked
+                    ? BorderRadius.circular(24)
+                    : BorderRadiusDirectional.horizontal(
+                        start: joinedRadius,
+                        end: groupOuterRadius,
+                      ).resolve(Directionality.of(context));
+                final style = FilledButton.styleFrom(
+                  enabledMouseCursor: isWide ? SystemMouseCursors.click : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: stacked ? Size(0, stackHeight) : null,
+                  textStyle: labelStyle,
+                ).copyWith(shape: _buttonShape(context, radius));
+                void open() => unawaited(globalState.openUrl(actionUrl!));
+                final label = Text(
+                  actionLabel,
+                  semanticsLabel:
+                      canBuyTraffic ? appLocalizations.buyMoreTraffic : null,
+                  maxLines: stacked ? null : 1,
+                  overflow: stacked ? null : TextOverflow.ellipsis,
+                );
+                return TVFocusEffect(
+                  enabled: isAndroidTV,
+                  borderRadius: radius,
+                  scrollAlignment: 0.5,
+                  child: emphasizeAction
+                      ? FilledButton.icon(
+                          style: style,
+                          onPressed: open,
+                          icon: actionIcon,
+                          label: label)
+                      : FilledButton.tonalIcon(
+                          style: style,
+                          onPressed: open,
+                          icon: actionIcon,
+                          label: label),
+                );
+              }
+
+              final row = Row(
+                crossAxisAlignment: stacked
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.stretch,
+                children: [
+                  if (!isAndroidTV) ...[shareButton(), SizedBox(width: gap)],
                   Expanded(
-                    child: TVFocusEffect(
-                      enabled: isAndroidTV,
-                      borderRadius: BorderRadius.circular(
-                        isAndroidTV ? 24 : _smallButtonHeight / 2,
-                      ),
-                      scrollAlignment: 0.5,
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: const StadiumBorder(),
-                          textStyle: context.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () =>
-                            unawaited(globalState.openUrl(actionUrl)),
-                        icon: const Icon(
-                          Icons.credit_card_rounded,
-                          size: _smallButtonIconSize,
-                        ),
-                        label: Text(
-                          actionLabel,
-                        ),
-                      ),
-                    ),
-                  ),
+                      child:
+                          isAndroidTV ? TVDrawerEdge(child: update) : update),
+                  if (!stacked && hasAction) ...[
+                    SizedBox(width: gap),
+                    Expanded(child: renewalButton()),
+                  ],
                 ],
-              ],
-            ),
+              );
+              return stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        row,
+                        if (hasAction) ...[
+                          SizedBox(height: gap),
+                          renewalButton()
+                        ],
+                      ],
+                    )
+                  : SizedBox(height: regularHeight, child: row);
+            },
           ),
         ],
       ),
     );
   }
 
-  ButtonStyle _outlinedGroupButtonStyle(
+  ButtonStyle _groupButtonStyle(
     BuildContext context,
     BorderRadius borderRadius,
   ) =>
-      OutlinedButton.styleFrom(
+      FilledButton.styleFrom(
+        enabledMouseCursor: isWide ? SystemMouseCursors.click : null,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         foregroundColor: context.colorScheme.onSurfaceVariant,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadius,
-        ),
-        textStyle: context.textTheme.titleSmall?.copyWith(
+        backgroundColor: context.colorScheme.surfaceContainerHighest,
+        textStyle: context.textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.w600,
         ),
-      ).copyWith(
-        side: WidgetStateProperty.resolveWith((states) =>
-            states.contains(WidgetState.disabled) ||
-                    states.contains(WidgetState.focused)
-                ? null
-                : BorderSide(color: context.colorScheme.outlineVariant)),
-      );
+      ).copyWith(shape: _buttonShape(context, borderRadius));
+
+  WidgetStateProperty<OutlinedBorder> _buttonShape(
+      BuildContext context, BorderRadius restRadius) {
+    final rest = RoundedRectangleBorder(borderRadius: restRadius);
+    if (isAndroidTV || MediaQuery.disableAnimationsOf(context)) {
+      return WidgetStatePropertyAll(rest);
+    }
+    return WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.pressed)
+            ? const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              )
+            : rest);
+  }
 }
 
 class RailConnectionAction extends ConsumerWidget {
