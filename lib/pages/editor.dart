@@ -115,7 +115,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     }
     final url = await globalState.showCommonDialog(
       child: InputDialog(
-        title: "导入",
+        title: appLocalizations.importFromURL,
         value: "",
         labelText: appLocalizations.url,
         validator: (value) {
@@ -165,6 +165,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               _wrapController(
                 (_) => _wrapTitleController(
                   (_) => IconButton(
+                    tooltip: appLocalizations.save,
                     onPressed: _controller.text != _initialText ||
                             _titleController.text != widget.title
                         ? () => widget.onSave!(
@@ -176,10 +177,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               ),
             if (widget.supportRemoteDownload)
               IconButton(
+                tooltip: appLocalizations.importFromURL,
                 onPressed: _handleImport,
                 icon: const Icon(Icons.arrow_downward),
               ),
             IconButton(
+              tooltip: appLocalizations.search,
               onPressed: _findController.findMode,
               icon: const Icon(Icons.search),
             ),
@@ -187,6 +190,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               (_) => CommonPopupBox(
                 targetBuilder: (open, focusNode, statesController) =>
                     IconButton(
+                  tooltip: appLocalizations.more,
                   focusNode: focusNode,
                   statesController: statesController,
                   onPressed: open,

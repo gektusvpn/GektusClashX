@@ -31,8 +31,7 @@ class CommonDialog extends ConsumerWidget {
       title: Text(title),
       actions: actions,
       contentPadding: padding,
-      backgroundColor:
-          backgroundColor ?? colorScheme.surface.withValues(alpha: 0.92),
+      backgroundColor: backgroundColor ?? colorScheme.surfaceContainerHigh,
       content: Container(
         constraints: BoxConstraints(
           maxHeight: min(
@@ -68,7 +67,7 @@ class CommonModal extends ConsumerWidget {
         width: size.width * 0.85,
         height: size.height * 0.85,
         decoration: BoxDecoration(
-          color: colorScheme.surface.withValues(alpha: 0.92),
+          color: colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
         ),
         clipBehavior: Clip.antiAlias,
