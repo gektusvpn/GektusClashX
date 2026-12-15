@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -290,14 +291,19 @@ class CommonNavigationBar extends ConsumerWidget {
         child: TooltipVisibility(
           visible: false,
           child: NavigationBar(
-            destinations: navigationItems
-                .map(
-                  (e) => NavigationDestination(
-                    icon: e.icon,
-                    label: _navigationLabel(e.label, localizations),
+            destinations: [
+              for (final (index, item) in navigationItems.indexed)
+                NavigationDestination(
+                  key: ObjectKey(item.label),
+                  icon: _AnimatedNavIcon(
+                    key: ValueKey(item.label),
+                    label: item.label,
+                    fallbackIcon: item.icon,
+                    selected: index == currentIndex,
                   ),
-                )
-                .toList(),
+                  label: _navigationLabel(item.label, localizations),
+                ),
+            ],
             onDestinationSelected: (index) {
               globalState.appController.toPage(navigationItems[index].label);
             },
@@ -425,6 +431,175 @@ class CommonNavigationBar extends ConsumerWidget {
   }
 }
 
+class _AnimatedNavIcon extends StatefulWidget {
+  const _AnimatedNavIcon({
+    super.key,
+    required this.label,
+    required this.fallbackIcon,
+    required this.selected,
+  });
+
+  final PageLabel label;
+  final Widget fallbackIcon;
+  final bool selected;
+
+  @override
+  State<_AnimatedNavIcon> createState() => _AnimatedNavIconState();
+}
+
+class _AnimatedNavIconState extends State<_AnimatedNavIcon>
+    with SingleTickerProviderStateMixin {
+  static final _homeScale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.16)
+          .chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.16, end: 1.0)
+          .chain(CurveTween(curve: Curves.easeOutCubic)),
+      weight: 60,
+    ),
+  ]);
+  static final _compassAngle = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 0.0, end: -0.22)
+          .chain(CurveTween(curve: Curves.easeInOutCubicEmphasized)),
+      weight: 25,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: -0.22, end: 0.30)
+          .chain(CurveTween(curve: Curves.easeInOutCubicEmphasized)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 0.30, end: 0.0)
+          .chain(CurveTween(curve: Curves.easeInOutCubicEmphasized)),
+      weight: 35,
+    ),
+  ]);
+  static final _fallbackScale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.10)
+          .chain(CurveTween(curve: Curves.easeOutCubic)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.10, end: 1.0)
+          .chain(CurveTween(curve: Curves.easeOutCubic)),
+      weight: 60,
+    ),
+  ]);
+
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _controller.stop();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedNavIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.selected || MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!oldWidget.selected) {
+      _controller.duration = Duration(
+          milliseconds: switch (widget.label) {
+        PageLabel.dashboard => 320,
+        PageLabel.proxies => 420,
+        PageLabel.tools => 360,
+        _ => 260,
+      });
+      unawaited(_controller.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.label;
+    final (outlined, filled) = switch (label) {
+      PageLabel.dashboard => (Icons.home_outlined, Icons.home_rounded),
+      PageLabel.proxies => (Icons.explore_outlined, Icons.explore_rounded),
+      PageLabel.tools => (Icons.settings_outlined, Icons.settings_rounded),
+      _ => (null, null),
+    };
+    final color = IconTheme.of(context).color;
+    final icon = widget.selected ? filled : outlined;
+    final restingIcon = icon == null
+        ? IconTheme.merge(
+            data: IconThemeData(size: 24, color: color),
+            child: widget.fallbackIcon,
+          )
+        : Icon(icon, size: 24, color: color);
+    if (!widget.selected || MediaQuery.disableAnimationsOf(context)) {
+      return restingIcon;
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      child: restingIcon,
+      builder: (context, child) {
+        if (!_controller.isAnimating) return child!;
+        final progress = _controller.value;
+        if (outlined == null) {
+          return Transform.scale(
+            scale: _fallbackScale.transform(progress),
+            child: child,
+          );
+        }
+
+        final fade = Interval(0, 150 / _controller.duration!.inMilliseconds)
+            .transform(progress);
+        final activeIcon = label == PageLabel.tools
+            ? Transform.rotate(
+                // Start offset so the gear lands in its unrotated position.
+                angle: (Curves.easeOutBack.transform(progress) - 1) *
+                    (math.pi / 3),
+                child: child,
+              )
+            : child!;
+        final transition = fade == 1
+            ? activeIcon
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: 1 - fade,
+                    child: Icon(outlined, size: 24, color: color),
+                  ),
+                  Opacity(opacity: fade, child: activeIcon),
+                ],
+              );
+        return switch (label) {
+          PageLabel.dashboard => Transform.scale(
+              scale: _homeScale.transform(progress),
+              child: transition,
+            ),
+          PageLabel.proxies => Transform.rotate(
+              angle: _compassAngle.transform(progress),
+              child: transition,
+            ),
+          _ => transition,
+        };
+      },
+    );
+  }
+}
+
 class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   _NavigationBarDefaultsM3(this.context)
       : super(
@@ -466,14 +641,18 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
 
   @override
   WidgetStateProperty<TextStyle?>? get labelTextStyle =>
-      WidgetStateProperty.resolveWith(
-          (Set<WidgetState> states) => _textTheme.labelMedium!.apply(
-              overflow: TextOverflow.ellipsis,
-              color: states.contains(WidgetState.disabled)
-                  ? _colors.onSurfaceVariant.opacity38
-                  : states.contains(WidgetState.selected)
-                      ? _colors.onSurface
-                      : _colors.onSurfaceVariant));
+      WidgetStateProperty.resolveWith((states) {
+        final disabled = states.contains(WidgetState.disabled);
+        final selected = states.contains(WidgetState.selected) && !disabled;
+        return _textTheme.labelMedium?.copyWith(
+          overflow: TextOverflow.ellipsis,
+          color: disabled
+              ? _colors.onSurfaceVariant.opacity38
+              : selected
+                  ? _colors.secondary
+                  : _colors.onSurfaceVariant,
+        );
+      });
 }
 
 class HomeBackScope extends ConsumerWidget {
