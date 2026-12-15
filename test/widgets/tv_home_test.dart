@@ -74,7 +74,7 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('desktop rail preserves its logo caption when labels are enabled',
+  testWidgets('desktop rail starts extended with a menu toggle and no logo',
       (tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [isAndroidTVProvider.overrideWith((ref) async => false)],
@@ -97,8 +97,13 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text(appName), findsOneWidget);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.text(appName), findsNothing);
+    expect(find.byIcon(Icons.menu_open_rounded), findsOneWidget);
+    final rail = find.byType(CommonNavigationBar);
+    expect(tester.getSize(rail).width, 216);
+    await tester.tap(find.byTooltip('Collapse menu'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 88);
     expect(find.byType(TVNavigationDrawer), findsNothing);
     expect(tester.takeException(), isNull);
   });

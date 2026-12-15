@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
@@ -312,121 +313,13 @@ class CommonNavigationBar extends ConsumerWidget {
         ),
       );
     }
-    final showLabel = ref.watch(appSettingProvider).showLabel;
-    return Material(
-      color: context.colorScheme.surfaceContainer,
-      // SafeArea: the app draws edge-to-edge, so on tablets/foldables (which
-      // also get the desktop-style side rail) the status bar overlapped the
-      // logo. Shifts the whole logo+rail block below the system inset; no-op
-      // on desktop OSes.
-      child: SafeArea(
-        bottom: false,
-        right: false,
-        child: Column(
-          children: [
-            // App logo at the top of sidebar
-            if (!Platform.isMacOS) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  children: [
-                    const SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: CircleAvatar(
-                        foregroundImage: AssetImage("assets/images/icon.png"),
-                        backgroundColor: Colors.transparent,
-                      ),
-                    ),
-                    if (showLabel) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        appName,
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Divider(
-                height: 1,
-                indent: 12,
-                endIndent: 12,
-                color:
-                    context.colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ],
-            Expanded(
-              child: ScrollConfiguration(
-                behavior: HiddenBarScrollBehavior(),
-                child: SingleChildScrollView(
-                  child: IntrinsicHeight(
-                    child: TooltipVisibility(
-                      visible: false,
-                      child: NavigationRail(
-                        backgroundColor: context.colorScheme.surfaceContainer,
-                        selectedIconTheme: IconThemeData(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                        unselectedIconTheme: IconThemeData(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                        selectedLabelTextStyle:
-                            context.textTheme.labelLarge!.copyWith(
-                          color: context.colorScheme.onSurface,
-                        ),
-                        unselectedLabelTextStyle:
-                            context.textTheme.labelLarge!.copyWith(
-                          color: context.colorScheme.onSurface,
-                        ),
-                        destinations: navigationItems
-                            .map(
-                              (e) => NavigationRailDestination(
-                                icon: e.icon,
-                                label: Text(
-                                  _navigationLabel(e.label, localizations),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onDestinationSelected: (index) {
-                          globalState.appController
-                              .toPage(navigationItems[index].label);
-                        },
-                        extended: false,
-                        selectedIndex: currentIndex,
-                        labelType: showLabel
-                            ? NavigationRailLabelType.all
-                            : NavigationRailLabelType.none,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(
-              height: 16,
-            ),
-            IconButton(
-              onPressed: () {
-                ref.read(appSettingProvider.notifier).updateState(
-                      (state) => state.copyWith(
-                        showLabel: !state.showLabel,
-                      ),
-                    );
-              },
-              icon: const Icon(Icons.menu),
-            ),
-            const SizedBox(
-              height: 16,
-            ),
-          ],
-        ),
-      ),
+    return _DesktopNavigationRail(
+      viewMode: viewMode,
+      destinations: navigationItems,
+      selectedIndex: currentIndex,
+      onDestinationSelected: (index) {
+        globalState.appController.toPage(navigationItems[index].label);
+      },
     );
   }
 }
@@ -598,6 +491,437 @@ class _AnimatedNavIconState extends State<_AnimatedNavIcon>
       },
     );
   }
+}
+
+const _desktopRailItemInset = 16.0;
+
+class _DesktopNavigationRail extends StatefulWidget {
+  const _DesktopNavigationRail({
+    required this.viewMode,
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final ViewMode viewMode;
+  final List<NavigationItem> destinations;
+  final int selectedIndex;
+  final OnSelected onDestinationSelected;
+
+  @override
+  State<_DesktopNavigationRail> createState() => _DesktopNavigationRailState();
+}
+
+class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
+    with TickerProviderStateMixin {
+  static const _collapsedWidth = 88.0;
+  static const _extendedWidth = 216.0;
+  static const _actionPadding =
+      EdgeInsets.fromLTRB(_desktopRailItemInset, 8, _desktopRailItemInset, 16);
+  static final _spatialSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
+  static final _effectsSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 1600, ratio: 1);
+
+  final _connectionKey = GlobalKey();
+  late final AnimationController _width;
+  late final AnimationController _labels;
+  late final Listenable _expansion;
+  bool? _extendedOverride;
+
+  bool get _extended =>
+      _extendedOverride ?? (widget.viewMode == ViewMode.desktop);
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = _extended ? 1.0 : 0.0;
+    _width = AnimationController.unbounded(vsync: this, value: initial);
+    _labels = AnimationController.unbounded(vsync: this, value: initial);
+    _expansion = Listenable.merge([_width, _labels]);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _updateExpansion();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DesktopNavigationRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.viewMode != oldWidget.viewMode) {
+      _extendedOverride = null;
+      _updateExpansion();
+    }
+  }
+
+  void _updateExpansion() {
+    final target = _extended ? 1.0 : 0.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _width.value = target;
+      _labels.value = target;
+      return;
+    }
+    unawaited(_width.animateWith(SpringSimulation(
+        _spatialSpring, _width.value, target, _width.velocity,
+        snapToEnd: true)));
+    unawaited(_labels.animateWith(SpringSimulation(
+        _effectsSpring, _labels.value, target, 0,
+        snapToEnd: true)));
+  }
+
+  @override
+  void dispose() {
+    _width.dispose();
+    _labels.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final extended = _extended;
+    final colors = context.colorScheme;
+    final localizations = AppLocalizations.of(context);
+
+    return AnimatedBuilder(
+      animation: _expansion,
+      builder: (context, _) {
+        final progress = _width.value.clamp(0.0, 1.0);
+        final labelProgress = _labels.value.clamp(0.0, 1.0);
+        final isRtl = Directionality.of(context) == TextDirection.rtl;
+        final menu = Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 0, 0),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: SizedBox.square(
+              dimension: 48,
+              child: IconButton(
+                onPressed: () {
+                  setState(() => _extendedOverride = !extended);
+                  _updateExpansion();
+                },
+                tooltip: extended
+                    ? localizations.collapseNavigationRail
+                    : localizations.expandNavigationRail,
+                style: IconButton.styleFrom(
+                  enabledMouseCursor: SystemMouseCursors.click,
+                ),
+                icon: Icon(
+                    extended ? Icons.menu_open_rounded : Icons.menu_rounded),
+              ),
+            ),
+          ),
+        );
+        final destinations = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, item) in widget.destinations.indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              _DesktopRailDestination(
+                key: ObjectKey(item.label),
+                label: _navigationLabel(item.label, localizations),
+                icon: _AnimatedNavIcon(
+                  key: ValueKey(item.label),
+                  label: item.label,
+                  fallbackIcon: item.icon,
+                  selected: index == widget.selectedIndex,
+                ),
+                isSelected: index == widget.selectedIndex,
+                progress: progress,
+                labelProgress: labelProgress,
+                onPressed: () => widget.onDestinationSelected(index),
+              ),
+            ],
+          ],
+        );
+        return Material(
+          color: colors.surfaceContainer,
+          child: SafeArea(
+            bottom: false,
+            left: !isRtl,
+            right: isRtl,
+            child: SizedBox(
+              width: _collapsedWidth +
+                  (_extendedWidth - _collapsedWidth) * progress,
+              child: ValueListenableBuilder<AppUpdateState?>(
+                valueListenable: globalState.isAppControllerReady
+                    ? globalState.appController.appUpdateState
+                    : const AlwaysStoppedAnimation<AppUpdateState?>(null),
+                builder: (context, update, _) {
+                  final connection = RailConnectionAction(
+                    key: _connectionKey,
+                    railExpandProgress: progress,
+                    railLabelProgress: labelProgress,
+                    timerBelow: update != null,
+                  );
+                  final leading = update == null
+                      ? SizedBox(
+                          height: RailConnectionAction.height +
+                              _actionPadding.vertical,
+                          child: Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: menu,
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            menu,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                              child: connection,
+                            ),
+                          ],
+                        );
+                  final trailing = SafeArea(
+                    top: false,
+                    left: false,
+                    right: false,
+                    child: Padding(
+                      padding: _actionPadding,
+                      child: update == null
+                          ? connection
+                          : RailUpdateAction(state: update),
+                    ),
+                  );
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final canPinControls = constraints.maxHeight -
+                              MediaQuery.paddingOf(context).bottom >=
+                          (update == null ? 360 : 440);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (canPinControls) leading,
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: canPinControls
+                                    ? destinations
+                                    : Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          leading,
+                                          destinations,
+                                          trailing,
+                                        ],
+                                      ),
+                              ),
+                            ),
+                          ),
+                          if (canPinControls) trailing,
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DesktopRailDestination extends StatelessWidget {
+  const _DesktopRailDestination({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.progress,
+    required this.labelProgress,
+    required this.onPressed,
+  });
+
+  final String label;
+  final Widget icon;
+  final bool isSelected;
+  final double progress;
+  final double labelProgress;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final textTheme = context.textTheme;
+    final compactLabelStyle = textTheme.labelMedium!;
+    final compactLabelHeight = math.max(
+      20.0,
+      MediaQuery.textScalerOf(context).scale(compactLabelStyle.fontSize!) *
+          (compactLabelStyle.height ?? 1.4),
+    );
+    final indicatorProgress = const Interval(0.35, 1).transform(progress);
+    final indicatorHeight = 32 + 24 * indicatorProgress;
+    final itemHeight = 56 + (compactLabelHeight - 20) * (1 - indicatorProgress);
+    final compactOpacity = 1 - const Interval(0, 0.35).transform(labelProgress);
+    final foreground =
+        isSelected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    return Semantics(
+      label: label,
+      button: true,
+      selected: isSelected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          mouseCursor: SystemMouseCursors.click,
+          customBorder: _RailDestinationInkBorder(indicatorHeight),
+          focusColor: foreground.withValues(alpha: 0.10),
+          hoverColor: foreground.withValues(alpha: 0.08),
+          highlightColor: Colors.transparent,
+          splashColor: foreground.withValues(alpha: 0.10),
+          child: ExcludeSemantics(
+            child: SizedBox(
+              height: itemHeight,
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    start: _desktopRailItemInset,
+                    end: _desktopRailItemInset,
+                    top: 0,
+                    height: indicatorHeight,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: isSelected ? 1.0 : 0.0),
+                      duration:
+                          isSelected && !MediaQuery.disableAnimationsOf(context)
+                              ? const Duration(milliseconds: 180)
+                              : Duration.zero,
+                      curve: Curves.easeOutCubic,
+                      builder: (context, selection, content) => Ink(
+                        decoration: ShapeDecoration(
+                          color: isSelected
+                              ? colors.secondaryContainer
+                              : Colors.transparent,
+                          shape: _RailIndicatorShape(selection),
+                        ),
+                        child: content,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            IconTheme.merge(
+                              data: IconThemeData(size: 24, color: foreground),
+                              child: icon,
+                            ),
+                            if (progress > 0)
+                              Expanded(
+                                child: Opacity(
+                                  opacity: const Interval(0.3, 0.85)
+                                      .transform(labelProgress),
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                        start: 12),
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.labelLarge?.copyWith(
+                                        color: isSelected
+                                            ? foreground
+                                            : colors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (compactOpacity > 0)
+                    PositionedDirectional(
+                      start: 4,
+                      width: 80,
+                      top: indicatorHeight + 4,
+                      child: Opacity(
+                        opacity: compactOpacity,
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: compactLabelStyle.copyWith(
+                            color: isSelected
+                                ? colors.onSurface
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailIndicatorShape extends StadiumBorder {
+  const _RailIndicatorShape(this.progress);
+
+  final double progress;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    const iconCenterInset = 28.0;
+    final center = textDirection == TextDirection.rtl
+        ? rect.right - iconCenterInset
+        : rect.left + iconCenterInset;
+    return super.getOuterPath(
+      Rect.fromLTRB(
+        center + (rect.left - center) * progress,
+        rect.top,
+        center + (rect.right - center) * progress,
+        rect.bottom,
+      ),
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RailIndicatorShape && other.progress == progress;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, progress);
+}
+
+/// Clips the ink effects to the indicator while the whole destination accepts input.
+class _RailDestinationInkBorder extends StadiumBorder {
+  const _RailDestinationInkBorder(this.indicatorHeight);
+
+  final double indicatorHeight;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      super.getOuterPath(
+        Rect.fromLTRB(
+          rect.left + _desktopRailItemInset,
+          rect.top,
+          rect.right - _desktopRailItemInset,
+          rect.top + indicatorHeight,
+        ),
+        textDirection: textDirection,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RailDestinationInkBorder &&
+      other.indicatorHeight == indicatorHeight;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, indicatorHeight);
 }
 
 class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
