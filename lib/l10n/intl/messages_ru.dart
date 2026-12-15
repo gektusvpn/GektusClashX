@@ -240,6 +240,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Текущее приложение уже является последней версией",
     ),
     "checking": MessageLookupByLibrary.simpleMessage("Проверка..."),
+    "chooseQrImage": MessageLookupByLibrary.simpleMessage(
+      "Выбрать изображение с QR-кодом",
+    ),
     "clearData": MessageLookupByLibrary.simpleMessage("Очистить данные"),
     "clearDataTip": MessageLookupByLibrary.simpleMessage(
       "Это удалит все данные приложения и перезапустит его. Вы уверены?",
@@ -249,6 +252,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "clipboardImport": MessageLookupByLibrary.simpleMessage(
       "Импорт из буфера обмена",
+    ),
+    "closeAllConnections": MessageLookupByLibrary.simpleMessage(
+      "Закрыть все подключения",
     ),
     "collapseAll": MessageLookupByLibrary.simpleMessage("Свернуть всё"),
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
@@ -1072,6 +1078,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDesc": MessageLookupByLibrary.simpleMessage(
       "Доступно только в режиме администратора",
     ),
+    "turnTorchOff": MessageLookupByLibrary.simpleMessage("Выключить вспышку"),
+    "turnTorchOn": MessageLookupByLibrary.simpleMessage("Включить вспышку"),
     "twoColumns": MessageLookupByLibrary.simpleMessage("Два столбца"),
     "unableToUpdateCurrentProfileDesc": MessageLookupByLibrary.simpleMessage(
       "Невозможно обновить текущий профиль",
@@ -1090,6 +1098,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "update": MessageLookupByLibrary.simpleMessage("Обновить"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage(
       "Обновить все геофайлы",
+    ),
+    "updateAllProviders": MessageLookupByLibrary.simpleMessage(
+      "Обновить все провайдеры",
     ),
     "updateChannel": MessageLookupByLibrary.simpleMessage("Ветка обновлений"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
@@ -1129,6 +1140,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage(
       "Конфигурация WebDAV",
+    ),
+    "webDavReachable": MessageLookupByLibrary.simpleMessage("Сервер доступен"),
+    "webDavUnreachable": MessageLookupByLibrary.simpleMessage(
+      "Сервер недоступен",
     ),
     "website": MessageLookupByLibrary.simpleMessage("Сайт"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage(

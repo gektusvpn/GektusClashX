@@ -187,12 +187,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "checkUpdate": MessageLookupByLibrary.simpleMessage("更新を確認"),
     "checkUpdateError": MessageLookupByLibrary.simpleMessage("アプリは最新版です"),
     "checking": MessageLookupByLibrary.simpleMessage("確認中..."),
+    "chooseQrImage": MessageLookupByLibrary.simpleMessage("QRコードの画像を選択"),
     "clearData": MessageLookupByLibrary.simpleMessage("データを消去"),
     "clearDataTip": MessageLookupByLibrary.simpleMessage(
       "これによりすべてのアプリデータが削除され、アプリケーションが再起動されます。よろしいですか？",
     ),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("クリップボードにエクスポート"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("クリップボードからインポート"),
+    "closeAllConnections": MessageLookupByLibrary.simpleMessage("すべての接続を閉じる"),
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
       "メニューを折りたたむ",
     ),
@@ -770,6 +772,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック使用量"),
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunDesc": MessageLookupByLibrary.simpleMessage("管理者モードでのみ有効"),
+    "turnTorchOff": MessageLookupByLibrary.simpleMessage("ライトをオフにする"),
+    "turnTorchOn": MessageLookupByLibrary.simpleMessage("ライトをオンにする"),
     "twoColumns": MessageLookupByLibrary.simpleMessage("2列"),
     "unableToUpdateCurrentProfileDesc": MessageLookupByLibrary.simpleMessage(
       "現在のプロファイルを更新できません",
@@ -784,6 +788,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "unpinWindow": MessageLookupByLibrary.simpleMessage("最前面の固定を解除"),
     "update": MessageLookupByLibrary.simpleMessage("更新"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage("すべての地理データを更新"),
+    "updateAllProviders": MessageLookupByLibrary.simpleMessage("すべてのプロバイダーを更新"),
     "updateChannel": MessageLookupByLibrary.simpleMessage("更新チャンネル"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
       "テスト版にはプレリリースが含まれます。安定版に戻すと、ダウングレードせずに新しい安定版を待ちます。",
@@ -812,6 +817,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "vpnTip": MessageLookupByLibrary.simpleMessage("変更はVPN再起動後に有効"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV設定"),
+    "webDavReachable": MessageLookupByLibrary.simpleMessage("サーバーに接続できます"),
+    "webDavUnreachable": MessageLookupByLibrary.simpleMessage("サーバーに接続できません"),
     "website": MessageLookupByLibrary.simpleMessage("ウェブサイト"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("問い合わせる"),

@@ -4774,6 +4774,56 @@ class AppLocalizations {
     );
   }
 
+  /// `Close all connections`
+  String get closeAllConnections {
+    return Intl.message(
+      'Close all connections',
+      name: 'closeAllConnections',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Update all providers`
+  String get updateAllProviders {
+    return Intl.message(
+      'Update all providers',
+      name: 'updateAllProviders',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn flashlight on`
+  String get turnTorchOn {
+    return Intl.message(
+      'Turn flashlight on',
+      name: 'turnTorchOn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn flashlight off`
+  String get turnTorchOff {
+    return Intl.message(
+      'Turn flashlight off',
+      name: 'turnTorchOff',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose QR image`
+  String get chooseQrImage {
+    return Intl.message(
+      'Choose QR image',
+      name: 'chooseQrImage',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Could not add the profile`
   String get profileImportErrorTitle {
     return Intl.message(
@@ -4839,6 +4889,26 @@ class AppLocalizations {
     return Intl.message(
       'Check link',
       name: 'profileImportCheckLink',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Server reachable`
+  String get webDavReachable {
+    return Intl.message(
+      'Server reachable',
+      name: 'webDavReachable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Server unreachable`
+  String get webDavUnreachable {
+    return Intl.message(
+      'Server unreachable',
+      name: 'webDavUnreachable',
       desc: '',
       args: [],
     );

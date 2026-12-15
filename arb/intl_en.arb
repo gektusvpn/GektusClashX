@@ -636,11 +636,18 @@
   "minimizeWindow": "Minimize window",
   "maximizeWindow": "Maximize window",
   "restoreWindow": "Restore window",
+  "closeAllConnections": "Close all connections",
+  "updateAllProviders": "Update all providers",
+  "turnTorchOn": "Turn flashlight on",
+  "turnTorchOff": "Turn flashlight off",
+  "chooseQrImage": "Choose QR image",
   "profileImportErrorTitle": "Could not add the profile",
   "profileImportLinkNotFound": "The subscription was not found. Check the link and try again.",
   "profileImportAccessDenied": "The server denied access to this subscription. Check that the link is still valid.",
   "profileImportNetworkError": "Could not reach the subscription server. Check your connection and try again.",
   "profileImportServerError": "The subscription server returned an error. Try again later.",
   "profileImportInvalidResponse": "The subscription could not be loaded or applied. Check the link or contact your provider.",
-  "profileImportCheckLink": "Check link"
+  "profileImportCheckLink": "Check link",
+  "webDavReachable": "Server reachable",
+  "webDavUnreachable": "Server unreachable"
 }

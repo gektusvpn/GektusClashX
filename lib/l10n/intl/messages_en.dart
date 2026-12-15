@@ -239,12 +239,16 @@ class MessageLookup extends MessageLookupByLibrary {
       "The current application is already the latest version",
     ),
     "checking": MessageLookupByLibrary.simpleMessage("Checking..."),
+    "chooseQrImage": MessageLookupByLibrary.simpleMessage("Choose QR image"),
     "clearData": MessageLookupByLibrary.simpleMessage("Clear Data"),
     "clearDataTip": MessageLookupByLibrary.simpleMessage(
       "This will delete all app data and restart the application. Are you sure?",
     ),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("Export clipboard"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("Clipboard import"),
+    "closeAllConnections": MessageLookupByLibrary.simpleMessage(
+      "Close all connections",
+    ),
     "collapseAll": MessageLookupByLibrary.simpleMessage("Collapse all"),
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
       "Collapse menu",
@@ -1019,6 +1023,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDesc": MessageLookupByLibrary.simpleMessage(
       "only effective in administrator mode",
     ),
+    "turnTorchOff": MessageLookupByLibrary.simpleMessage("Turn flashlight off"),
+    "turnTorchOn": MessageLookupByLibrary.simpleMessage("Turn flashlight on"),
     "twoColumns": MessageLookupByLibrary.simpleMessage("Two columns"),
     "unableToUpdateCurrentProfileDesc": MessageLookupByLibrary.simpleMessage(
       "unable to update current profile",
@@ -1035,6 +1041,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "update": MessageLookupByLibrary.simpleMessage("Update"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage(
       "Update All Geo Files",
+    ),
+    "updateAllProviders": MessageLookupByLibrary.simpleMessage(
+      "Update all providers",
     ),
     "updateChannel": MessageLookupByLibrary.simpleMessage("Update channel"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
@@ -1072,6 +1081,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage(
       "WebDAV configuration",
+    ),
+    "webDavReachable": MessageLookupByLibrary.simpleMessage("Server reachable"),
+    "webDavUnreachable": MessageLookupByLibrary.simpleMessage(
+      "Server unreachable",
     ),
     "website": MessageLookupByLibrary.simpleMessage("Website"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),

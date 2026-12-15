@@ -631,11 +631,18 @@
   "minimizeWindow": "Свернуть окно",
   "maximizeWindow": "Развернуть окно",
   "restoreWindow": "Восстановить размер окна",
+  "closeAllConnections": "Закрыть все подключения",
+  "updateAllProviders": "Обновить все провайдеры",
+  "turnTorchOn": "Включить вспышку",
+  "turnTorchOff": "Выключить вспышку",
+  "chooseQrImage": "Выбрать изображение с QR-кодом",
   "profileImportErrorTitle": "Не удалось добавить профиль",
   "profileImportLinkNotFound": "Подписка по этой ссылке не найдена. Проверьте ссылку и попробуйте ещё раз.",
   "profileImportAccessDenied": "Сервер отказал в доступе к подписке. Проверьте, что ссылка ещё действительна.",
   "profileImportNetworkError": "Не удалось связаться с сервером подписки. Проверьте подключение и попробуйте ещё раз.",
   "profileImportServerError": "Сервер подписки вернул ошибку. Попробуйте ещё раз позже.",
   "profileImportInvalidResponse": "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к провайдеру.",
-  "profileImportCheckLink": "Проверить ссылку"
+  "profileImportCheckLink": "Проверить ссылку",
+  "webDavReachable": "Сервер доступен",
+  "webDavUnreachable": "Сервер недоступен"
 }

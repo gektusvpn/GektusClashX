@@ -575,11 +575,18 @@
   "minimizeWindow": "ウィンドウを最小化",
   "maximizeWindow": "ウィンドウを最大化",
   "restoreWindow": "ウィンドウのサイズを元に戻す",
+  "closeAllConnections": "すべての接続を閉じる",
+  "updateAllProviders": "すべてのプロバイダーを更新",
+  "turnTorchOn": "ライトをオンにする",
+  "turnTorchOff": "ライトをオフにする",
+  "chooseQrImage": "QRコードの画像を選択",
   "profileImportErrorTitle": "プロファイルを追加できませんでした",
   "profileImportLinkNotFound": "サブスクリプションが見つかりません。リンクを確認して、もう一度お試しください。",
   "profileImportAccessDenied": "サーバーがサブスクリプションへのアクセスを拒否しました。リンクが有効か確認してください。",
   "profileImportNetworkError": "サブスクリプションサーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
   "profileImportServerError": "サブスクリプションサーバーでエラーが発生しました。時間をおいてお試しください。",
   "profileImportInvalidResponse": "サブスクリプションを取得または適用できませんでした。リンクを確認するか、提供元にお問い合わせください。",
-  "profileImportCheckLink": "リンクを確認"
+  "profileImportCheckLink": "リンクを確認",
+  "webDavReachable": "サーバーに接続できます",
+  "webDavUnreachable": "サーバーに接続できません"
 }
