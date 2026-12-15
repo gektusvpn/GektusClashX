@@ -3,11 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class Measure {
-  Measure.of(this.context, double textScaleFactor)
-      : _measureMap = {},
-        _textScaler = TextScaler.linear(
-          textScaleFactor,
-        );
+  Measure.of(this.context, this._textScaler) : _measureMap = {};
   final TextScaler _textScaler;
   final BuildContext context;
   final Map<String, double> _measureMap;
@@ -22,12 +18,14 @@ class Measure {
         style: text.style,
       ),
       maxLines: text.maxLines,
-      textScaler: _textScaler,
-      textDirection: text.textDirection ?? TextDirection.ltr,
+      textScaler: text.textScaler ?? _textScaler,
+      textDirection: text.textDirection ?? Directionality.of(context),
     )..layout(
         maxWidth: maxWidth,
       );
-    return textPainter.size;
+    final size = textPainter.size;
+    textPainter.dispose();
+    return size;
   }
 
   double get bodyMediumHeight => _measureMap.updateCacheValue(

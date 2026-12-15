@@ -19,13 +19,11 @@ final unixSocketPath =
 const helperPort = 47891;
 const maxTextScale = 1.4;
 const minTextScale = 0.8;
-final baseInfoEdgeInsets = EdgeInsets.symmetric(
-  vertical: 16.ap,
-  horizontal: 16.ap,
-);
+EdgeInsets get baseInfoEdgeInsets => EdgeInsets.symmetric(
+      vertical: 16.ap,
+      horizontal: 16.ap,
+    );
 
-final defaultTextScaleFactor =
-    WidgetsBinding.instance.platformDispatcher.textScaleFactor;
 const httpTimeoutDuration = Duration(milliseconds: 5000);
 const moreDuration = Duration(milliseconds: 100);
 const animateDuration = Duration(milliseconds: 100);
