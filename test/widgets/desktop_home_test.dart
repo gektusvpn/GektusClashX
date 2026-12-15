@@ -212,6 +212,96 @@ void main() {
     });
   }
 
+  for (final width in [400.0, 760.0]) {
+    testWidgets(
+        'navigation icons animate only on selection at ${width.toInt()} dp',
+        (tester) async {
+      await _pumpHome(tester, Size(width, 900));
+
+      Finder tab(PageLabel label) => find.descendant(
+            of: find.byType(CommonNavigationBar),
+            matching: find.byKey(ValueKey(label)),
+          );
+
+      Finder motion(Finder tab) => find.descendant(
+            of: tab,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Transform && !widget.transform.isIdentity(),
+            ),
+          );
+
+      final home = tab(PageLabel.dashboard);
+      expect(motion(home), findsNothing);
+      if (width >= 600) {
+        final element = tester.element(home);
+        await tester.tap(find.byTooltip('Развернуть меню'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(tester.element(home), same(element));
+        expect(motion(home), findsNothing);
+        await tester.pumpAndSettle();
+      }
+
+      for (final (label, outlined, filled) in [
+        (PageLabel.proxies, Icons.explore_outlined, Icons.explore_rounded),
+        (PageLabel.tools, Icons.settings_outlined, Icons.settings_rounded),
+        (PageLabel.dashboard, Icons.home_outlined, Icons.home_rounded),
+      ]) {
+        final destination = tab(label);
+        final element = tester.element(destination);
+        await tester.tap(destination);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(tester.element(destination), same(element));
+        expect(motion(destination), findsOneWidget);
+        expect(
+            find.descendant(of: destination, matching: find.byIcon(outlined)),
+            findsOneWidget);
+        expect(find.descendant(of: destination, matching: find.byIcon(filled)),
+            findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(motion(destination), findsNothing);
+        expect(
+            find.descendant(of: destination, matching: find.byIcon(outlined)),
+            findsNothing);
+        await tester.tap(destination);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(motion(destination), findsNothing);
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('reduced motion settles navigation icons immediately',
+      (tester) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    await _pumpHome(tester, const Size(400, 900));
+    final bar = find.byType(NavigationBar);
+    Finder icon(IconData data) =>
+        find.descendant(of: bar, matching: find.byIcon(data));
+
+    await tester.tap(icon(Icons.explore_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(icon(Icons.explore_outlined), findsOneWidget);
+
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pump();
+    expect(icon(Icons.explore_outlined), findsNothing);
+    expect(icon(Icons.explore_rounded), findsOneWidget);
+
+    await tester.tap(icon(Icons.settings_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(icon(Icons.settings_outlined), findsNothing);
+    expect(icon(Icons.settings_rounded), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('compact VPN timer is trailing aligned and localizes days',
       (tester) async {
     final container = await _pumpHome(
@@ -748,6 +838,38 @@ void main() {
     expect(find.descendant(of: fab, matching: find.byIcon(Icons.pause_rounded)),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keyboard activation keeps focus on the selected destination',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpHome(tester, const Size(1000, 800));
+      final rail = find.byType(CommonNavigationBar);
+      final locationIcon = find.descendant(
+        of: rail,
+        matching: find.byIcon(Icons.explore_outlined),
+      );
+      final locationFocus = Focus.of(tester.element(locationIcon));
+      for (var i = 0; i < 8 && !locationFocus.hasPrimaryFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(locationFocus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Locations content'), findsOneWidget);
+      expect(locationFocus.hasPrimaryFocus, isTrue);
+      final destination = find.descendant(
+        of: rail,
+        matching: find.bySemanticsLabel('Локации'),
+      );
+      expect(tester.getSemantics(destination).flagsCollection.isSelected,
+          Tristate.isTrue);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('desktop actions use a click cursor over their interactive area',
