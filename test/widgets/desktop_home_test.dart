@@ -1,0 +1,377 @@
+import 'dart:math' as math;
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/controller.dart';
+import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/pages/home.dart';
+import 'package:gektusclashx/providers/providers.dart';
+import 'package:gektusclashx/services/news/feed.dart';
+import 'package:gektusclashx/services/news/repository.dart';
+import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/views/dashboard/dashboard.dart';
+import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
+import 'package:gektusclashx/views/news/news.dart';
+import 'package:gektusclashx/views/profiles/profile_switcher.dart';
+
+import '../fixtures/news_feed.dart';
+import '../support/news_test_app.dart';
+
+class _TestConnectionController extends AppController {
+  _TestConnectionController(BuildContext context, this.ref)
+      : super(context, ref);
+
+  final WidgetRef ref;
+  int updateDownloads = 0;
+  int updateInstalls = 0;
+
+  @override
+  Future<void> openAppUpdateDownload() async => updateDownloads++;
+
+  @override
+  Future<void> installAndroidAppUpdate() async => updateInstalls++;
+
+  @override
+  Future<void> updateStatus(bool isStart, {bool startup = false}) async {
+    ref.read(runTimeProvider.notifier).value = isStart ? 0 : null;
+  }
+}
+
+class _CoverFeedRepository extends NewsFeedRepository {
+  @override
+  Stream<NewsFeedResult> watch(String url, {bool refresh = false}) async* {
+    final xml = sampleNewsFeed.replaceFirst(
+      '<guid>post-2</guid>',
+      '<guid>post-2</guid>'
+          '<enclosure url="https://news.example/cover.jpg" type="image/jpeg"/>',
+    );
+    yield NewsFeedResult(NewsFeed.parse(xml, Uri.parse(url)));
+  }
+}
+
+const _navigation = NavigationItemsState(value: [
+  NavigationItem(
+    icon: Icon(Icons.home_rounded),
+    label: PageLabel.dashboard,
+    view: DashboardView(),
+  ),
+  NavigationItem(
+    icon: Icon(Icons.travel_explore_rounded),
+    label: PageLabel.proxies,
+    view: Center(child: Text('Locations content')),
+  ),
+  NavigationItem(
+    icon: Icon(Icons.settings_rounded),
+    label: PageLabel.tools,
+    view: Center(child: Text('Settings content')),
+  ),
+]);
+
+Future<ProviderContainer> _pumpHome(
+  WidgetTester tester,
+  Size size, {
+  Brightness brightness = Brightness.light,
+  TextScaler? textScaler,
+  String subscriptionUrl = '',
+}) async {
+  globalState.appState = globalState.appState.copyWith(viewSize: size);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(newsTestApp(
+    brightness: brightness,
+    textScaler: textScaler,
+    subscriptionUrl: subscriptionUrl,
+    repository: _CoverFeedRepository(),
+    extraHeaders: const {
+      'gektusclashx-servicelogo-direction': 'row',
+      'gektusclashx-channel-url': 'https://news.example/channel',
+      'gektusclashx-status-url': 'https://news.example/status',
+    },
+    overrides: [navigationsStateProvider.overrideWith((ref) => _navigation)],
+    child: Consumer(builder: (context, ref, _) {
+      globalState.appController = _TestConnectionController(context, ref);
+      return const HomePage();
+    }),
+  ));
+  await tester.pumpAndSettle();
+  return ProviderScope.containerOf(tester.element(find.byType(HomePage)));
+}
+
+Future<void> _resize(
+    WidgetTester tester, ProviderContainer container, Size size) async {
+  tester.view.physicalSize = size;
+  // The production viewport provider receives a post-frame size update.
+  await tester.pump();
+  container.read(viewSizeProvider.notifier).value = size;
+  await tester.pumpAndSettle();
+}
+
+Finder _linksCard() => find
+    .ancestor(
+      of: find.text('Ссылки'),
+      matching: find.byWidgetPredicate((widget) =>
+          widget is Container &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration! as BoxDecoration).borderRadius != null),
+    )
+    .first;
+
+Finder _subscriptionCard() => find
+    .ancestor(
+      of: find.byType(LinearProgressIndicator),
+      matching: find.byWidgetPredicate((widget) =>
+          widget is Container &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration! as BoxDecoration).borderRadius ==
+              BorderRadius.circular(20)),
+    )
+    .first;
+
+void main() {
+  setUpAll(() async {
+    await system.isAndroidTV;
+  });
+  setUp(initializeNewsTestState);
+
+  testWidgets('599 / 600 / 839 / 840 dp select the correct rail and content',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(599, 960));
+    final rail = find.byType(CommonNavigationBar);
+    final railAction = find.byType(RailConnectionAction);
+    final mobileAction = find.byType(HomeActionArea);
+    final fab = find.byType(FloatingActionButton);
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(mobileAction, findsOneWidget);
+    expect(railAction, findsNothing);
+    expect(fab, findsNothing);
+    expect(find.text('Включить'), findsOneWidget);
+    final mobileLabelStyle = tester.widget<Text>(find.text('Включить')).style!;
+    await tester.drag(find.byKey(const PageStorageKey('dashboard-scroll')),
+        const Offset(0, -420));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<Container>(_linksCard()).decoration,
+        isA<BoxDecoration>().having((d) => d.borderRadius, 'radius',
+            const BorderRadius.vertical(top: Radius.circular(28))));
+
+    await _resize(tester, container, const Size(600, 960));
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(mobileAction, findsNothing);
+    expect(fab, findsOneWidget);
+    expect(tester.getSize(fab), const Size(56, 56));
+    expect(tester.getSize(rail).width, 88);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.getRect(fab).bottom, closeTo(944, 0.1));
+    expect(find.byTooltip('Включить'), findsOneWidget);
+    expect(tester.getRect(find.byType(NewsCard)).top,
+        greaterThan(tester.getRect(find.text('Подписка')).bottom));
+    expect(tester.getRect(_linksCard()).top,
+        greaterThan(tester.getRect(find.byType(NewsCard)).bottom));
+
+    await _resize(tester, container, const Size(730, 960));
+    final identity = find
+        .ancestor(of: find.text('Gektus VPN'), matching: find.byType(Row))
+        .first;
+    expect(tester.getSize(identity), const Size(360, 88));
+    expect(tester.getCenter(identity).dx,
+        closeTo(tester.getCenter(_subscriptionCard()).dx, 0.01));
+
+    await tester.tap(find.byTooltip('Развернуть меню'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(fab), const Size(184, 56));
+    expect(tester.getSize(rail).width, 216);
+    expect(find.byTooltip('Включить'), findsNothing);
+    final railLabel = find.descendant(of: fab, matching: find.text('Включить'));
+    final railLabelStyle = tester.widget<Text>(railLabel).style!;
+    expect(railLabelStyle.fontWeight, mobileLabelStyle.fontWeight);
+    expect(railLabelStyle.fontSize, mobileLabelStyle.fontSize);
+
+    await _resize(tester, container, const Size(839, 960));
+    expect(tester.getSize(rail).width, 216);
+    expect(tester.getSize(find.byType(NewsCard)).width, lessThanOrEqualTo(620));
+
+    // A collapsed manual choice in Medium must reset at the Expanded boundary.
+    await tester.tap(find.byTooltip('Свернуть меню'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 88);
+    expect(tester.getSize(find.byType(NewsCard)).width, 620);
+    await _resize(tester, container, const Size(840, 960));
+    expect(tester.getSize(rail).width, 216);
+    expect(
+        tester.getRect(find.byType(NewsCard)).left,
+        greaterThan(
+            tester.getRect(find.byType(LinearProgressIndicator)).right));
+    expect(mobileAction, findsNothing);
+    expect(fab, findsOneWidget);
+
+    await _resize(tester, container, const Size(380, 960));
+    expect(mobileAction, findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'resizing from 840 to 380');
+    await _resize(tester, container, const Size(840, 960));
+    expect(tester.takeException(), isNull, reason: 'resizing from 380 to 840');
+    await tester.tap(find.byTooltip('Свернуть меню'));
+    await tester.pumpAndSettle();
+    await _resize(tester, container, const Size(1100, 960));
+    expect(tester.getSize(rail).width, 88);
+    await _resize(tester, container, const Size(599, 960));
+    expect(mobileAction, findsOneWidget);
+    expect(fab, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'menu, destinations and VPN icons keep their axis during animation',
+      (tester) async {
+    await _pumpHome(tester, const Size(760, 800));
+    final rail = find.byType(CommonNavigationBar);
+    final fab = find.byType(FloatingActionButton);
+    final homeIcon = find.byIcon(Icons.home_rounded);
+    Finder indicatorFor(Finder icon) => find
+        .ancestor(
+          of: icon,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Ink &&
+                widget.decoration is ShapeDecoration &&
+                (widget.decoration! as ShapeDecoration).shape is StadiumBorder,
+          ),
+        )
+        .first;
+    final pill = indicatorFor(homeIcon);
+
+    void expectInkInsideIndicator() {
+      Rect? previousTarget;
+      for (final icon in [
+        Icons.home_rounded,
+        Icons.explore_outlined,
+        Icons.settings_outlined,
+      ]) {
+        final indicator = indicatorFor(find.byIcon(icon));
+        final target =
+            find.ancestor(of: indicator, matching: find.byType(InkWell)).first;
+        final targetBounds = tester.getRect(target);
+        final border = tester.widget<InkWell>(target).customBorder!;
+        final inkBounds = border.getOuterPath(targetBounds).getBounds();
+        final indicatorBounds = tester.getRect(indicator);
+        expect(targetBounds.width, tester.getSize(rail).width);
+        expect(inkBounds.left, closeTo(indicatorBounds.left, 0.01));
+        expect(inkBounds.top, closeTo(indicatorBounds.top, 0.01));
+        expect(inkBounds.width, closeTo(indicatorBounds.width, 0.01));
+        expect(inkBounds.height, closeTo(indicatorBounds.height, 0.01));
+        if (previousTarget != null) {
+          expect(targetBounds.top - previousTarget.bottom, 8);
+        }
+        previousTarget = targetBounds;
+      }
+    }
+
+    void expectAlignedIcons(IconData menuIcon) {
+      final left = tester.getRect(rail).left;
+      for (final icon in [
+        menuIcon,
+        Icons.home_rounded,
+        Icons.explore_outlined,
+        Icons.settings_outlined,
+        Icons.play_arrow_rounded,
+      ]) {
+        final bounds = tester.getRect(find.byIcon(icon));
+        expect(bounds.left - left, closeTo(32, 0.01), reason: '$icon');
+        expect(bounds.center.dx - left, closeTo(44, 0.01), reason: '$icon');
+      }
+    }
+
+    expectAlignedIcons(Icons.menu_rounded);
+    expectInkInsideIndicator();
+    expect(tester.getRect(find.byTooltip('Развернуть меню')).left, 20);
+    expect(tester.getSize(pill), const Size(56, 32));
+    final colors = Theme.of(tester.element(pill)).colorScheme;
+    expect((tester.widget<Ink>(pill).decoration! as ShapeDecoration).color,
+        colors.secondaryContainer);
+    final title = find.descendant(of: rail, matching: find.text('Главная'));
+    expect(tester.getRect(title).top - tester.getRect(pill).bottom, 4);
+    expect(tester.widget<Text>(title).style!.fontSize,
+        Theme.of(tester.element(title)).textTheme.labelMedium!.fontSize);
+    void expectNoDuplicateTooltips() {
+      for (final label in ['Главная', 'Локации', 'Настройки']) {
+        expect(find.byTooltip(label), findsNothing);
+      }
+    }
+
+    expectNoDuplicateTooltips();
+
+    await tester.tap(find.byTooltip('Развернуть меню'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(tester.getSize(rail).width, inExclusiveRange(88, 216));
+    expectAlignedIcons(Icons.menu_open_rounded);
+    expectInkInsideIndicator();
+    expect(tester.getSize(pill).width, tester.getSize(rail).width - 32);
+    expect(tester.getSize(fab).width, tester.getSize(pill).width);
+    await tester.pumpAndSettle();
+    expectAlignedIcons(Icons.menu_open_rounded);
+    expectInkInsideIndicator();
+    expect(tester.getRect(find.byTooltip('Свернуть меню')).left, 20);
+    expect(tester.getSize(pill), const Size(184, 56));
+    expect(title, findsOneWidget);
+    expectNoDuplicateTooltips();
+    expect(tester.getRect(title).left - tester.getRect(homeIcon).right, 12);
+    expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
+    expect(tester.widget<FloatingActionButton>(fab).elevation, 0);
+    expect(tester.widget<FloatingActionButton>(fab).hoverElevation, 0);
+
+    final locationsIcon = find.byIcon(Icons.explore_outlined);
+    final locationsPill = indicatorFor(find.byIcon(Icons.explore_rounded));
+    double selectionWidth() {
+      final ink = tester.widget<Ink>(locationsPill);
+      final decoration = ink.decoration! as ShapeDecoration;
+      return decoration.shape
+          .getOuterPath(Offset.zero & tester.getSize(locationsPill))
+          .getBounds()
+          .width;
+    }
+
+    await tester.tap(locationsIcon);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(selectionWidth(), inExclusiveRange(0, 184));
+    await tester.pumpAndSettle();
+    expect(selectionWidth(), 184);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('short windows scroll the rail including the VPN action',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1000, 416));
+    final rail = find.byType(CommonNavigationBar);
+    final fab = find.byType(FloatingActionButton);
+    final railScroll =
+        find.ancestor(of: fab, matching: find.byType(Scrollable));
+    expect(railScroll, findsNothing);
+
+    await _resize(tester, container, const Size(1000, 400));
+    expect(tester.getSize(rail).height, lessThan(360));
+    expect(railScroll, findsOneWidget);
+
+    await _resize(tester, container, const Size(1000, 260));
+    expect(fab.hitTestable(), findsNothing);
+    await tester.drag(rail, const Offset(0, -175));
+    await tester.pumpAndSettle();
+    expect(fab.hitTestable(), findsOneWidget);
+    await tester.tap(fab);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: fab, matching: find.byIcon(Icons.pause_rounded)),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+}
