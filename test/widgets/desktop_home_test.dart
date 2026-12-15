@@ -142,6 +142,138 @@ void main() {
   });
   setUp(initializeNewsTestState);
 
+  testWidgets('compact VPN timer is trailing aligned and localizes days',
+      (tester) async {
+    final container = await _pumpHome(
+      tester,
+      const Size(360, 900),
+      textScaler: const TextScaler.linear(1.4),
+    );
+    final action = find.byType(HomeActionArea);
+    final connect =
+        find.descendant(of: action, matching: find.text('Включить'));
+    final labelStyle = tester.widget<Text>(connect).style!;
+    await tester.tap(connect);
+    await tester.pumpAndSettle();
+
+    final button =
+        find.descendant(of: action, matching: find.byType(FilledButton));
+    final disconnect =
+        find.descendant(of: button, matching: find.text('Отключить'));
+    expect(tester.widget<Text>(disconnect).style!.fontWeight,
+        labelStyle.fontWeight);
+    expect(
+        tester.widget<Text>(disconnect).style!.fontSize, labelStyle.fontSize);
+    final right = tester.getRect(find.text('00:00:00')).right;
+    expect(tester.getRect(button).right - right, lessThanOrEqualTo(24));
+
+    for (final days in [1, 32]) {
+      container.read(runTimeProvider.notifier).value =
+          Duration(days: days, hours: 1, minutes: 2, seconds: 3).inMilliseconds;
+      await tester.pump();
+      final timer = find.text('$days д. 01:02:03');
+      expect(tester.getRect(timer).right, closeTo(right, 0.01));
+      expect(tester.getRect(timer).left,
+          greaterThan(tester.getRect(disconnect).right));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'the rail offers the app update and moves the VPN action above tabs',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1080, 850));
+    final controller = globalState.appController as _TestConnectionController;
+    final fab = find.byType(FloatingActionButton);
+    final location = find.byIcon(Icons.explore_outlined);
+    final connection = tester.element(fab);
+    const release = {'tag_name': 'v0.6.0'};
+    expect(
+        tester.getRect(fab).top, greaterThan(tester.getRect(location).bottom));
+
+    controller.appUpdateState.value = AppUpdateState.available(release);
+    await tester.pumpAndSettle();
+    final update = find.byType(RailUpdateAction);
+    final button =
+        find.descendant(of: update, matching: find.byType(IconButton));
+    expect(tester.getSize(button), const Size(56, 56));
+    expect(find.byTooltip('Новая версия v0.6.0'), findsOneWidget);
+    expect(find.text('Новая версия'), findsNothing);
+    expect(find.text('Доступна новая версия:'), findsNothing);
+    expect(tester.getRect(fab).bottom, lessThan(tester.getRect(location).top));
+    expect(tester.getRect(button).top,
+        greaterThan(tester.getRect(location).bottom));
+    expect(tester.element(fab), same(connection));
+    await tester.tap(button);
+    expect(controller.updateDownloads, 1);
+
+    await tester.tap(find.byTooltip('Свернуть меню'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(button), const Size(56, 56));
+    expect(find.byTooltip('Новая версия v0.6.0'), findsOneWidget);
+    controller.appUpdateState.value = const AppUpdateState(
+      release: release,
+      phase: AppUpdatePhase.downloading,
+    );
+    await tester.pump();
+    final ring = find.descendant(
+        of: update, matching: find.byType(CircularProgressIndicator));
+    expect(tester.widget<CircularProgressIndicator>(ring).value, isNull);
+    final progress = find.descendant(
+        of: update, matching: find.byType(LinearProgressIndicator));
+    expect(progress, findsNothing);
+    expect(find.byTooltip('Загрузка обновления…'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: button, matching: find.byIcon(Icons.download_rounded)),
+        findsOneWidget);
+    controller.appUpdateState.value = const AppUpdateState(
+      release: release,
+      phase: AppUpdatePhase.downloading,
+      progress: 0.58,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<CircularProgressIndicator>(ring).value, 0.58);
+    expect(progress, findsNothing);
+    expect(
+        find.descendant(
+          of: button,
+          matching: find.textContaining(RegExp(r'^58\s*%$')),
+        ),
+        findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final details = find.byType(Dialog);
+    expect(find.descendant(of: details, matching: find.text('Отмена')),
+        findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    controller.appUpdateState.value = const AppUpdateState(
+      release: release,
+      phase: AppUpdatePhase.readyToInstall,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Установить'), findsNothing);
+    expect(find.byTooltip('Установить'), findsOneWidget);
+    await tester.tap(button);
+    expect(controller.updateInstalls, 1);
+
+    await _resize(tester, container, const Size(390, 850));
+    expect(update, findsNothing);
+    final mobile = find.byType(HomeActionArea);
+    expect(find.descendant(of: mobile, matching: find.text('Установить')),
+        findsOneWidget);
+
+    await _resize(tester, container, const Size(1080, 850));
+    controller.appUpdateState.value = null;
+    await tester.pumpAndSettle();
+    expect(update, findsNothing);
+    expect(
+        tester.getRect(fab).top, greaterThan(tester.getRect(location).bottom));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('599 / 600 / 839 / 840 dp select the correct rail and content',
       (tester) async {
     final container = await _pumpHome(tester, const Size(599, 960));
@@ -346,6 +478,72 @@ void main() {
     expect(selectionWidth(), inExclusiveRange(0, 184));
     await tester.pumpAndSettle();
     expect(selectionWidth(), 184);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the rail connection action stays available while navigating',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1080, 800));
+    final fab = find.byType(FloatingActionButton);
+
+    await tester.tap(find.byTooltip('Свернуть меню'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(fab), const Size(56, 56));
+    expect(
+        tester.widget<FloatingActionButton>(fab).shape, const StadiumBorder());
+    final collapsedButton = tester.getRect(fab);
+    expect(find.text('00:00:00'), findsNothing);
+    await tester.tap(fab);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Отключить'), findsOneWidget);
+    expect(find.descendant(of: fab, matching: find.byIcon(Icons.pause_rounded)),
+        findsOneWidget);
+    expect(tester.widget<FloatingActionButton>(fab).backgroundColor,
+        Theme.of(tester.element(fab)).colorScheme.primaryContainer);
+    expect(tester.getRect(fab), collapsedButton);
+    expect(find.text('00:00:00'), findsOneWidget);
+    container.read(runTimeProvider.notifier).value =
+        const Duration(hours: 25, minutes: 1, seconds: 2).inMilliseconds;
+    await tester.pumpAndSettle();
+    final timer = find.text('25:01:02');
+    expect(tester.getRect(timer).bottom, lessThan(collapsedButton.top));
+    expect(tester.getRect(timer).center.dx,
+        closeTo(collapsedButton.center.dx, 0.01));
+
+    await tester.tap(find.byTooltip('Развернуть меню'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(fab), const Size(184, 56));
+    expect(find.byTooltip('Отключить'), findsNothing);
+    expect(tester.getRect(timer).center.dx,
+        closeTo(tester.getRect(fab).center.dx, 0.01));
+    final disconnect =
+        find.descendant(of: fab, matching: find.text('Отключить'));
+    for (final (outlined, filled) in [
+      (Icons.explore_outlined, Icons.explore_rounded),
+      (Icons.settings_outlined, Icons.settings_rounded),
+    ]) {
+      final rail = find.byType(CommonNavigationBar);
+      await tester
+          .tap(find.descendant(of: rail, matching: find.byIcon(outlined)));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: rail, matching: find.byIcon(filled)),
+          findsOneWidget);
+      expect(find.descendant(of: rail, matching: find.byIcon(outlined)),
+          findsNothing);
+      expect(fab, findsOneWidget);
+      expect(find.byType(HomeActionArea), findsNothing);
+      expect(disconnect, findsOneWidget);
+      expect(timer, findsOneWidget);
+    }
+    expect(find.text('Settings content'), findsOneWidget);
+
+    await tester.tap(fab);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: fab, matching: find.text('Включить')),
+        findsOneWidget);
+    expect(tester.widget<FloatingActionButton>(fab).backgroundColor,
+        Theme.of(tester.element(fab)).colorScheme.primary);
+    expect(timer, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
