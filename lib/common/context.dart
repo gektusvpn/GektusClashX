@@ -16,28 +16,15 @@ extension BuildContextExtension on BuildContext {
     String message, {
     SnackBarAction? action,
   }) {
-    final width = viewWidth;
-    EdgeInsets margin;
-    if (width < 600) {
-      margin = const EdgeInsets.only(
-        bottom: 16,
-        right: 16,
-        left: 16,
-      );
-    } else {
-      margin = EdgeInsets.only(
-        bottom: 16,
-        left: 16,
-        right: width - 316,
-      );
-    }
+    final compact = viewWidth < 600;
     ScaffoldMessenger.of(this).showSnackBar(
       SnackBar(
         action: action,
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(milliseconds: 1500),
-        margin: margin,
+        width: compact ? null : 420,
+        margin: compact ? const EdgeInsets.fromLTRB(16, 0, 16, 16) : null,
       ),
     );
   }
