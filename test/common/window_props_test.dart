@@ -3,6 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/models/config.dart';
 
 void main() {
+  test('a new window starts wide and saved compact sizes are restored', () {
+    final defaults = WindowProps.fromJson(null);
+    expect(defaults.width, 1024);
+    expect(defaults.height, 720);
+    final compact = WindowProps.fromJson({'width': 450, 'height': 680});
+    expect(compact.width, 450);
+    expect(compact.height, 680);
+  });
+
   test('legacy props and scale serialize compatibly', () {
     final legacy = WindowProps.fromJson({'left': 0, 'top': -100, 'width': 500});
     expect(legacy.left, 0);

@@ -131,8 +131,8 @@ extension AccessControlExt on AccessControl {
 @freezed
 class WindowProps with _$WindowProps {
   const factory WindowProps({
-    @Default(450) double width,
-    @Default(900) double height,
+    @Default(defaultWindowWidth) double width,
+    @Default(defaultWindowHeight) double height,
     double? top,
     double? left,
     double? positionScale,
@@ -152,8 +152,8 @@ Map<String, dynamic> _sanitizeWindowProps(Object? json) {
   }
 
   return {
-    'width': number('width', positive: true) ?? 450,
-    'height': number('height', positive: true) ?? 900,
+    'width': number('width', positive: true) ?? defaultWindowWidth,
+    'height': number('height', positive: true) ?? defaultWindowHeight,
     'left': number('left'),
     'top': number('top'),
     'positionScale': number('positionScale', positive: true)

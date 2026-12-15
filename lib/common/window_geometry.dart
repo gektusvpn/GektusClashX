@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// All rectangles in this module are physical desktop pixels.
+import 'constant.dart' show defaultWindowHeight, defaultWindowWidth;
+
+/// Coordinates use the platform's desktop units. DPI-aware callers use physical
+/// pixels, while GTK already reports logical coordinates and passes scale 1.
 class WindowDisplay {
   const WindowDisplay(this.workArea, this.scale, {this.primary = false});
   final Rect workArea;
@@ -63,8 +66,8 @@ WindowPlacement? restoreWindowGeometry({
   var target = screens.where((d) => d.primary).firstOrNull ?? screens.first;
   double dimension(double value, double fallback, double minimum) =>
       value.isFinite && value > 0 ? math.max(value, minimum) : fallback;
-  final size = Size(dimension(logicalSize.width, 450, 380),
-      dimension(logicalSize.height, 900, 600));
+  final size = Size(dimension(logicalSize.width, defaultWindowWidth, 380),
+      dimension(logicalSize.height, defaultWindowHeight, 600));
   final scale = savedScale.isFinite && savedScale > 0 ? savedScale : 1.0;
   final position = savedPosition != null &&
           savedPosition.dx.isFinite &&

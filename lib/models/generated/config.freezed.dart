@@ -1126,8 +1126,8 @@ class __$$WindowPropsImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$WindowPropsImpl implements _WindowProps {
   const _$WindowPropsImpl(
-      {this.width = 450,
-      this.height = 900,
+      {this.width = defaultWindowWidth,
+      this.height = defaultWindowHeight,
       this.top,
       this.left,
       this.positionScale});
