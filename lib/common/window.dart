@@ -42,7 +42,23 @@ class Window {
       positionScale: snapshot.scale);
 
   Future<WindowProps?> captureNormalGeometry() async {
-    if (!_isWindows || restoringGeometry) return null;
+    if (restoringGeometry) return null;
+    if (!_isWindows) {
+      if (!Platform.isLinux) return null;
+      final bounds = await windowManager.getBounds();
+      if (await windowManager.isMaximized() ||
+          await windowManager.isMinimized() ||
+          await windowManager.isFullScreen() ||
+          !validWindowRect(bounds)) {
+        return null;
+      }
+      return WindowProps(
+        left: bounds.left,
+        top: bounds.top,
+        width: bounds.width,
+        height: bounds.height,
+      );
+    }
     WindowProps? props;
     await _serializeGeometry(() async {
       final snapshot = await windowExtManager.getGeometrySnapshot();
@@ -118,8 +134,43 @@ class Window {
     if (reveal) await show(source: 'startup failure');
   }
 
+  Future<void> _restoreLinuxGeometry(WindowProps props) async {
+    final size = Size(props.width, props.height);
+    WindowPlacement? placement;
+    try {
+      final primary = await screenRetriever.getPrimaryDisplay();
+      final displays = await screenRetriever.getAllDisplays();
+      placement = restoreWindowGeometry(
+        displays: [
+          for (final (index, display) in [primary, ...displays].indexed)
+            WindowDisplay(
+              (display.visiblePosition ?? Offset.zero) &
+                  (display.visibleSize ?? display.size),
+              1,
+              primary: index == 0,
+            ),
+        ],
+        logicalSize: size,
+        savedPosition: props.left == null || props.top == null
+            ? null
+            : Offset(props.left!, props.top!),
+        savedScale: 1,
+      );
+    } catch (error) {
+      _log('Linux display geometry unavailable: $error');
+    }
+    await windowManager.setMinimumSize(
+      placement?.minimumSize ?? const Size(380, 600),
+    );
+    if (placement == null) {
+      await windowManager.setSize(size);
+      await windowManager.setAlignment(Alignment.center);
+    } else {
+      await windowManager.setBounds(placement.bounds);
+    }
+  }
+
   Future<void> init(int version) async {
-    final props = globalState.config.windowProps;
     final acquire = await singleInstanceLock.acquire();
     if (!acquire) {
       exit(0);
@@ -137,53 +188,19 @@ class Window {
     }
 
     await windowManager.ensureInitialized();
-    final windowOptions = WindowOptions(
-      size: _isWindows ? null : Size(props.width, props.height),
-      // Lock the minimum window size to 380×600 so it can't be shrunk below that
-      // in either dimension — only grown.
-      minimumSize: _isWindows ? null : const Size(380, 600),
-    );
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-    if (!_isWindows) {
-      final left = props.left ?? 0;
-      final top = props.top ?? 0;
-      final right = left + props.width;
-      final bottom = top + props.height;
-      if (left == 0 && top == 0) {
-        await windowManager.setAlignment(Alignment.center);
-      } else {
-        final displays = await screenRetriever.getAllDisplays();
-        final isPositionValid = displays.any(
-          (display) {
-            final displayBounds = Rect.fromLTWH(
-              display.visiblePosition!.dx,
-              display.visiblePosition!.dy,
-              display.size.width,
-              display.size.height,
-            );
-            return displayBounds.contains(Offset(left, top)) ||
-                displayBounds.contains(Offset(right, bottom));
-          },
-        );
-        if (isPositionValid) {
-          await windowManager.setPosition(
-            Offset(
-              left,
-              top,
-            ),
-          );
-        }
-      }
-    }
-    await windowManager.waitUntilReadyToShow(windowOptions);
+    await windowManager.waitUntilReadyToShow();
+    final props = globalState.config.windowProps;
+    await windowManager.setResizable(true);
     await windowManager.setPreventClose(true);
     if (_isWindows) {
       await ensureVisibleGeometry(saved: props);
-      if (_restoredProps != null) {
-        globalState.config =
-            globalState.config.copyWith(windowProps: _restoredProps!);
-      }
+      if (_restoredProps == null) return;
+    } else if (Platform.isLinux) {
+      await _restoreLinuxGeometry(props);
     }
+    globalState.config =
+        globalState.config.copyWith(windowProps: _restoredProps ?? props);
   }
 
   Future<void> applyStartupVisibility({required bool silentLaunch}) async {

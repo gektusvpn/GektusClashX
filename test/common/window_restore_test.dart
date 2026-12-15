@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +62,9 @@ void main() {
       if (call.method == 'hide') snapshot['visible'] = false;
       if (call.method == 'restore') snapshot['minimized'] = false;
       if (call.method == 'isMinimized') return snapshot['minimized'];
+      if (call.method == 'isMaximized') return snapshot['maximized'];
+      if (call.method == 'isFullScreen') return snapshot['fullscreen'];
+      if (call.method == 'getBounds') return snapshot;
       return null;
     });
   });
@@ -93,7 +97,7 @@ void main() {
         saved: const WindowProps(left: 99999, top: 100));
     expect(snapshot['visible'], isFalse);
     expect(calls, isNot(contains('show')));
-    expect((await window.captureNormalGeometry())!.left, 735);
+    expect((await window.captureNormalGeometry())!.left, 448);
   });
 
   test('transient restoration and non-normal states never get saved', () async {
@@ -131,4 +135,17 @@ void main() {
     expect(calls, isNot(contains('setPhysicalBounds')));
     expect(await window.captureNormalGeometry(), isNull);
   });
+
+  test('Linux captures compact normal sizes and skips maximized geometry',
+      () async {
+    final linuxWindow = Window(isWindows: false, diagnosticLog: logs.add);
+    final props = await linuxWindow.captureNormalGeometry();
+    expect(props?.width, 450);
+    expect(props?.height, 900);
+    for (final state in ['minimized', 'maximized', 'fullscreen']) {
+      snapshot[state] = true;
+      expect(await linuxWindow.captureNormalGeometry(), isNull);
+      snapshot[state] = false;
+    }
+  }, skip: !Platform.isLinux);
 }

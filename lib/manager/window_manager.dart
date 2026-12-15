@@ -27,7 +27,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   Timer? _geometryTimer;
   Timer? _displayTimer;
 
-  void _saveWindowsGeometry() {
+  void _saveWindowGeometry() {
     if (window?.restoringGeometry == true) return;
     _geometryTimer?.cancel();
     _geometryTimer = Timer(const Duration(milliseconds: 200), () async {
@@ -47,7 +47,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
     _displayTimer?.cancel();
     _displayTimer = Timer(const Duration(milliseconds: 300), () async {
       await window?.ensureVisibleGeometry();
-      if (mounted) _saveWindowsGeometry();
+      if (mounted) _saveWindowGeometry();
     });
   }
 
@@ -90,7 +90,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
     render?.resume();
     if (Platform.isWindows) {
       unawaited(window?.ensureVisibleGeometry().then((_) {
-        if (mounted) _saveWindowsGeometry();
+        if (mounted) _saveWindowGeometry();
       }));
     }
   }
@@ -102,36 +102,10 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   @override
-  Future<void> onWindowMoved() async {
-    super.onWindowMoved();
-    if (Platform.isWindows) {
-      _saveWindowsGeometry();
-      return;
-    }
-    final offset = await windowManager.getPosition();
-    ref.read(windowSettingProvider.notifier).updateState(
-          (state) => state.copyWith(
-            top: offset.dy,
-            left: offset.dx,
-          ),
-        );
-  }
+  void onWindowMoved() => _saveWindowGeometry();
 
   @override
-  Future<void> onWindowResized() async {
-    super.onWindowResized();
-    if (Platform.isWindows) {
-      _saveWindowsGeometry();
-      return;
-    }
-    final size = await windowManager.getSize();
-    ref.read(windowSettingProvider.notifier).updateState(
-          (state) => state.copyWith(
-            width: size.width,
-            height: size.height,
-          ),
-        );
-  }
+  void onWindowResized() => _saveWindowGeometry();
 
   @override
   void onWindowMinimize() async {
