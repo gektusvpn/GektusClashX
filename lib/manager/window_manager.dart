@@ -135,7 +135,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 }
 
-class WindowHeaderContainer extends StatelessWidget {
+class WindowHeaderContainer extends StatefulWidget {
   const WindowHeaderContainer({
     super.key,
     required this.child,
@@ -143,29 +143,66 @@ class WindowHeaderContainer extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (Platform.isMacOS) {
-      return child;
-    }
+  State<WindowHeaderContainer> createState() => _WindowHeaderContainerState();
+}
 
-    return Consumer(
-      builder: (_, ref, child) => Stack(
-        children: [
-          Column(
-            children: [
-              SizedBox(
-                height: kHeaderHeight,
-              ),
-              Expanded(
-                flex: 1,
-                child: child!,
-              ),
-            ],
+class _WindowHeaderContainerState extends State<WindowHeaderContainer>
+    with WindowListener {
+  bool _isMaximized = false;
+  bool _isFullScreen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isLinux) windowManager.addListener(this);
+  }
+
+  @override
+  void dispose() {
+    if (Platform.isLinux) windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  void onWindowMaximize() => setState(() => _isMaximized = true);
+
+  @override
+  void onWindowUnmaximize() => setState(() => _isMaximized = false);
+
+  @override
+  void onWindowEnterFullScreen() => setState(() => _isFullScreen = true);
+
+  @override
+  void onWindowLeaveFullScreen() => setState(() => _isFullScreen = false);
+
+  @override
+  Widget build(BuildContext context) {
+    if (Platform.isMacOS) return widget.child;
+
+    final content = Stack(
+      children: [
+        Column(
+          children: [
+            SizedBox(height: kHeaderHeight),
+            Expanded(child: widget.child),
+          ],
+        ),
+        // The title bar is outside the Navigator's overlay.
+        Positioned.fill(
+          child: Overlay.wrap(
+            child: const Align(
+              alignment: Alignment.topCenter,
+              child: WindowHeader(),
+            ),
           ),
-          const WindowHeader(),
-        ],
-      ),
-      child: child,
+        ),
+      ],
+    );
+    if (!Platform.isLinux) return content;
+    return DragToResizeArea(
+      resizeEdgeSize: _kWindowResizeEdge,
+      enableResizeEdges: _isMaximized || _isFullScreen ? const [] : null,
+      child: content,
     );
   }
 }
@@ -225,69 +262,38 @@ class _WindowHeaderState extends State<WindowHeader> {
     isPinNotifier.value = await windowManager.isAlwaysOnTop();
   }
 
-  // Windows 11 style window control button
-  Widget _buildWindowButton({
-    required Widget icon,
-    required VoidCallback onPressed,
-    Color? hoverColor,
-    Color? hoverIconColor,
-  }) {
-    return _WindowControlButton(
-      icon: icon,
-      onPressed: onPressed,
-      hoverColor: hoverColor,
-      hoverIconColor: hoverIconColor,
-    );
-  }
-
   Widget _buildActions(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final strings = appLocalizations;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Pin button
-        _buildWindowButton(
-          icon: ValueListenableBuilder(
-            valueListenable: isPinNotifier,
-            builder: (_, value, ___) => Icon(
-              value ? Icons.push_pin : Icons.push_pin_outlined,
-              size: 16,
-              color: colorScheme.onSurface.withValues(alpha: 0.8),
-            ),
+        ValueListenableBuilder<bool>(
+          valueListenable: isPinNotifier,
+          builder: (_, isPinned, __) => _WindowControlButton(
+            tooltip: isPinned ? strings.unpinWindow : strings.pinWindow,
+            icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            onPressed: _updatePin,
           ),
-          onPressed: _updatePin,
         ),
-        // Minimize button
-        _buildWindowButton(
-          icon: Icon(
-            Icons.remove,
-            size: 18,
-            color: colorScheme.onSurface.withValues(alpha: 0.8),
-          ),
+        _WindowControlButton(
+          tooltip: strings.minimizeWindow,
+          icon: Icons.remove,
           onPressed: windowManager.minimize,
         ),
-        // Maximize/Restore button
-        _buildWindowButton(
-          icon: ValueListenableBuilder(
-            valueListenable: isMaximizedNotifier,
-            builder: (_, value, ___) => Icon(
-              value ? Icons.filter_none : Icons.crop_square,
-              size: value ? 14 : 16,
-              color: colorScheme.onSurface.withValues(alpha: 0.8),
-            ),
+        ValueListenableBuilder<bool>(
+          valueListenable: isMaximizedNotifier,
+          builder: (_, isMaximized, __) => _WindowControlButton(
+            tooltip:
+                isMaximized ? strings.restoreWindow : strings.maximizeWindow,
+            icon: isMaximized ? Icons.filter_none : Icons.crop_square,
+            onPressed: _updateMaximized,
           ),
-          onPressed: _updateMaximized,
         ),
-        // Close button - red hover
-        _buildWindowButton(
-          icon: Icon(
-            Icons.close,
-            size: 18,
-            color: colorScheme.onSurface.withValues(alpha: 0.8),
-          ),
+        _WindowControlButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+          icon: Icons.close,
           onPressed: () => globalState.appController.handleBackOrExit(),
-          hoverColor: const Color.fromARGB(255, 238, 44, 60),
-          hoverIconColor: Colors.white,
+          isClose: true,
         ),
       ],
     );
@@ -326,35 +332,29 @@ class _WindowHeaderState extends State<WindowHeader> {
                 onDoubleTap: _updateMaximized,
               ),
             ),
+            Row(
+              children: [
+                const SizedBox(width: 12),
+                const Expanded(child: _WindowTitle()),
+                _buildActions(context),
+              ],
+            ),
             // Top resize handle: reliable, comfortably-sized grab zone to resize
             // the window from the top edge.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: _kWindowResizeEdge,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.resizeUpDown,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onPanStart: (_) =>
-                      windowManager.startResizing(ResizeEdge.top),
+            if (Platform.isWindows)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _kWindowResizeEdge,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeUpDown,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onPanStart: (_) =>
+                        windowManager.startResizing(ResizeEdge.top),
+                  ),
                 ),
-              ),
-            ),
-            // Content
-            if (Platform.isMacOS)
-              const Center(child: Text(appName))
-            else
-              Row(
-                children: [
-                  const SizedBox(width: 12),
-                  // Connection status indicator
-                  const _ConnectionStatusIndicator(),
-                  const Spacer(),
-                  // Window controls
-                  _buildActions(context),
-                ],
               ),
           ],
         ),
@@ -363,53 +363,47 @@ class _WindowHeaderState extends State<WindowHeader> {
   }
 }
 
-// Windows 11 style control button with hover effect
-class _WindowControlButton extends StatefulWidget {
-  final Widget icon;
-  final VoidCallback onPressed;
-  final Color? hoverColor;
-  final Color? hoverIconColor;
-
+class _WindowControlButton extends StatelessWidget {
   const _WindowControlButton({
+    required this.tooltip,
     required this.icon,
     required this.onPressed,
-    this.hoverColor,
-    this.hoverIconColor,
+    this.isClose = false,
   });
 
-  @override
-  State<_WindowControlButton> createState() => _WindowControlButtonState();
-}
-
-class _WindowControlButtonState extends State<_WindowControlButton> {
-  bool _isHovered = false;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool isClose;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final defaultHoverColor = colorScheme.onSurface.withValues(alpha: 0.08);
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: 46,
-          height: kHeaderHeight,
-          decoration: BoxDecoration(
-            color: _isHovered
-                ? (widget.hoverColor ?? defaultHoverColor)
-                : Colors.transparent,
+    final colors = context.colorScheme;
+    return SizedBox(
+      width: 46,
+      height: kHeaderHeight,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        iconSize: 18,
+        style: ButtonStyle(
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => isClose && states.contains(WidgetState.hovered)
+                ? colors.error
+                : null,
           ),
-          child: Center(
-            child: _isHovered && widget.hoverIconColor != null
-                ? IconTheme(
-                    data: IconThemeData(color: widget.hoverIconColor),
-                    child: widget.icon,
-                  )
-                : widget.icon,
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => isClose && states.contains(WidgetState.hovered)
+                ? colors.onError
+                : colors.onSurfaceVariant,
+          ),
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: colors.primary, width: 2)
+                : BorderSide.none,
           ),
         ),
       ),
@@ -417,51 +411,44 @@ class _WindowControlButtonState extends State<_WindowControlButton> {
   }
 }
 
-// Connection status indicator for title bar
-class _ConnectionStatusIndicator extends ConsumerWidget {
-  const _ConnectionStatusIndicator();
+class _WindowTitle extends ConsumerWidget {
+  const _WindowTitle();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = context.colorScheme;
 
-    // Watch VPN/TUN status via runTimeProvider
     final isStart = ref.watch(runTimeProvider.select((state) => state != null));
-
-    final statusColor = isStart
-        ? const Color(0xFF4CAF50) // Green when connected
-        : colorScheme.onSurface
-            .withValues(alpha: 0.3); // Gray when disconnected
-
     final statusText =
         isStart ? appLocalizations.running : appLocalizations.stopped;
+    const iconSize = 20.0;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: statusColor,
-            shape: BoxShape.circle,
-            boxShadow: isStart
-                ? [
-                    BoxShadow(
-                      color: statusColor.withValues(alpha: 0.4),
-                      blurRadius: 4,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : null,
+        Tooltip(
+          message: statusText,
+          preferBelow: true,
+          child: Image.asset(
+            utils.getTrayIconPath(isRunning: isStart, usePng: true),
+            width: iconSize,
+            height: iconSize,
+            // Keep extra detail for the final downsampling on scaled displays.
+            cacheWidth:
+                (iconSize * MediaQuery.devicePixelRatioOf(context) * 2).ceil(),
+            filterQuality: FilterQuality.high,
+            excludeFromSemantics: true,
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          statusText,
-          style: context.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurface.withValues(alpha: 0.7),
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            appName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurface,
+            ),
           ),
         ),
       ],

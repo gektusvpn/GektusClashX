@@ -140,12 +140,13 @@ class Utils {
 
   String getTrayIconPath({
     required bool isRunning,
+    bool usePng = false,
   }) {
     if (Platform.isMacOS) {
       return "assets/images/icon_white.png";
     }
 
-    final extension = Platform.isWindows ? "ico" : "png";
+    final extension = Platform.isWindows && !usePng ? "ico" : "png";
     final state = isRunning ? "start" : "stop";
     return "assets/images/icon_tray_$state.$extension";
   }
