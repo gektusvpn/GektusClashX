@@ -21,10 +21,11 @@ extension ColorExtension on Color {
 
   Color get opacity0 => withAlpha(0);
 
-  int get value32bit => _floatToInt8(a) << 24 |
-        _floatToInt8(r) << 16 |
-        _floatToInt8(g) << 8 |
-        _floatToInt8(b) << 0;
+  int get value32bit =>
+      _floatToInt8(a) << 24 |
+      _floatToInt8(r) << 16 |
+      _floatToInt8(g) << 8 |
+      _floatToInt8(b) << 0;
 
   int get alpha8bit => (0xff000000 & value32bit) >> 24;
 
@@ -93,6 +94,12 @@ extension ColorExtension on Color {
 }
 
 extension ColorSchemeExtension on ColorScheme {
+  Color proxyDelayColor(int delay) => switch (delay) {
+        < 0 => error,
+        < 600 => primary,
+        _ => tertiary,
+      };
+
   ColorScheme toPureBlack(bool isPrueBlack) => isPrueBlack
       ? copyWith(
           surface: Colors.black,

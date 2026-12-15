@@ -93,27 +93,28 @@ class _ScanPageState extends State<ScanPage> {
           AppBar(
             backgroundColor: Colors.transparent,
             leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonLabel,
               icon: const Icon(Icons.close, color: Colors.white),
               onPressed: () => Navigator.of(context).pop(),
             ),
             actions: [
-              IconButton(
-                color: Colors.white,
-                icon: ValueListenableBuilder<MobileScannerState>(
-                  valueListenable: _scannerController,
-                  builder: (context, state, child) {
-                    switch (state.torchState) {
-                      case TorchState.off:
-                        return const Icon(Icons.flash_off, color: Colors.grey);
-                      case TorchState.on:
-                        return const Icon(Icons.flash_on, color: Colors.yellow);
-                      case TorchState.unavailable:
-                      default:
-                        return const Icon(Icons.no_flash, color: Colors.grey);
-                    }
-                  },
-                ),
-                onPressed: _scannerController.toggleTorch,
+              ValueListenableBuilder<MobileScannerState>(
+                valueListenable: _scannerController,
+                builder: (context, state, _) {
+                  final isOn = state.torchState == TorchState.on;
+                  final available = isOn || state.torchState == TorchState.off;
+                  return IconButton(
+                    tooltip: isOn
+                        ? appLocalizations.turnTorchOff
+                        : appLocalizations.turnTorchOn,
+                    color: Colors.white,
+                    isSelected: isOn,
+                    icon: Icon(available ? Icons.flash_off : Icons.no_flash),
+                    selectedIcon: const Icon(Icons.flash_on),
+                    onPressed:
+                        available ? _scannerController.toggleTorch : null,
+                  );
+                },
               ),
             ],
           ),
@@ -122,6 +123,7 @@ class _ScanPageState extends State<ScanPage> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 32.0),
               child: IconButton(
+                tooltip: appLocalizations.chooseQrImage,
                 color: Colors.white,
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.all(

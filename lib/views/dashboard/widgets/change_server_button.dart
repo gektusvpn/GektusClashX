@@ -179,8 +179,7 @@ class ChangeServerButton extends ConsumerWidget {
                     return const SizedBox.shrink();
                   }
 
-                  final delayColor =
-                      utils.getDelayColor(delay) ?? context.colorScheme.primary;
+                  final delayColor = context.colorScheme.proxyDelayColor(delay);
 
                   return Container(
                     width: 56,

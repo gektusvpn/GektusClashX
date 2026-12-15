@@ -38,6 +38,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   List<Widget> get actions => [
         if (_tab == _ConnTab.active)
           IconButton(
+            tooltip: appLocalizations.closeAllConnections,
             onPressed: () async {
               if (!await clashCore.closeConnections()) {
                 globalState.showNotifier('Could not close all connections');
@@ -69,8 +70,9 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     ref.listenManual(
       isCurrentPageProvider(
         PageLabel.connections,
-        handler: (pageLabel, viewMode) =>
-            pageLabel == PageLabel.tools && viewMode == ViewMode.mobile,
+        handler: (pageLabel, _) =>
+            pageLabel == PageLabel.tools &&
+            !(ref.read(isAndroidTVProvider).valueOrNull ?? false),
       ),
       (prev, next) {
         if (prev != next && next == true) {
@@ -211,8 +213,9 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
     ref.listenManual(
       isCurrentPageProvider(
         PageLabel.connections,
-        handler: (pageLabel, viewMode) =>
-            pageLabel == PageLabel.tools && viewMode == ViewMode.mobile,
+        handler: (pageLabel, _) =>
+            pageLabel == PageLabel.tools &&
+            !(ref.read(isAndroidTVProvider).valueOrNull ?? false),
       ),
       (prev, next) {
         _isPageVisible = next == true;
