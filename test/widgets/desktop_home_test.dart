@@ -142,6 +142,76 @@ void main() {
   });
   setUp(initializeNewsTestState);
 
+  testWidgets('copy confirmation keeps a readable width beside desktop rail',
+      (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await _pumpHome(tester, const Size(1200, 840),
+        subscriptionUrl: 'https://example.invalid/profile');
+    await tester.tap(find.byTooltip('Поделиться'));
+    await tester.pumpAndSettle();
+    final message = find.text('Ссылка подписки скопирована в буфер обмена');
+    expect(tester.getSize(message).width, greaterThan(250));
+    expect(tester.getSize(message).height, lessThan(80));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'compact bar distinguishes the selected destination ($brightness)',
+        (tester) async {
+      await _pumpHome(
+        tester,
+        const Size(400, 900),
+        brightness: brightness,
+      );
+      final bar = find.byType(NavigationBar);
+      final theme = Theme.of(tester.element(bar));
+      final colors = theme.colorScheme;
+      const destinations = [
+        ('Главная', Icons.home_outlined, Icons.home_rounded),
+        ('Локации', Icons.explore_outlined, Icons.explore_rounded),
+        ('Настройки', Icons.settings_outlined, Icons.settings_rounded),
+      ];
+
+      Finder tabLabel(String label) =>
+          find.descendant(of: bar, matching: find.text(label));
+
+      for (final (selectedIndex, (label, _, _)) in destinations.indexed) {
+        if (selectedIndex > 0) {
+          await tester.tap(tabLabel(label));
+          await tester.pumpAndSettle();
+        }
+
+        final indicators = tester
+            .widgetList<NavigationIndicator>(
+              find.descendant(
+                  of: bar, matching: find.byType(NavigationIndicator)),
+            )
+            .toList();
+        for (final (index, (name, outlined, filled)) in destinations.indexed) {
+          final selected = index == selectedIndex;
+          final icon = find.descendant(
+              of: bar, matching: find.byIcon(selected ? filled : outlined));
+          expect(icon, findsOneWidget);
+          expect(IconTheme.of(tester.element(icon)).color,
+              selected ? colors.onSecondaryContainer : colors.onSurfaceVariant);
+          final style = tester.widget<Text>(tabLabel(name)).style!;
+          expect(style.color,
+              selected ? colors.secondary : colors.onSurfaceVariant);
+          expect(style.fontWeight, theme.textTheme.labelMedium!.fontWeight);
+          expect(indicators[index].color, colors.secondaryContainer);
+          expect(indicators[index].animation.value, selected ? 1.0 : 0.0);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('compact VPN timer is trailing aligned and localizes days',
       (tester) async {
     final container = await _pumpHome(
@@ -481,6 +551,114 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'dashboard surfaces, anchored profile menu and scroll ($brightness)',
+        (tester) async {
+      final container = await _pumpHome(
+        tester,
+        const Size(1600, 900),
+        brightness: brightness,
+        textScaler: const TextScaler.linear(1.3),
+      );
+      final rail = find.byType(CommonNavigationBar);
+      final links = _linksCard();
+      final trigger = find.byType(ProfileSwitcherButton);
+      final news = find.byType(NewsCard);
+      final colors = Theme.of(tester.element(links)).colorScheme;
+      final linksDecoration =
+          tester.widget<Container>(links).decoration! as BoxDecoration;
+      expect(linksDecoration.borderRadius, BorderRadius.circular(28));
+      expect(linksDecoration.color, colors.surfaceContainer);
+      final newsCard = tester.widget<Card>(
+          find.descendant(of: news, matching: find.byType(Card)).first);
+      expect(newsCard.color, linksDecoration.color);
+      final subscriptionSurface = tester
+          .widget<Container>(_subscriptionCard())
+          .decoration! as BoxDecoration;
+      expect(subscriptionSurface.color, colors.surfaceContainerHigh);
+      final linkRow = find
+          .ancestor(
+            of: find.text('Канал'),
+            matching: find.byType(Material),
+          )
+          .first;
+      expect(
+          tester.widget<Material>(linkRow).color,
+          brightness == Brightness.dark
+              ? colors.surfaceContainerHigh
+              : colors.surfaceContainerLowest);
+      final subscription = tester.getRect(_subscriptionCard());
+      final linksBounds = tester.getRect(links);
+      final newsBounds = tester.getRect(news);
+      expect(linksBounds.left, subscription.left);
+      expect(linksBounds.right, subscription.right);
+      expect(linksBounds.top - subscription.bottom, closeTo(18, 0.01));
+      expect(newsBounds.left - subscription.right, closeTo(24, 0.01));
+      expect(newsBounds.right - subscription.left, closeTo(1160, 0.01));
+      expect(subscription.width / newsBounds.width, closeTo(11 / 10, 0.01));
+      final cover = find.byType(NewsCover);
+      expect(tester.widget<NewsCover>(cover).fit, BoxFit.contain);
+      expect(tester.getSize(cover).aspectRatio, 2);
+      expect(tester.getSize(cover).height, greaterThan(192));
+      final scrollView =
+          find.byKey(const PageStorageKey('wide-dashboard-scroll'));
+      final identity = find
+          .ancestor(of: find.text('Gektus VPN'), matching: find.byType(Row))
+          .first;
+      final identityBounds = tester.getRect(identity);
+      expect(identityBounds.size, const Size(460, 112));
+      expect(identityBounds.center.dx, tester.getRect(scrollView).center.dx);
+      expect(subscription.top - identityBounds.bottom, closeTo(24, 0.01));
+      expect(newsBounds.top, subscription.top);
+      final scrollable =
+          find.descendant(of: scrollView, matching: find.byType(Scrollable));
+      expect(tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+          0);
+
+      for (final extended in [true, false]) {
+        expect(tester.getSize(rail).width, extended ? 216 : 88);
+        expect(tester.getRect(identity).center.dx,
+            tester.getRect(scrollView).center.dx);
+        expect(tester.getRect(trigger).left - tester.getRect(rail).right, 24);
+        final support = find.ancestor(
+          of: find.text('Поддержка'),
+          matching: find.byType(FilledButton),
+        );
+        expect(tester.getRect(support).right, closeTo(1600 - 24, 0.1));
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        final menu = find
+            .ancestor(
+              of: find.text('Профили'),
+              matching: find.byType(Material),
+            )
+            .first;
+        expect(tester.getRect(menu).left,
+            closeTo(tester.getRect(trigger).left, 1));
+        expect(tester.getRect(menu).top,
+            greaterThanOrEqualTo(tester.getRect(trigger).bottom));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Профили'), findsNothing);
+        if (extended) {
+          await tester.tap(find.byTooltip('Свернуть меню'));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await _resize(tester, container, const Size(1600, 390));
+      expect(tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+          greaterThan(0));
+      await tester.drag(scrollView, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      final contentBottom =
+          math.max(tester.getRect(links).bottom, tester.getRect(news).bottom);
+      expect(tester.getRect(scrollView).bottom - contentBottom, closeTo(24, 1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the rail connection action stays available while navigating',
       (tester) async {
     final container = await _pumpHome(tester, const Size(1080, 800));
@@ -572,4 +750,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('desktop actions use a click cursor over their interactive area',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1280, 900));
+    container.read(profilesProvider.notifier).setProfile(
+          const Profile(
+              id: 'popover-profile',
+              label: 'Профиль для проверки',
+              autoUpdateDuration: Duration(hours: 1)),
+        );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final action in [
+      find.byType(ProfileSwitcherButton),
+      find.byTooltip('Свернуть меню'),
+      find.byType(FloatingActionButton),
+      find.text('Обновить'),
+      find.byType(NewsCover),
+      find.text('Все новости'),
+      find.text('Канал'),
+      find.descendant(
+        of: find.byType(CommonNavigationBar),
+        matching: find.text('Локации'),
+      ),
+    ]) {
+      expect(action, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(action));
+      await tester.pumpAndSettle();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.click,
+          reason: '$action');
+    }
+    await tester.tap(find.byType(ProfileSwitcherButton));
+    await tester.pumpAndSettle();
+    for (final action in [
+      find.text('Профиль для проверки'),
+      find.byTooltip('Управление'),
+      find.text('Добавить профиль'),
+    ]) {
+      expect(action, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(action));
+      await tester.pumpAndSettle();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.click,
+          reason: '$action');
+    }
+  });
 }
