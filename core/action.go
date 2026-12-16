@@ -244,7 +244,11 @@ func handleAction(action *Action, result ActionResult) {
 		result.success(true)
 		return
 	case startListenerMethod:
-		result.success(handleStartListener())
+		if action.Data == "status" {
+			result.success(startListenerChecked())
+		} else {
+			result.success(handleStartListener())
+		}
 		return
 	case stopListenerMethod:
 		result.success(handleStopListener())

@@ -30,6 +30,7 @@ import (
 	"github.com/metacubex/mihomo/constant"
 	cp "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/hub/executor"
+	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
@@ -119,34 +120,54 @@ func initClash(params InitParams) {
 	isInit.Store(true)
 }
 
+type listenerStartResult struct {
+	Status string `json:"status"`
+	Port   int    `json:"port,omitempty"`
+}
+
 func handleStartListener() bool {
-	runLock.Lock()
-	if currentConfig == nil {
-		runLock.Unlock()
-		return false
-	}
-	if isRunning {
-		runLock.Unlock()
-		return true
-	}
-	isRunning = true
-	if currentConfig != nil {
-		// On Android TUN is driven by a file descriptor from VpnService in
-		// handleStartTun, not by mihomo's internal TUN — keep cfg flag off.
-		// On desktop, updateListeners() below will (re)create the TUN device.
-		if runtime.GOOS == "android" {
-			currentConfig.General.Tun.Enable = false
-		} else {
-			currentConfig.General.Tun.Enable = pendingTunEnable
+	return startListenerChecked().Status == "ready"
+}
+
+// The Android VPN service owns its TUN. On desktop, Mihomo logs bind
+// failures without returning them, so check actual listeners under runLock.
+func listenerReadiness() listenerStartResult {
+	g := currentConfig.General
+	if runtime.GOOS != "android" {
+		if pendingTunEnable && !listener.TunActive() {
+			return listenerStartResult{Status: "tun"}
+		}
+		if port := listener.MissingLocalPort(listener.Ports{
+			MixedPort: g.MixedPort, Port: g.Port, SocksPort: g.SocksPort,
+			RedirPort: g.RedirPort, TProxyPort: g.TProxyPort,
+		}); port != 0 {
+			return listenerStartResult{Status: "port", Port: port}
 		}
 	}
-	// setupConfig already ran executor.ApplyConfig when the profile was loaded,
-	// so proxies/rules/DNS/providers are live. Starting only needs to (re)bind
-	// listeners and (re)create the TUN device — calling ApplyConfig again would
-	// re-run updateProxies, loadProvider(wg.Wait()), updateDNS and runtime.GC()
-	// for no reason and was the main source of the long "start" delay.
-	updateListeners()
-	runLock.Unlock()
+	return listenerStartResult{Status: "ready"}
+}
+
+func startListenerChecked() listenerStartResult {
+	runLock.Lock()
+	defer runLock.Unlock()
+	if currentConfig == nil {
+		return listenerStartResult{Status: "config"}
+	}
+	if isRunning && listenerReadiness().Status == "ready" {
+		return listenerStartResult{Status: "ready"}
+	}
+	currentConfig.General.Tun.Enable = runtime.GOOS != "android" && pendingTunEnable
+	// Rebinding does not reload providers or discard the applied profile.
+	bindListeners()
+	status := listenerReadiness()
+	if status.Status != "ready" {
+		isRunning = false
+		stopRequestForwarder()
+		stopListeners()
+		log.Warnln("[Startup] listener unavailable: %s port=%d", status.Status, status.Port)
+		return status
+	}
+	isRunning = true
 
 	go func() {
 		resolver.ResetConnection()
@@ -169,7 +190,7 @@ func handleStartListener() bool {
 			startRequestForwarder()
 		}
 	}()
-	return true
+	return status
 }
 
 func handleStopListener() bool {

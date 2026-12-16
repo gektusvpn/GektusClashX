@@ -1,0 +1,70 @@
+diff --git a/listener/listener.go b/listener/listener.go
+--- a/listener/listener.go
++++ b/listener/listener.go
+@@ -74,6 +74,58 @@
+ 	VmessConfig       string `json:"vmess-config"`
+ }
+ 
++// Startup checks must inspect the bound listeners, not the last requested
++// configuration. A mixed or SOCKS port needs both TCP and UDP.
++func TunActive() bool {
++	tunMux.Lock()
++	defer tunMux.Unlock()
++	return tunLister != nil
++}
++
++func MissingLocalPort(want Ports) int {
++	if port := want.MixedPort; port != 0 {
++		mixedMux.Lock()
++		ok := mixedListener != nil && mixedUDPLister != nil && mixedListener.RawAddress() == genAddr(bindAddress, port, allowLan)
++		mixedMux.Unlock()
++		if !ok {
++			return port
++		}
++	}
++	if port := want.Port; port != 0 {
++		httpMux.Lock()
++		ok := httpListener != nil && httpListener.RawAddress() == genAddr(bindAddress, port, allowLan)
++		httpMux.Unlock()
++		if !ok {
++			return port
++		}
++	}
++	if port := want.SocksPort; port != 0 {
++		socksMux.Lock()
++		ok := socksListener != nil && socksUDPListener != nil && socksListener.RawAddress() == genAddr(bindAddress, port, allowLan)
++		socksMux.Unlock()
++		if !ok {
++			return port
++		}
++	}
++	if port := want.RedirPort; port != 0 {
++		redirMux.Lock()
++		ok := redirListener != nil && redirListener.RawAddress() == genAddr(bindAddress, port, allowLan)
++		redirMux.Unlock()
++		if !ok {
++			return port
++		}
++	}
++	if port := want.TProxyPort; port != 0 {
++		tproxyMux.Lock()
++		ok := tproxyListener != nil && tproxyListener.RawAddress() == genAddr(bindAddress, port, allowLan)
++		tproxyMux.Unlock()
++		if !ok {
++			return port
++		}
++	}
++	return 0
++}
++
+ func GetTunConf() LC.Tun {
+ 	if tunLister == nil {
+ 		return LastTunConf
+@@ -489,6 +541,7 @@
+ 	mixedUDPLister, err = socks.NewUDP(addr, tunnel)
+ 	if err != nil {
+ 		mixedListener.Close()
++		mixedListener = nil
+ 		return
+ 	}
+ 

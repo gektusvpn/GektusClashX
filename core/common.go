@@ -199,12 +199,13 @@ func sideUpdateExternalProvider(p cp.Provider, bytes []byte) error {
 
 // updateListeners recreates all listeners from current config
 func updateListeners() {
-	if !isRunning {
-		return
+	if isRunning && currentConfig != nil {
+		bindListeners()
 	}
-	if currentConfig == nil {
-		return
-	}
+}
+
+// Caller holds runLock. Startup publishes isRunning only after checking the binds.
+func bindListeners() {
 	listeners := currentConfig.Listeners
 	general := currentConfig.General
 	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)
