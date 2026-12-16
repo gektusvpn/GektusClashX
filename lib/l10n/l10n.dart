@@ -4774,6 +4774,76 @@ class AppLocalizations {
     );
   }
 
+  /// `Expand group`
+  String get expandProxyGroup {
+    return Intl.message(
+      'Expand group',
+      name: 'expandProxyGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collapse group`
+  String get collapseProxyGroup {
+    return Intl.message(
+      'Collapse group',
+      name: 'collapseProxyGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test latency`
+  String get testProxyLatency {
+    return Intl.message(
+      'Test latency',
+      name: 'testProxyLatency',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Testing latency`
+  String get testingProxyLatency {
+    return Intl.message(
+      'Testing latency',
+      name: 'testingProxyLatency',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Timeout`
+  String get proxyLatencyTimeout {
+    return Intl.message(
+      'Timeout',
+      name: 'proxyLatencyTimeout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `TO`
+  String get proxyLatencyTimeoutShort {
+    return Intl.message(
+      'TO',
+      name: 'proxyLatencyTimeoutShort',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{milliseconds} ms`
+  String proxyLatencyValue(int milliseconds) {
+    return Intl.message(
+      '$milliseconds ms',
+      name: 'proxyLatencyValue',
+      desc: '',
+      args: [milliseconds],
+    );
+  }
+
   /// `Close all connections`
   String get closeAllConnections {
     return Intl.message(

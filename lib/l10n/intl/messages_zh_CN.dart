@@ -36,21 +36,23 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m7(label) => "${label} 必须在 1024 到 49151 之间";
 
-  static String m8(count) => "已选择 ${count} 项";
+  static String m8(milliseconds) => "${milliseconds} 毫秒";
 
-  static String m9(days) => "剩余 ${days} 天";
+  static String m9(count) => "已选择 ${count} 项";
 
-  static String m10(days) => "您的订阅将在${days}天后到期";
+  static String m10(days) => "剩余 ${days} 天";
 
-  static String m11(date) => "流量于${date}重置";
+  static String m11(days) => "您的订阅将在${days}天后到期";
 
-  static String m12(total) => "共 ${total}";
+  static String m12(date) => "流量于${date}重置";
 
-  static String m13(date) => "至 ${date}";
+  static String m13(total) => "共 ${total}";
 
-  static String m14(label) => "${label}必须为URL";
+  static String m14(date) => "至 ${date}";
 
-  static String m15(days, time) => "${days}天 ${time}";
+  static String m15(label) => "${label}必须为URL";
+
+  static String m16(days, time) => "${days}天 ${time}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -178,6 +180,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "clipboardImport": MessageLookupByLibrary.simpleMessage("剪贴板导入"),
     "closeAllConnections": MessageLookupByLibrary.simpleMessage("关闭所有连接"),
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage("收起菜单"),
+    "collapseProxyGroup": MessageLookupByLibrary.simpleMessage("折叠代理组"),
     "color": MessageLookupByLibrary.simpleMessage("颜色"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("配色方案"),
     "columns": MessageLookupByLibrary.simpleMessage("列数"),
@@ -265,6 +268,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "exit": MessageLookupByLibrary.simpleMessage("退出"),
     "expand": MessageLookupByLibrary.simpleMessage("标准"),
     "expandNavigationRail": MessageLookupByLibrary.simpleMessage("展开菜单"),
+    "expandProxyGroup": MessageLookupByLibrary.simpleMessage("展开代理组"),
     "expirationTime": MessageLookupByLibrary.simpleMessage("到期时间"),
     "exportFile": MessageLookupByLibrary.simpleMessage("导出文件"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("导出日志"),
@@ -510,6 +514,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("代理"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("代理设置"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("代理组"),
+    "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("超时"),
+    "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("超时"),
+    "proxyLatencyValue": m8,
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("代理域名服务器"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage("用于解析代理节点的域名"),
     "proxyPort": MessageLookupByLibrary.simpleMessage("代理端口"),
@@ -577,7 +584,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("全选"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("选择配置"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m8,
+    "selectedCountTitle": m9,
     "serverStatus": MessageLookupByLibrary.simpleMessage("服务器状态"),
     "serviceChannel": MessageLookupByLibrary.simpleMessage("频道"),
     "serviceLinks": MessageLookupByLibrary.simpleMessage("链接"),
@@ -605,10 +612,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("风格"),
     "subRule": MessageLookupByLibrary.simpleMessage("子规则"),
     "submit": MessageLookupByLibrary.simpleMessage("提交"),
-    "subscriptionDaysLeft": m9,
+    "subscriptionDaysLeft": m10,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("今天到期"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已过期"),
-    "subscriptionExpiresInDays": m10,
+    "subscriptionExpiresInDays": m11,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "您的订阅今天到期",
@@ -624,13 +631,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "请输入以 https:// 或 http:// 开头的有效链接。",
     ),
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage("订阅链接"),
-    "subscriptionRefillOn": m11,
+    "subscriptionRefillOn": m12,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage("流量今天重置"),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "流量明天重置",
     ),
-    "subscriptionTrafficLimit": m12,
-    "subscriptionUntil": m13,
+    "subscriptionTrafficLimit": m13,
+    "subscriptionUntil": m14,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有效期"),
     "support": MessageLookupByLibrary.simpleMessage("支持"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -649,7 +656,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP并发"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage("开启后允许TCP并发"),
     "termsOfService": MessageLookupByLibrary.simpleMessage("服务条款"),
+    "testProxyLatency": MessageLookupByLibrary.simpleMessage("测试延迟"),
     "testUrl": MessageLookupByLibrary.simpleMessage("测速链接"),
+    "testingProxyLatency": MessageLookupByLibrary.simpleMessage("正在测试延迟"),
     "textScale": MessageLookupByLibrary.simpleMessage("文本缩放"),
     "thanks": MessageLookupByLibrary.simpleMessage("感谢贡献"),
     "theme": MessageLookupByLibrary.simpleMessage("主题"),
@@ -693,13 +702,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过链接加载配置文件"),
-    "urlTip": m14,
+    "urlTip": m15,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "value": MessageLookupByLibrary.simpleMessage("值"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("活力"),
     "view": MessageLookupByLibrary.simpleMessage("查看"),
-    "vpnConnectionTimeWithDays": m15,
+    "vpnConnectionTimeWithDays": m16,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("修改VPN相关设置"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "通过VpnService自动路由系统所有流量",

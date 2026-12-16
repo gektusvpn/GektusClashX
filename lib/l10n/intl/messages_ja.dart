@@ -36,21 +36,23 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m7(label) => "${label} は 1024 から 49151 の間でなければなりません";
 
-  static String m8(count) => "${count} 項目が選択されています";
+  static String m8(milliseconds) => "${milliseconds} ms";
 
-  static String m9(days) => "残り${days}日";
+  static String m9(count) => "${count} 項目が選択されています";
 
-  static String m10(days) => "サブスクリプションは${days}日後に期限切れになります";
+  static String m10(days) => "残り${days}日";
 
-  static String m11(date) => "通信量は${date}にリセット";
+  static String m11(days) => "サブスクリプションは${days}日後に期限切れになります";
 
-  static String m12(total) => "上限 ${total}";
+  static String m12(date) => "通信量は${date}にリセット";
 
-  static String m13(date) => "${date}まで";
+  static String m13(total) => "上限 ${total}";
 
-  static String m14(label) => "${label}はURLである必要があります";
+  static String m14(date) => "${date}まで";
 
-  static String m15(days, time) => "${days}日 ${time}";
+  static String m15(label) => "${label}はURLである必要があります";
+
+  static String m16(days, time) => "${days}日 ${time}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -198,6 +200,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
       "メニューを折りたたむ",
     ),
+    "collapseProxyGroup": MessageLookupByLibrary.simpleMessage("グループを折りたたむ"),
     "color": MessageLookupByLibrary.simpleMessage("カラー"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("カラースキーム"),
     "columns": MessageLookupByLibrary.simpleMessage("列"),
@@ -295,6 +298,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "exit": MessageLookupByLibrary.simpleMessage("終了"),
     "expand": MessageLookupByLibrary.simpleMessage("標準"),
     "expandNavigationRail": MessageLookupByLibrary.simpleMessage("メニューを展開"),
+    "expandProxyGroup": MessageLookupByLibrary.simpleMessage("グループを展開"),
     "expirationTime": MessageLookupByLibrary.simpleMessage("有効期限"),
     "exportFile": MessageLookupByLibrary.simpleMessage("ファイルをエクスポート"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("ログをエクスポート"),
@@ -588,6 +592,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("プロキシ"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("プロキシ設定"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループ"),
+    "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
+    "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("TO"),
+    "proxyLatencyValue": m8,
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("プロキシネームサーバー"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage(
       "プロキシノード解決用ドメイン",
@@ -667,7 +674,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("すべて選択"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("プロファイルを選択"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m8,
+    "selectedCountTitle": m9,
     "serverStatus": MessageLookupByLibrary.simpleMessage("サーバーの状態"),
     "serviceChannel": MessageLookupByLibrary.simpleMessage("チャンネル"),
     "serviceLinks": MessageLookupByLibrary.simpleMessage("リンク"),
@@ -695,12 +702,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
     "subRule": MessageLookupByLibrary.simpleMessage("サブルール"),
     "submit": MessageLookupByLibrary.simpleMessage("送信"),
-    "subscriptionDaysLeft": m9,
+    "subscriptionDaysLeft": m10,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("本日まで"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションが期限切れになりました",
     ),
-    "subscriptionExpiresInDays": m10,
+    "subscriptionExpiresInDays": m11,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションがまもなく期限切れ",
     ),
@@ -720,15 +727,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションのリンク",
     ),
-    "subscriptionRefillOn": m11,
+    "subscriptionRefillOn": m12,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "通信量は本日リセット",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "通信量は明日リセット",
     ),
-    "subscriptionTrafficLimit": m12,
-    "subscriptionUntil": m13,
+    "subscriptionTrafficLimit": m13,
+    "subscriptionUntil": m14,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有効期間"),
     "support": MessageLookupByLibrary.simpleMessage("サポート"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -751,7 +758,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP並列処理"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage("TCP並列処理を許可"),
     "termsOfService": MessageLookupByLibrary.simpleMessage("利用規約"),
+    "testProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定"),
     "testUrl": MessageLookupByLibrary.simpleMessage("URLテスト"),
+    "testingProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定中"),
     "textScale": MessageLookupByLibrary.simpleMessage("テキストスケーリング"),
     "thanks": MessageLookupByLibrary.simpleMessage("貢献に感謝"),
     "theme": MessageLookupByLibrary.simpleMessage("テーマ"),
@@ -801,13 +810,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("リンクからプロファイルを読み込む"),
-    "urlTip": m14,
+    "urlTip": m15,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("ビブラント"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
-    "vpnConnectionTimeWithDays": m15,
+    "vpnConnectionTimeWithDays": m16,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("VPN関連設定の変更"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",

@@ -37,21 +37,23 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m7(label) => "${label} должен быть числом от 1024 до 49151";
 
-  static String m8(count) => "Выбрано ${count} элементов";
+  static String m8(milliseconds) => "${milliseconds} мс";
 
-  static String m9(days) => "Осталось ${days} дн.";
+  static String m9(count) => "Выбрано ${count} элементов";
 
-  static String m10(days) => "Ваша подписка истекает через ${days} дн.";
+  static String m10(days) => "Осталось ${days} дн.";
 
-  static String m11(date) => "Сброс трафика ${date}";
+  static String m11(days) => "Ваша подписка истекает через ${days} дн.";
 
-  static String m12(total) => "из ${total}";
+  static String m12(date) => "Сброс трафика ${date}";
 
-  static String m13(date) => "до ${date}";
+  static String m13(total) => "из ${total}";
 
-  static String m14(label) => "${label} должен быть URL";
+  static String m14(date) => "до ${date}";
 
-  static String m15(days, time) => "${days} д. ${time}";
+  static String m15(label) => "${label} должен быть URL";
+
+  static String m16(days, time) => "${days} д. ${time}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -260,6 +262,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "collapseNavigationRail": MessageLookupByLibrary.simpleMessage(
       "Свернуть меню",
     ),
+    "collapseProxyGroup": MessageLookupByLibrary.simpleMessage(
+      "Свернуть группу",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("Цвет"),
     "colorSchemes": MessageLookupByLibrary.simpleMessage("Цветовые схемы"),
     "columns": MessageLookupByLibrary.simpleMessage("Столбцы"),
@@ -406,6 +411,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "expandAll": MessageLookupByLibrary.simpleMessage("Развернуть всё"),
     "expandNavigationRail": MessageLookupByLibrary.simpleMessage(
       "Развернуть меню",
+    ),
+    "expandProxyGroup": MessageLookupByLibrary.simpleMessage(
+      "Развернуть группу",
     ),
     "expirationTime": MessageLookupByLibrary.simpleMessage("Время истечения"),
     "expiresOn": MessageLookupByLibrary.simpleMessage("Истекает"),
@@ -804,6 +812,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("Прокси"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Настройка прокси"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Группа прокси"),
+    "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("Таймаут"),
+    "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("т/а"),
+    "proxyLatencyValue": m8,
     "proxyNameserver": MessageLookupByLibrary.simpleMessage(
       "Прокси-сервер имен",
     ),
@@ -924,7 +935,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("Выбрать профиль"),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m8,
+    "selectedCountTitle": m9,
     "sendToTv": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sendToTvTitle": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sentSuccessfullyMessage": MessageLookupByLibrary.simpleMessage(
@@ -969,7 +980,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Отправить"),
     "subscription": MessageLookupByLibrary.simpleMessage("Подписка"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Активна"),
-    "subscriptionDaysLeft": m9,
+    "subscriptionDaysLeft": m10,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
       "Истекает сегодня",
     ),
@@ -982,7 +993,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Истекла",
     ),
-    "subscriptionExpiresInDays": m10,
+    "subscriptionExpiresInDays": m11,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Подписка скоро истекает",
     ),
@@ -1002,18 +1013,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "Ссылка на подписку",
     ),
-    "subscriptionRefillOn": m11,
+    "subscriptionRefillOn": m12,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика сегодня",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика завтра",
     ),
-    "subscriptionTrafficLimit": m12,
+    "subscriptionTrafficLimit": m13,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Бессрочная подписка",
     ),
-    "subscriptionUntil": m13,
+    "subscriptionUntil": m14,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage(
       "Срок действия",
     ),
@@ -1047,7 +1058,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "Пользовательское соглашение",
     ),
     "testAllDelay": MessageLookupByLibrary.simpleMessage("Проверить задержку"),
+    "testProxyLatency": MessageLookupByLibrary.simpleMessage(
+      "Проверить задержку",
+    ),
     "testUrl": MessageLookupByLibrary.simpleMessage("Тест URL"),
+    "testingProxyLatency": MessageLookupByLibrary.simpleMessage(
+      "Проверяем задержку",
+    ),
     "textScale": MessageLookupByLibrary.simpleMessage("Масштабирование текста"),
     "thanks": MessageLookupByLibrary.simpleMessage("Спасибо за вклад"),
     "theme": MessageLookupByLibrary.simpleMessage("Тема"),
@@ -1117,7 +1134,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Загрузить профиль по ссылке",
     ),
-    "urlTip": m14,
+    "urlTip": m15,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -1125,7 +1142,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Значение"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Яркие"),
     "view": MessageLookupByLibrary.simpleMessage("Просмотр"),
-    "vpnConnectionTimeWithDays": m15,
+    "vpnConnectionTimeWithDays": m16,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Изменение настроек, связанных с VPN",
     ),
