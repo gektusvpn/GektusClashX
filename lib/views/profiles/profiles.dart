@@ -10,6 +10,7 @@ import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/profiles/edit_profile.dart';
 import 'package:gektusclashx/views/profiles/override_profile.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:intl/intl.dart';
 
@@ -24,31 +25,49 @@ class ProfilesView extends StatefulWidget {
 
 class _ProfilesViewState extends State<ProfilesView> with PageMixin {
   Function? applyConfigDebounce;
+  final _batchProgress = ValueNotifier<double?>(null);
+
+  @override
+  void initState() {
+    super.initState();
+    initPageState();
+  }
+
+  @override
+  void dispose() {
+    _batchProgress.dispose();
+    super.dispose();
+  }
 
   Future<void> _updateProfiles() async {
-    final profiles = globalState.config.profiles;
-    final messages = [];
-    final updateProfiles = profiles.map<Future>(
-      (profile) async {
-        if (profile.type == ProfileType.file) return;
-        globalState.appController.setProfile(
-          profile.copyWith(isUpdating: true),
-        );
-        try {
-          await globalState.appController.updateProfile(profile);
-        } catch (e) {
-          messages.add("${profile.label ?? profile.id}: $e \n");
-          globalState.appController.setProfile(
-            profile.copyWith(
-              isUpdating: false,
-            ),
-          );
-        }
-      },
-    );
+    if (_batchProgress.value != null) return;
+    final profiles = globalState.config.profiles
+        .where(
+            (profile) => profile.type == ProfileType.url && !profile.isUpdating)
+        .toList();
+    if (profiles.isEmpty) return;
+
     final titleMedium = context.textTheme.titleMedium;
-    await Future.wait(updateProfiles);
-    if (messages.isNotEmpty) {
+    final controller = globalState.appController;
+    final messages = <String>[];
+    var completed = 0;
+    _batchProgress.value = 0;
+    try {
+      await Future.wait(profiles.map((profile) async {
+        try {
+          await controller.updateProfile(profile);
+        } catch (e) {
+          messages.add(
+              '${profile.label ?? profile.id}: ${controller.profileErrorMessage(e)}\n');
+        } finally {
+          completed++;
+          if (mounted) _batchProgress.value = completed / profiles.length;
+        }
+      }));
+    } finally {
+      if (mounted) _batchProgress.value = null;
+    }
+    if (mounted && messages.isNotEmpty) {
       globalState.showMessage(
         title: appLocalizations.tip,
         message: TextSpan(
@@ -63,10 +82,13 @@ class _ProfilesViewState extends State<ProfilesView> with PageMixin {
 
   @override
   List<Widget> get actions => [
-        CommonHeaderIconButton(
-          tooltip: appLocalizations.sync,
-          onPressed: _updateProfiles,
-          icon: const Icon(Icons.sync),
+        ValueListenableBuilder<double?>(
+          valueListenable: _batchProgress,
+          builder: (context, progress, _) => CommonHeaderIconButton(
+            tooltip: appLocalizations.sync,
+            onPressed: progress == null ? _updateProfiles : null,
+            icon: const Icon(Icons.sync),
+          ),
         ),
         CommonHeaderIconButton(
           tooltip: appLocalizations.profilesSort,
@@ -96,17 +118,23 @@ class _ProfilesViewState extends State<ProfilesView> with PageMixin {
       );
 
   @override
-  Widget build(BuildContext context) => Consumer(
+  Widget build(BuildContext context) => ValueListenableBuilder<double?>(
+        valueListenable: _batchProgress,
+        builder: (context, progress, _) => Column(
+          children: [
+            if (progress != null)
+              LinearProgressIndicator(
+                value: progress,
+                semanticsLabel: appLocalizations.updatingSubscription,
+              ),
+            Expanded(
+                child: _buildProfiles(suppressRowIndicators: progress != null)),
+          ],
+        ),
+      );
+
+  Widget _buildProfiles({required bool suppressRowIndicators}) => Consumer(
         builder: (_, ref, __) {
-          ref.listenManual(
-            isCurrentPageProvider(PageLabel.profiles),
-            (prev, next) {
-              if (prev != next && next == true) {
-                initPageState();
-              }
-            },
-            fireImmediately: true,
-          );
           final profilesSelectorState =
               ref.watch(profilesSelectorStateProvider);
           if (profilesSelectorState.profiles.isEmpty) {
@@ -137,6 +165,7 @@ class _ProfilesViewState extends State<ProfilesView> with PageMixin {
                         key: Key(profilesSelectorState.profiles[i].id),
                         profile: profilesSelectorState.profiles[i],
                         groupValue: profilesSelectorState.currentProfileId,
+                        suppressUpdateIndicator: suppressRowIndicators,
                         onChanged: (profileId) {
                           ref.read(currentProfileIdProvider.notifier).value =
                               profileId;
@@ -157,10 +186,12 @@ class ProfileItem extends StatefulWidget {
     required this.profile,
     required this.groupValue,
     required this.onChanged,
+    this.suppressUpdateIndicator = false,
   });
   final Profile profile;
   final String? groupValue;
   final void Function(String? value) onChanged;
+  final bool suppressUpdateIndicator;
 
   @override
   State<ProfileItem> createState() => _ProfileItemState();
@@ -212,26 +243,9 @@ class _ProfileItemState extends State<ProfileItem> {
     await globalState.appController.deleteProfile(widget.profile.id);
   }
 
-  Future updateProfile() async {
-    final appController = globalState.appController;
+  Future<void> updateProfile() async {
     if (widget.profile.type == ProfileType.file) return;
-    await globalState.safeRun(silence: false, () async {
-      try {
-        appController.setProfile(
-          widget.profile.copyWith(
-            isUpdating: true,
-          ),
-        );
-        await appController.updateProfile(widget.profile);
-      } catch (e) {
-        appController.setProfile(
-          widget.profile.copyWith(
-            isUpdating: false,
-          ),
-        );
-        rethrow;
-      }
-    });
+    await globalState.appController.refreshProfile(widget.profile);
   }
 
   void _handleShowEditExtendPage(BuildContext context) {
@@ -244,7 +258,7 @@ class _ProfileItemState extends State<ProfileItem> {
           profile: widget.profile,
           context: context,
         ),
-        title: "${appLocalizations.edit}${appLocalizations.profile}",
+        title: appLocalizations.editProfile,
       ),
     );
   }
@@ -390,79 +404,88 @@ class _ProfileItemState extends State<ProfileItem> {
               SizedBox(
                 height: 40,
                 width: 40,
-                child: FadeThroughBox(
-                  child: widget.profile.isUpdating
-                      ? const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: CircularProgressIndicator(),
-                        )
-                      : CommonPopupBox(
-                          focusNode: _menuFocusNode,
-                          popup: CommonPopupMenu(
-                            items: [
-                              if (_isTV)
-                                PopupMenuItemData(
-                                  icon: Icons.check_circle_outline,
-                                  label: appLocalizations.selectProfile,
-                                  selected:
-                                      widget.groupValue == widget.profile.id,
-                                  onPressed: () {
-                                    widget.onChanged(widget.profile.id);
-                                  },
-                                ),
+                child: widget.profile.isUpdating
+                    ? Center(
+                        child: widget.suppressUpdateIndicator
+                            ? const IconButton(
+                                onPressed: null,
+                                icon: Icon(Icons.more_vert),
+                              )
+                            : ExpressiveLoadingIndicator(
+                                color: widget.profile.id == widget.groupValue
+                                    ? context.colorScheme.onSecondaryContainer
+                                    : context.colorScheme.onSurface,
+                                semanticsLabel:
+                                    appLocalizations.updatingSubscription,
+                                placeholder: const Icon(Icons.more_vert),
+                              ),
+                      )
+                    : CommonPopupBox(
+                        focusNode: _menuFocusNode,
+                        popup: CommonPopupMenu(
+                          items: [
+                            if (_isTV)
                               PopupMenuItemData(
-                                icon: Icons.edit_outlined,
-                                label: appLocalizations.edit,
+                                icon: Icons.check_circle_outline,
+                                label: appLocalizations.selectProfile,
+                                selected:
+                                    widget.groupValue == widget.profile.id,
                                 onPressed: () {
-                                  _handleShowEditExtendPage(context);
+                                  widget.onChanged(widget.profile.id);
                                 },
                               ),
-                              if (widget.profile.type == ProfileType.url) ...[
-                                PopupMenuItemData(
-                                  icon: Icons.sync_alt_sharp,
-                                  label: appLocalizations.sync,
-                                  onPressed: updateProfile,
-                                ),
-                              ],
+                            PopupMenuItemData(
+                              icon: Icons.edit_outlined,
+                              label: appLocalizations.edit,
+                              onPressed: () {
+                                _handleShowEditExtendPage(context);
+                              },
+                            ),
+                            if (widget.profile.type == ProfileType.url) ...[
                               PopupMenuItemData(
-                                icon: Icons.extension_outlined,
-                                label: appLocalizations.override,
-                                onPressed: () {
-                                  _handlePushGenProfilePage(
-                                      context, widget.profile.id);
-                                },
-                              ),
-                              PopupMenuItemData(
-                                icon: Icons.file_copy_outlined,
-                                label: appLocalizations.exportFile,
-                                onPressed: () {
-                                  _handleExportFile(context);
-                                },
-                              ),
-                              PopupMenuItemData(
-                                icon: Icons.delete_outlined,
-                                label: appLocalizations.delete,
-                                onPressed: () {
-                                  _handleDeleteProfile(context);
-                                },
+                                icon: Icons.sync_alt_sharp,
+                                label: appLocalizations.sync,
+                                onPressed: updateProfile,
                               ),
                             ],
-                          ),
-                          targetBuilder: (open, focusNode, statesController) =>
-                              Material(
-                            color: _isMenuFocused
-                                ? Theme.of(context).focusColor
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(20),
-                            child: IconButton(
-                              focusNode: focusNode,
-                              statesController: statesController,
-                              onPressed: open,
-                              icon: const Icon(Icons.more_vert),
+                            PopupMenuItemData(
+                              icon: Icons.extension_outlined,
+                              label: appLocalizations.override,
+                              onPressed: () {
+                                _handlePushGenProfilePage(
+                                    context, widget.profile.id);
+                              },
                             ),
+                            PopupMenuItemData(
+                              icon: Icons.file_copy_outlined,
+                              label: appLocalizations.exportFile,
+                              onPressed: () {
+                                _handleExportFile(context);
+                              },
+                            ),
+                            PopupMenuItemData(
+                              icon: Icons.delete_outlined,
+                              label: appLocalizations.delete,
+                              onPressed: () {
+                                _handleDeleteProfile(context);
+                              },
+                            ),
+                          ],
+                        ),
+                        targetBuilder: (open, focusNode, statesController) =>
+                            Material(
+                          color: _isMenuFocused
+                              ? Theme.of(context).focusColor
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                          child: IconButton(
+                            focusNode: focusNode,
+                            statesController: statesController,
+                            onPressed: open,
+                            icon: const Icon(Icons.more_vert),
                           ),
                         ),
-                ),
+                      ),
               ),
             ],
           ),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/profile_import.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/tv_controls.dart';
 import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 import 'package:shelf/shelf.dart' as shelf;
@@ -227,9 +228,12 @@ class _ReceiveProfileViewState extends State<ReceiveProfileView> {
             ),
             const SizedBox(height: 24),
             if (_isLoading)
-              const SizedBox(
+              SizedBox(
                 height: 200,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                    child: ExpressiveLoadingIndicator.page(context,
+                        semanticsLabel:
+                            appLocalizations.receiveSubscriptionTitle)),
               )
             else
               SizedBox(height: 200, child: _buildBody(context)),
