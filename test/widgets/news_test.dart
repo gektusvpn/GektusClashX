@@ -338,7 +338,16 @@ void main() {
         .descendant(of: find.byType(NewsCard), matching: find.byType(Card))
         .first);
     expect((card.shape! as RoundedRectangleBorder).borderRadius,
-        BorderRadius.circular(16));
+        BorderRadius.circular(20));
+    final cardRect = tester.getRect(find.descendant(
+        of: find.byType(NewsCard), matching: find.byType(Card)));
+    final feedButton = find.ancestor(
+        of: find.text('Все новости'), matching: find.byType(FilledButton));
+    final buttonRect = tester.getRect(feedButton);
+    expect(buttonRect.top - cardRect.bottom, 6);
+    expect(buttonRect.center.dx, closeTo(cardRect.center.dx, 0.1));
+    expect(find.descendant(of: feedButton, matching: find.text('2')),
+        findsOneWidget);
     expect(tester.getTopLeft(find.text('Подписка')).dy,
         lessThan(tester.getTopLeft(find.byType(NewsCard)).dy));
     expect(find.text('Поддержка'), findsNothing);
@@ -355,8 +364,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(newsTestApp());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Читать'));
-    await tester.tap(find.text('Читать'));
+    expect(find.text('Читать'), findsNothing);
+    final latestCard =
+        find.descendant(of: find.byType(NewsCard), matching: find.byType(Card));
+    await tester.ensureVisible(latestCard);
+    await tester.tap(latestCard);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(NewsArticleView), findsOneWidget);
@@ -417,6 +429,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('wide news preview transforms to the article and back',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(newsTestApp(
+      child: const HeroConnect(viewMode: ViewMode.desktop),
+    ));
+    await tester.pumpAndSettle();
+    final preview =
+        find.descendant(of: find.byType(NewsCard), matching: find.byType(Card));
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsArticleView), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsArticleView), findsNothing);
+    expect(preview, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('compact light news card supports large text and keyboard focus',
       (tester) async {
     tester.view.physicalSize = const Size(360, 700);
@@ -433,17 +468,61 @@ void main() {
                 child: NewsCard(url: 'https://news.example/feed')))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    final title = tester.widget<EmojiText>(find.byWidgetPredicate((widget) =>
+    final title = find.byWidgetPredicate((widget) =>
         widget is EmojiText &&
-        widget.text == 'Обновление сервиса: больше удобства каждый день'));
-    expect(title.maxLines, 2);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        widget.text == 'Обновление сервиса: больше удобства каждый день');
+    expect(tester.widget<EmojiText>(title).maxLines, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Читать'))).hasFocus, isTrue);
+    expect(Focus.of(tester.element(title)).hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(NewsArticleView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'dashboard keeps a 2:1 uncropped banner and the filtered post count',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _PendingNewsRepository();
+    await tester.pumpWidget(newsTestApp(
+        repository: repository,
+        textScaler: const TextScaler.linear(1.2),
+        child: const SingleChildScrollView(
+            child:
+                NewsCard(url: 'https://news.example/feed', tag: 'release'))));
+    repository.result.complete(NewsFeedResult(NewsFeed.parse(
+        sampleNewsFeed.replaceFirst(
+            '<guid>post-2</guid>',
+            '<guid>post-2</guid><category>release</category>'
+                '<enclosure type="image/png" url="https://news.example/cover.png"/>'),
+        Uri.parse('https://news.example/feed'))));
+    await tester.pumpAndSettle();
+    final cover = find.byType(NewsCover);
+    final title = find.byWidgetPredicate((widget) =>
+        widget is EmojiText &&
+        widget.text == 'Обновление сервиса: больше удобства каждый день');
+    expect(tester.widget<NewsCover>(cover).fit, BoxFit.contain);
+    expect(tester.getRect(cover).bottom, lessThan(tester.getRect(title).top));
+    expect(tester.getSize(cover).aspectRatio, 2);
+    expect(
+        tester.getSize(cover).width, tester.getSize(find.byType(Card)).width);
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')),
+        findsOneWidget);
+    tester.view.physicalSize = const Size(320, 700);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(cover).bottom, lessThan(tester.getRect(title).top));
+    expect(tester.getSize(cover).aspectRatio, 2);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Все новости'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsPage), findsOneWidget);
+    expect(find.text('Приложение для телевизора', findRichText: true),
+        findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -530,7 +609,8 @@ void main() {
         sampleNewsFeed, Uri.parse('https://news.example/feed'))));
     await tester.pumpAndSettle();
     expect(find.byType(NewsCardSkeleton), findsNothing);
-    expect(find.text('Читать'), findsOneWidget);
+    expect(find.text('Читать'), findsNothing);
+    expect(find.text('Все новости'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
