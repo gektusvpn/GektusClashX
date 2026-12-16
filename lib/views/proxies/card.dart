@@ -152,6 +152,7 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
         widget.groupType.isComputedSelected &&
         ref.watch(getProxyNameProvider(widget.groupName)) == widget.proxy.name;
     final showTVMark = widget.isAndroidTV && isSelected;
+    final isMobileView = ref.watch(isMobileViewProvider);
     final canTest = !_isTesting && delay != 0;
     final card = _buildCard(
       context,
@@ -194,7 +195,12 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
               supportedDevices: _proxyTouchDevices,
               onLongPressStart: (details) =>
                   _openActions(details.globalPosition),
-              child: card,
+              child: !widget.isAndroidTV && isMobileView
+                  ? _ProxyLatencySwipe(
+                      onTest: canTest ? _test : null,
+                      child: card,
+                    )
+                  : card,
             ),
           ),
         ));
@@ -360,6 +366,133 @@ const _proxyTouchDevices = {
   PointerDeviceKind.stylus,
   PointerDeviceKind.invertedStylus,
 };
+
+class _ProxyLatencySwipe extends StatefulWidget {
+  const _ProxyLatencySwipe({required this.onTest, required this.child});
+
+  final VoidCallback? onTest;
+  final Widget child;
+
+  @override
+  State<_ProxyLatencySwipe> createState() => _ProxyLatencySwipeState();
+}
+
+class _ProxyLatencySwipeState extends State<_ProxyLatencySwipe> {
+  static const _revealWidth = 56.0;
+  static const _triggerDistance = 42.0;
+
+  double _reveal = 0;
+  bool _dragging = false;
+
+  void _endSwipe({required bool commit}) {
+    final shouldTest = commit && _reveal >= _triggerDistance;
+    setState(() {
+      _reveal = 0;
+      _dragging = false;
+    });
+    if (shouldTest) widget.onTest?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTest != null;
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    final duration = _dragging || MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return RawGestureDetector(
+      excludeFromSemantics: true,
+      gestures: {
+        if (enabled)
+          _StartToEndDrag:
+              GestureRecognizerFactoryWithHandlers<_StartToEndDrag>(
+            _StartToEndDrag.new,
+            (recognizer) {
+              recognizer
+                ..direction = direction
+                ..onStart = (_) {
+                  setState(() => _dragging = true);
+                }
+                ..onUpdate = (details) {
+                  setState(() {
+                    _reveal = (_reveal + details.delta.dx * direction)
+                        .clamp(0, _revealWidth)
+                        .toDouble();
+                  });
+                }
+                ..onEnd = (_) {
+                  _endSwipe(commit: true);
+                }
+                ..onCancel = () {
+                  _endSwipe(commit: false);
+                };
+            },
+          ),
+      },
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: enabled ? _reveal : 0),
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+        builder: (context, reveal, child) {
+          final colors = context.colorScheme;
+          final armed = reveal >= _triggerDistance;
+          return ClipRSuperellipse(
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            child: Stack(
+              children: [
+                if (reveal > 0)
+                  PositionedDirectional(
+                    start: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: reveal,
+                    child: ColoredBox(
+                      color: armed
+                          ? colors.primaryContainer
+                          : colors.secondaryContainer,
+                      child: Center(
+                        child: Icon(
+                          Icons.speed_rounded,
+                          color: armed
+                              ? colors.onPrimaryContainer
+                              : colors.onSecondaryContainer,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ),
+                Transform.translate(
+                  key: const ValueKey('proxy-swipe-card'),
+                  offset: Offset(reveal * direction, 0),
+                  child: child,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StartToEndDrag extends HorizontalDragGestureRecognizer {
+  _StartToEndDrag() : super(supportedDevices: _proxyTouchDevices) {
+    dragStartBehavior = DragStartBehavior.down;
+    onlyAcceptDragOnThreshold = true;
+  }
+
+  int direction = 1;
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      globalDistanceMoved * direction > 0 &&
+      super.hasSufficientGlobalDistanceToAccept(
+          pointerDeviceKind, deviceTouchSlop);
+}
 
 class _ProxyDesc extends ConsumerWidget {
   const _ProxyDesc({required this.proxy, required this.maxLines});
