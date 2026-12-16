@@ -291,60 +291,98 @@ class _ArticleLauncher extends StatelessWidget {
   }
 }
 
-class _ArticleCardBody extends StatelessWidget {
-  const _ArticleCardBody(
-      {required this.article, required this.inset, this.footer});
-  final double inset;
+class _FeedCard extends StatelessWidget {
+  const _FeedCard(
+      {super.key, required this.article, required this.tv, required this.wide});
   final NewsArticle article;
-  final Widget? footer;
+  final bool tv;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-            padding: EdgeInsets.fromLTRB(
-                inset, inset, inset, footer == null ? inset : 0),
-            child: _ArticlePreview(article: article)),
-        if (footer != null) footer!,
-      ],
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final strings = AppLocalizations.of(context);
+    final image = article.image;
+    final inset = tv ? 20.0 : 16.0;
+    return TVFocusEffect(
+      enabled: tv,
+      borderRadius: _newsCardRadius,
+      child: _ArticleLauncher(
+        article: article,
+        wide: wide,
+        color: colors.surfaceContainerHigh,
+        builder: (open) => Card.filled(
+          margin: EdgeInsets.zero,
+          color: colors.surfaceContainerHigh,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
+          child: InkWell(
+            canRequestFocus: !tv,
+            mouseCursor: SystemMouseCursors.click,
+            onTap: open,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (image != null)
+                      AspectRatio(
+                        aspectRatio: 2,
+                        child: NewsCover(
+                            url: image,
+                            fit: BoxFit.contain,
+                            borderRadius: BorderRadius.zero),
+                      ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(inset, inset, inset, 12),
+                      child: _ArticlePreview(article: article, compact: true),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, inset),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text(newsDate(context, article.publishedAt),
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.onSurfaceVariant))),
+                    const SizedBox(width: 8),
+                    if (wide)
+                      Flexible(
+                        child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Flexible(
+                                  child: Text(strings.readNews,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(color: colors.primary))),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_forward_rounded,
+                                  color: colors.primary, size: 18),
+                            ]),
+                      )
+                    else
+                      FilledButton.tonal(
+                          onPressed: open,
+                          style: FilledButton.styleFrom(
+                              enabledMouseCursor: SystemMouseCursors.click),
+                          child: Text(strings.readNews)),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
-    if (article.image == null) return content;
-    return LayoutBuilder(builder: (context, constraints) {
-      final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      if (constraints.maxWidth / textScale < 600) {
-        return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              NewsCover(url: article.image!),
-              content,
-            ]);
-      }
-      final imageWidth = (constraints.maxWidth * 0.36).clamp(220.0, 340.0);
-      return Stack(children: [
-        ConstrainedBox(
-            constraints: BoxConstraints(minHeight: footer == null ? 200 : 240),
-            child: Padding(
-                padding: EdgeInsetsDirectional.only(start: imageWidth),
-                child: content)),
-        PositionedDirectional(
-            start: 0,
-            top: 0,
-            bottom: 0,
-            width: imageWidth,
-            child: NewsCover(
-                url: article.image!, borderRadius: BorderRadius.circular(16))),
-      ]);
-    });
   }
 }
 
-/// A bounded cover keeps the dashboard usable on desktop and TV. The full image
-/// is also available in the article, without cropping.
 double _stackedCoverHeight(double width) =>
     (width * 9 / 16).clamp(120.0, 320.0);
 
@@ -456,9 +494,14 @@ class NewsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final result = ref.watch(newsFeedProvider(url));
-    final theme = Theme.of(context);
     final tv = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
-    final inset = tv ? 20.0 : 16.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = !tv && width >= maxMobileWidth;
+    final twoColumns = !tv &&
+        width >= maxLaptopWidth &&
+        width / (MediaQuery.textScalerOf(context).scale(16) / 16) >=
+            maxLaptopWidth;
+    final columns = twoColumns ? 2 : 1;
     return CommonScaffold(
       title: strings.news,
       enableAppBarScrolledUnderEffect: true,
@@ -475,9 +518,11 @@ class NewsPage extends ConsumerWidget {
           top: false,
           child: Center(
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
+                  constraints:
+                      BoxConstraints(maxWidth: twoColumns || tv ? 1120 : 668),
                   child: Column(children: [
-                    if (result.isLoading)
+                    if (result.isLoading ||
+                        (result.valueOrNull?.isRefreshing ?? false))
                       LinearProgressIndicator(
                           semanticsLabel: strings.newsLoading),
                     Expanded(
@@ -503,9 +548,12 @@ class NewsPage extends ConsumerWidget {
                         final prefixCount =
                             (sourceVisible ? 1 : 0) + (data.isStale ? 1 : 0);
                         return ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                            padding: EdgeInsets.fromLTRB(
+                                wide ? 24 : 16, 12, wide ? 24 : 16, 24),
                             itemCount: prefixCount +
-                                (articles.isEmpty ? 1 : articles.length),
+                                (articles.isEmpty
+                                    ? 1
+                                    : (articles.length / columns).ceil()),
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 16),
                             itemBuilder: (context, index) {
@@ -520,56 +568,33 @@ class NewsPage extends ConsumerWidget {
                               if (articles.isEmpty) {
                                 return Text(strings.newsEmpty);
                               }
-                              final article = articles[index - prefixCount];
-                              return TVFocusEffect(
-                                enabled: tv,
-                                borderRadius: BorderRadius.circular(16),
-                                child: Card.filled(
-                                  margin: EdgeInsets.zero,
-                                  color: theme.colorScheme.surfaceContainer,
-                                  clipBehavior: Clip.antiAlias,
-                                  shape: RoundedRectangleBorder(
-                                      side: BorderSide(
-                                          color:
-                                              theme.colorScheme.outlineVariant),
-                                      borderRadius: const BorderRadius.all(
-                                          Radius.circular(16))),
-                                  child: InkWell(
-                                      canRequestFocus: false,
-                                      onTap: () => unawaited(
-                                          showNewsArticle(context, article)),
-                                      child: _ArticleCardBody(
-                                        article: article,
-                                        inset: inset,
-                                        footer: Padding(
-                                          padding: EdgeInsets.all(inset),
-                                          child: Row(children: [
-                                            Expanded(
-                                                child: article.publishedAt ==
-                                                        null
-                                                    ? const SizedBox.shrink()
-                                                    : Text(
-                                                        newsDate(
-                                                            context,
-                                                            article
-                                                                .publishedAt),
-                                                        style: theme
-                                                            .textTheme.bodySmall
-                                                            ?.copyWith(
-                                                                color: theme
-                                                                    .colorScheme
-                                                                    .onSurfaceVariant))),
-                                            const SizedBox(width: 12),
-                                            FilledButton(
-                                                onPressed: () => unawaited(
-                                                    showNewsArticle(
-                                                        context, article)),
-                                                child: Text(strings.readNews)),
-                                          ]),
-                                        ),
-                                      )),
-                                ),
+                              final start = (index - prefixCount) * columns;
+                              Widget card(int i) => _FeedCard(
+                                  key: ValueKey(articles[i].id),
+                                  article: articles[i],
+                                  tv: tv,
+                                  wide: wide);
+                              if (!twoColumns) return card(start);
+                              final hasNext = start + 1 < articles.length;
+                              // Align footers within a pair, without leaving a
+                              // banner-sized hole in a text-only card.
+                              final align = hasNext &&
+                                  (articles[start].image == null) ==
+                                      (articles[start + 1].image == null);
+                              final row = Row(
+                                crossAxisAlignment: align
+                                    ? CrossAxisAlignment.stretch
+                                    : CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: card(start)),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                      child: hasNext
+                                          ? card(start + 1)
+                                          : const SizedBox.shrink()),
+                                ],
                               );
+                              return align ? IntrinsicHeight(child: row) : row;
                             });
                       },
                     )),
@@ -630,8 +655,10 @@ class _FeedSource extends StatelessWidget {
             borderRadius: BorderRadius.circular(isAndroidTV ? 24 : 20),
             scrollAlignment: 0.55,
             child: SizedBox(
-              height: isAndroidTV ? 48 : 40,
+              height: isAndroidTV ? 48 : null,
               child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                      enabledMouseCursor: SystemMouseCursors.click),
                   onPressed: () =>
                       unawaited(globalState.openUrl(target.toString())),
                   icon: telegram
@@ -644,8 +671,7 @@ class _FeedSource extends StatelessWidget {
     return Card.filled(
       margin: EdgeInsets.zero,
       color: theme.colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24))),
+      shape: const RoundedRectangleBorder(borderRadius: _newsCardRadius),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
