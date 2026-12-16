@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/services/news/feed.dart';
 import 'package:gektusclashx/services/news/repository.dart';
+import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
 import 'package:gektusclashx/views/news/news.dart';
 import 'package:gektusclashx/widgets/text.dart';
+import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 
 import '../fixtures/news_feed.dart';
 import '../support/news_test_app.dart';
@@ -15,27 +19,120 @@ import '../support/news_test_app.dart';
 void main() {
   setUp(initializeNewsTestState);
 
+  testWidgets(
+      'desktop feed uses two columns and returns from the reader with Escape',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
+    const page = NewsPage(url: 'https://news.example/feed');
+    await tester.pumpWidget(newsTestApp(child: page));
+    await tester.pumpAndSettle();
+    final action = find.text('Читать');
+    expect(action, findsNWidgets(2));
+    expect(tester.getCenter(action.last).dx - tester.getCenter(action.first).dx,
+        greaterThan(400));
+    expect(tester.getCenter(action.first).dy, tester.getCenter(action.last).dy);
+    await tester.tap(action.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.getSize(find.byType(NewsArticleView)).width,
+        lessThanOrEqualTo(720));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsArticleView), findsNothing);
+    await tester.pumpWidget(
+        newsTestApp(child: page, textScaler: const TextScaler.linear(1.6)));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(action.last).dx, tester.getCenter(action.first).dx);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('paired news covers stay at 2:1 with aligned footers',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1040, 800);
+    addTearDown(tester.view.reset);
+    const url = 'https://news.example/feed';
+    final repository = _PendingNewsRepository();
+    await tester.pumpWidget(newsTestApp(
+        brightness: Brightness.light,
+        repository: repository,
+        child: const NewsPage(url: url)));
+    repository.result.complete(NewsFeedResult(NewsFeed.parse(
+        sampleNewsFeed.replaceAll('<item>',
+            '<item><enclosure type="image/png" url="https://news.example/cover.png"/>'),
+        Uri.parse(url))));
+    await tester.pumpAndSettle();
+    final covers = find.byType(NewsCover);
+    expect(covers, findsNWidgets(2));
+    for (final cover in [covers.first, covers.last]) {
+      expect(tester.widget<NewsCover>(cover).fit, BoxFit.contain);
+      expect(tester.getSize(cover).aspectRatio, 2);
+    }
+    final action = find.text('Читать');
+    expect(tester.getCenter(action.first).dy, tester.getCenter(action.last).dy);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final tv in [false, true]) {
     testWidgets('dashboard card content has consistent padding (TV: $tv)',
         (tester) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: 64);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
       await tester.pumpWidget(newsTestApp(tv: tv, extraHeaders: {
         'gektusclashx-channel-url': 'https://example.com/channel',
       }));
       await tester.pumpAndSettle();
       final inset = tv ? 20.0 : 16.0;
       for (final title in ['Подписка', 'Ссылки']) {
-        final container = tester.widget<Container>(find
+        final container = find
             .ancestor(
                 of: find.text(title),
                 matching: find.byWidgetPredicate((widget) =>
                     widget is Container && widget.decoration is BoxDecoration))
-            .first);
-        expect(container.padding, EdgeInsets.all(inset));
+            .first;
+        final isSheet = !tv && title == 'Ссылки';
+        expect(
+            tester.widget<Container>(container).padding,
+            isSheet
+                ? const EdgeInsets.fromLTRB(16, 28, 16, 80)
+                : EdgeInsets.all(inset));
+        if (isSheet) {
+          final scroll = find.byKey(const PageStorageKey('dashboard-scroll'));
+          final sheetRect = tester.getRect(container);
+          final scrollRect = tester.getRect(scroll);
+          expect(sheetRect.left, scrollRect.left);
+          expect(sheetRect.right, scrollRect.right);
+          expect(sheetRect.bottom, scrollRect.bottom);
+          final feedButton = find.ancestor(
+              of: find.text('Все новости'),
+              matching: find.byType(FilledButton));
+          expect(sheetRect.top - tester.getRect(feedButton).bottom, 20);
+        }
       }
+      final linksTitle = find.text('Ссылки');
+      final titleStyle = tester.widget<Text>(linksTitle).style!;
+      expect(titleStyle.fontSize,
+          Theme.of(tester.element(linksTitle)).textTheme.titleLarge!.fontSize);
+      expect(titleStyle.fontWeight, FontWeight.w400);
+      final linkRow = find
+          .ancestor(of: find.text('Канал'), matching: find.byType(Material))
+          .first;
+      expect(tester.getRect(linkRow).top - tester.getRect(linksTitle).bottom,
+          tv ? 12 : 20);
+      expect(
+          tester
+              .widget<Padding>(find
+                  .ancestor(
+                      of: find.text('Канал'), matching: find.byType(Padding))
+                  .first)
+              .padding,
+          const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10));
       final newsTitle = find.byWidgetPredicate((widget) =>
           widget is EmojiText &&
           widget.text == 'Обновление сервиса: больше удобства каждый день');
@@ -43,21 +140,15 @@ void main() {
           find.ancestor(of: newsTitle, matching: find.byType(Padding)));
       expect(
           titlePadding.any((padding) =>
-              padding.padding == EdgeInsets.fromLTRB(inset, inset, inset, 0)),
-          isTrue);
-      final actionsPadding = tester.widgetList<Padding>(find.ancestor(
-          of: find.text('Все новости'), matching: find.byType(Padding)));
-      expect(
-          actionsPadding
-              .any((padding) => padding.padding == EdgeInsets.all(inset)),
+              padding.padding ==
+              EdgeInsets.symmetric(horizontal: inset, vertical: 12)),
           isTrue);
       expect(tester.takeException(), isNull);
     });
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets(
-        'cards and action buttons use expressive outlines ($brightness)',
+    testWidgets('news and subscription actions use theme colors ($brightness)',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 1200);
       tester.view.devicePixelRatio = 1;
@@ -75,21 +166,39 @@ void main() {
       final card = tester.widget<Card>(find
           .descendant(of: find.byType(NewsCard), matching: find.byType(Card))
           .first);
-      expect((card.shape! as OutlinedBorder).side,
-          BorderSide(color: colors.outlineVariant));
+      expect((card.shape! as OutlinedBorder).side, BorderSide.none);
       expect(card.color, colors.surfaceContainer);
+      final subscriptionCard = tester.widget<Container>(find
+          .ancestor(
+            of: find.text('Подписка'),
+            matching: find.byWidgetPredicate((widget) =>
+                widget is Container && widget.decoration is BoxDecoration),
+          )
+          .first);
+      expect((subscriptionCard.decoration! as BoxDecoration).color,
+          colors.surfaceContainerHigh);
+      expect((subscriptionCard.decoration! as BoxDecoration).borderRadius,
+          BorderRadius.circular(20));
       for (final label in ['Поделиться', 'Обновить', 'Все новости']) {
+        final isNewsAction = label == 'Все новости';
         final button = label == 'Поделиться'
             ? find.descendant(
-                of: find.byTooltip(label),
-                matching: find.byType(OutlinedButton))
+                of: find.byTooltip(label), matching: find.byType(FilledButton))
             : find.ancestor(
-                of: find.text(label), matching: find.byType(OutlinedButton));
+                of: find.text(label), matching: find.byType(FilledButton));
         final material = tester.widget<Material>(
             find.descendant(of: button, matching: find.byType(Material)));
-        expect((material.shape! as OutlinedBorder).side,
-            BorderSide(color: colors.outlineVariant));
-        expect(material.textStyle!.color, colors.onSurfaceVariant);
+        expect((material.shape! as OutlinedBorder).side, BorderSide.none);
+        expect(
+            material.color,
+            isNewsAction
+                ? colors.secondaryContainer
+                : colors.surfaceContainerHighest);
+        expect(
+            material.textStyle!.color,
+            isNewsAction
+                ? colors.onSecondaryContainer
+                : colors.onSurfaceVariant);
       }
       final links = tester.widget<Container>(find
           .ancestor(
@@ -98,31 +207,93 @@ void main() {
                   widget is Container && widget.decoration is BoxDecoration))
           .first);
       expect((links.decoration! as BoxDecoration).borderRadius,
-          BorderRadius.circular(16));
+          const BorderRadius.vertical(top: Radius.circular(28)));
+      expect((links.decoration! as BoxDecoration).color, card.color);
+      final linkRow = tester.widget<Material>(find
+          .ancestor(of: find.text('Канал'), matching: find.byType(Material))
+          .first);
+      expect(
+          linkRow.color,
+          brightness == Brightness.dark
+              ? colors.surfaceContainerHigh
+              : colors.surfaceContainerLowest);
       await tester.ensureVisible(find.text('Все новости'));
       await tester.tap(find.text('Все новости'));
       await tester.pumpAndSettle();
-      final articleCards = tester
-          .widgetList<Card>(find.descendant(
-              of: find.byType(NewsPage), matching: find.byType(Card)))
-          .where((card) => card.color == colors.surfaceContainer);
-      expect(articleCards, isNotEmpty);
-      for (final articleCard in articleCards) {
-        expect((articleCard.shape! as OutlinedBorder).side,
-            BorderSide(color: colors.outlineVariant));
+      final feedCards = find.descendant(
+          of: find.byType(NewsPage), matching: find.byType(Card));
+      expect(feedCards, findsAtLeastNWidgets(2));
+      for (final feedCard in tester.widgetList<Card>(feedCards)) {
+        final shape = feedCard.shape! as RoundedRectangleBorder;
+        expect(shape.side, BorderSide.none);
+        expect(shape.borderRadius, BorderRadius.circular(20));
+        expect(feedCard.color, colors.surfaceContainerHigh);
       }
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('news outlined action preserves the TV focus border',
+  testWidgets('narrow TV news actions return left to the navigation drawer',
+      (tester) async {
+    tester.view.physicalSize = const Size(700, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(newsTestApp(
+        tv: true,
+        child: Stack(children: [
+          const Positioned.fill(
+              left: 80, child: TVPageFocus(active: true, child: HeroConnect())),
+          Positioned(
+              top: 0,
+              bottom: 0,
+              left: 0,
+              child: TVNavigationDrawer(
+                currentIndex: 0,
+                labelBuilder: (label) => label.name,
+                navigationItems: const [
+                  NavigationItem(
+                      icon: Icon(Icons.home_rounded),
+                      label: PageLabel.dashboard,
+                      view: SizedBox()),
+                ],
+              )),
+        ])));
+    await tester.pumpAndSettle();
+    final headline = find.byWidgetPredicate((widget) =>
+        widget is EmojiText &&
+        widget.text == 'Обновление сервиса: больше удобства каждый день');
+    final feedButton = find.text('Все новости');
+    for (final action in [headline, feedButton]) {
+      expect(find.ancestor(of: action, matching: find.byType(TVDrawerEdge)),
+          findsOneWidget);
+      Focus.of(tester.element(action)).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'TV drawer: dashboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(action)).hasFocus, isTrue);
+    }
+    tester.view.physicalSize = const Size(1000, 1000);
+    await tester.pumpAndSettle();
+    for (final action in [headline, feedButton]) {
+      expect(find.ancestor(of: action, matching: find.byType(TVDrawerEdge)),
+          findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('news feed button preserves the theme focus border',
       (tester) async {
     final colors = ColorScheme.fromSeed(seedColor: Colors.green);
     await tester.pumpWidget(newsTestApp(
         child: Theme(
       data: ThemeData(
           colorScheme: colors,
-          outlinedButtonTheme: OutlinedButtonThemeData(
+          filledButtonTheme: FilledButtonThemeData(
             style: ButtonStyle(
                 side: WidgetStateProperty.resolveWith((states) =>
                     states.contains(WidgetState.focused)
@@ -136,7 +307,7 @@ void main() {
     Focus.of(tester.element(find.text('Все новости'))).requestFocus();
     await tester.pumpAndSettle();
     final button = find.ancestor(
-        of: find.text('Все новости'), matching: find.byType(OutlinedButton));
+        of: find.text('Все новости'), matching: find.byType(FilledButton));
     final material = tester.widget<Material>(
         find.descendant(of: button, matching: find.byType(Material)));
     expect((material.shape! as OutlinedBorder).side,
