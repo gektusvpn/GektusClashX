@@ -245,6 +245,11 @@ class ClashCore {
 
   Future<bool> startListener() => clashInterface.startListener();
 
+  Future<Object?> startDesktopListener() => clashInterface.invoke<Object?>(
+        method: ActionMethod.startListener,
+        data: 'status',
+      );
+
   Future<void> stopListener() async {
     await clashInterface.stopListener();
   }
