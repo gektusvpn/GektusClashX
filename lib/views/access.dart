@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
@@ -7,10 +10,8 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/plugins/app.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AccessView extends ConsumerStatefulWidget {
   const AccessView({super.key});
@@ -301,8 +302,9 @@ class _AccessViewState extends ConsumerState<AccessView> {
                       future: _loadCompleter.future,
                       builder: (_, snap) {
                         if (snap.connectionState != ConnectionState.done) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                          return Center(
+                              child: ExpressiveLoadingIndicator.page(context,
+                                  semanticsLabel: appLocale.appAccessControl));
                         }
                         if (filtered.isEmpty) {
                           return Center(
@@ -359,7 +361,8 @@ class _AppTile extends StatelessWidget {
     final Color? color;
     final IconData icon;
     if (selected) {
-      color = isWhitelist ? Colors.green : Colors.red;
+      color =
+          isWhitelist ? context.colorScheme.primary : context.colorScheme.error;
       icon = isWhitelist ? Icons.check_circle : Icons.remove_circle;
     } else {
       color = null;

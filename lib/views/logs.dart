@@ -1,9 +1,10 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 
 import '../models/models.dart';
 import '../widgets/widgets.dart';
@@ -41,8 +42,9 @@ class _LogsViewState extends ConsumerState<LogsView> with PageMixin {
     ref.listenManual(
       isCurrentPageProvider(
         PageLabel.logs,
-        handler: (pageLabel, viewMode) =>
-            pageLabel == PageLabel.tools && viewMode == ViewMode.mobile,
+        handler: (pageLabel, _) =>
+            pageLabel == PageLabel.tools &&
+            !(ref.read(isAndroidTVProvider).valueOrNull ?? false),
       ),
       (prev, next) {
         if (prev != next && next == true) {
@@ -68,6 +70,7 @@ class _LogsViewState extends ConsumerState<LogsView> with PageMixin {
   @override
   List<Widget> get actions => [
         IconButton(
+          tooltip: appLocalizations.exportLogs,
           onPressed: _handleExport,
           icon: const Icon(
             Icons.file_download_outlined,
@@ -244,9 +247,9 @@ class _LogsViewState extends ConsumerState<LogsView> with PageMixin {
                     );
               return FadeBox(
                 child: state.loading
-                    ? const Center(
-                        child: CircularProgressIndicator(),
-                      )
+                    ? Center(
+                        child: ExpressiveLoadingIndicator.page(context,
+                            semanticsLabel: appLocalizations.logs))
                     : content,
               );
             },
