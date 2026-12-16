@@ -302,6 +302,65 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final width in [400.0, 900.0]) {
+    testWidgets('main sections fade in place at ${width.toInt()} dp',
+        (tester) async {
+      final container = await _pumpHome(tester, Size(width, 900));
+      final page = find.byType(PageView);
+      final fade =
+          find.ancestor(of: page, matching: find.byType(FadeTransition)).first;
+      double opacity() => tester.widget<FadeTransition>(fade).opacity.value;
+      final subscription = find.text('Подписка');
+      final position = tester.getTopLeft(subscription);
+      final nav = find.byType(CommonNavigationBar);
+      await tester
+          .tap(find.descendant(of: nav, matching: find.text('Настройки')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 45));
+      expect(opacity(), inExclusiveRange(0, 1));
+      expect(tester.getTopLeft(subscription).dx, position.dx);
+      expect(find.text('Settings content'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.text('Settings content'), findsOneWidget);
+      expect(find.text('Locations content'), findsNothing);
+      expect(opacity(), lessThan(1));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearAccessibilityFeaturesTestValue);
+      platform.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pump();
+      container.read(currentPageLabelProvider.notifier).value =
+          PageLabel.dashboard;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(subscription, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+
+      if (width >= 840) {
+        await tester.tap(find.byTooltip('Свернуть меню'));
+        await tester.pump();
+        expect(tester.getSize(nav).width, 88);
+      }
+
+      platform.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+      container
+          .read(appSettingProvider.notifier)
+          .updateState((state) => state.copyWith(isAnimateToPage: false));
+      container.read(currentPageLabelProvider.notifier).value = PageLabel.tools;
+      await tester.pump();
+      expect(find.text('Settings content'), findsOneWidget);
+      expect(opacity(), 1);
+    });
+  }
+
   testWidgets('compact VPN timer is trailing aligned and localizes days',
       (tester) async {
     final container = await _pumpHome(

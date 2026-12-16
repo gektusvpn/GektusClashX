@@ -130,26 +130,52 @@ class _HomePageView extends ConsumerStatefulWidget {
   ConsumerState createState() => _HomePageViewState();
 }
 
-class _HomePageViewState extends ConsumerState<_HomePageView> {
-  late PageController _pageController;
+class _HomePageViewState extends ConsumerState<_HomePageView>
+    with SingleTickerProviderStateMixin {
+  late final PageController _pageController;
+  late final AnimationController _pageFade;
+  late int _visiblePage;
   final _visitedTVPages = <PageLabel>{};
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(
-      initialPage: _pageIndex,
-      keepPage: true,
+    _visiblePage = _pageIndex;
+    _pageController = PageController(initialPage: _visiblePage);
+    _pageFade = AnimationController(
+      vsync: this,
+      value: 1,
+      animationBehavior: AnimationBehavior.preserve,
     );
-    ref.listenManual(currentPageLabelProvider, (prev, next) {
-      if (prev != next) {
-        _toPage(next);
-      }
-    });
-    ref.listenManual(currentNavigationsStateProvider, (prev, next) {
-      if (prev?.value.length != next.value.length) {
-        _updatePageController();
-      }
+    ref
+      ..listenManual(currentPageLabelProvider, (prev, next) {
+        if (prev != next) unawaited(_toPage(next));
+      })
+      ..listenManual(currentNavigationsStateProvider, (prev, next) {
+        if (prev?.value.length != next.value.length) {
+          unawaited(
+              _toPage(ref.read(currentPageLabelProvider), animate: false));
+        }
+      })
+      ..listenManual(
+          appSettingProvider.select((value) => value.isAnimateToPage),
+          (_, animate) {
+        if (!animate && _pageFade.isAnimating) _finishTransitionAfterLayout();
+      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && _pageFade.isAnimating) {
+      _finishTransitionAfterLayout();
+    }
+  }
+
+  void _finishTransitionAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_toPage(ref.read(currentPageLabelProvider), animate: false));
     });
   }
 
@@ -161,27 +187,51 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
     return index < 0 ? 0 : index;
   }
 
-  _toPage(PageLabel pageLabel, [bool ignoreAnimateTo = false]) async {
-    if (!mounted || (ref.read(isAndroidTVProvider).valueOrNull ?? false)) {
+  Future<void> _toPage(PageLabel pageLabel, {bool animate = true}) async {
+    if (!mounted ||
+        !_pageController.hasClients ||
+        (ref.read(isAndroidTVProvider).valueOrNull ?? false)) {
       return;
     }
     final navigationItems = ref.read(currentNavigationsStateProvider).value;
-    final index = navigationItems.indexWhere((item) => item.label == pageLabel);
-    if (index == -1) {
+    if (navigationItems.isEmpty) {
+      _pageFade.value = 1;
       return;
     }
-    final isAnimateToPage = ref.read(appSettingProvider).isAnimateToPage;
-    final isMobile = ref.read(isMobileViewProvider);
-    if (isAnimateToPage && isMobile && !ignoreAnimateTo) {
-      await _pageController.animateToPage(
-        index,
-        duration: kTabScrollDuration,
-        curve: Curves.easeOut,
-      );
-    } else {
-      _pageController.jumpToPage(index);
+    final index = navigationItems.indexWhere((item) => item.label == pageLabel);
+    final target = index < 0 ? 0 : index;
+    final motionEnabled =
+        animate && index >= 0 && ref.read(appSettingProvider).isAnimateToPage;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    try {
+      if (motionEnabled && target != _visiblePage && _pageFade.value > 0) {
+        await _pageFade
+            .animateTo(0,
+                duration: Duration(milliseconds: reduceMotion ? 25 : 90),
+                curve: Curves.easeInCubic)
+            .orCancel;
+      }
+      if (!mounted || !_pageController.hasClients) return;
+      if (target != _visiblePage || !animate) {
+        _pageController.jumpToPage(target);
+        _visiblePage = target;
+      }
+      if (motionEnabled && _pageFade.value < 1) {
+        await _pageFade
+            .animateTo(1,
+                duration: Duration(milliseconds: reduceMotion ? 65 : 210),
+                curve: Curves.easeOutCubic)
+            .orCancel;
+      } else {
+        _pageFade.value = 1;
+      }
+    } on TickerCanceled {
+      // A newer destination or an accessibility change took over the fade.
+      return;
     }
-    if (!mounted) {
+    if (!mounted ||
+        utils.getViewMode(MediaQuery.sizeOf(context).width) !=
+            ViewMode.mobile) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -198,14 +248,10 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
     });
   }
 
-  _updatePageController() {
-    final pageLabel = globalState.appState.pageLabel;
-    _toPage(pageLabel, true);
-  }
-
   @override
   void dispose() {
     _pageController.dispose();
+    _pageFade.dispose();
     super.dispose();
   }
 
@@ -244,22 +290,28 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
         ],
       );
     }
-    return PageView.builder(
-      controller: _pageController,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: navigationItems.length,
-      itemBuilder: (_, index) {
-        final navigationItem = navigationItems[index];
-        final isActive = navigationItem.label == currentLabel;
-        return ExcludeFocus(
-          excluding: !isActive,
-          child: KeepScope(
-            keep: navigationItem.keep,
-            key: Key(navigationItem.label.name),
-            child: navigationItem.view,
-          ),
-        );
-      },
+    return FadeTransition(
+      opacity: _pageFade,
+      child: PageView.builder(
+        controller: _pageController,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: navigationItems.length,
+        itemBuilder: (_, index) {
+          final navigationItem = navigationItems[index];
+          final isActive = navigationItem.label == currentLabel;
+          return ExcludeFocus(
+            excluding: !isActive,
+            child: IgnorePointer(
+              ignoring: !isActive,
+              child: KeepScope(
+                keep: navigationItem.keep,
+                key: Key(navigationItem.label.name),
+                child: navigationItem.view,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
