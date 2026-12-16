@@ -81,8 +81,11 @@ class CommonCard extends StatelessWidget {
   const CommonCard({
     super.key,
     bool? isSelected,
+    this.isPending = false,
+    this.menuOpen = false,
     this.type = CommonCardType.plain,
     this.onPressed,
+    this.mouseCursor,
     this.selectWidget,
     this.radius = 12,
     required this.child,
@@ -93,64 +96,16 @@ class CommonCard extends StatelessWidget {
 
   final bool enterAnimated;
   final bool isSelected;
+  final bool isPending;
+  final bool menuOpen;
   final void Function()? onPressed;
   final Widget? selectWidget;
   final Widget child;
   final EdgeInsets? padding;
   final Info? info;
   final CommonCardType type;
+  final MouseCursor? mouseCursor;
   final double radius;
-
-  // final WidgetStateProperty<Color?>? backgroundColor;
-  // final WidgetStateProperty<BorderSide?>? borderSide;
-
-  BorderSide getBorderSide(BuildContext context, Set<WidgetState> states) {
-    final colorScheme = context.colorScheme;
-    if (states.contains(WidgetState.focused)) {
-      return BorderSide(
-        color: colorScheme.primary,
-        width: 2,
-      );
-    }
-    if (type == CommonCardType.filled) {
-      return BorderSide.none;
-    }
-    final hoverColor = isSelected
-        ? colorScheme.primary.opacity80
-        : colorScheme.primary.opacity60;
-    if (states.contains(WidgetState.hovered) ||
-        states.contains(WidgetState.focused) ||
-        states.contains(WidgetState.pressed)) {
-      return BorderSide(
-        color: hoverColor,
-      );
-    }
-    return BorderSide(
-      color: isSelected
-          ? colorScheme.primary
-          : colorScheme.surfaceContainerHighest,
-    );
-  }
-
-  Color? getBackgroundColor(BuildContext context, Set<WidgetState> states) {
-    final colorScheme = context.colorScheme;
-    if (states.contains(WidgetState.focused)) {
-      return Color.alphaBlend(
-        colorScheme.primary.withValues(alpha: 0.18),
-        colorScheme.surfaceContainer,
-      );
-    }
-    if (type == CommonCardType.filled) {
-      if (isSelected) {
-        return colorScheme.secondaryContainer.opacity80;
-      }
-      return colorScheme.surfaceContainer.withValues(alpha: 0.85);
-    }
-    if (isSelected) {
-      return colorScheme.secondaryContainer.withValues(alpha: 0.85);
-    }
-    return colorScheme.surfaceContainerLow.withValues(alpha: 0.85);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,28 +142,65 @@ class CommonCard extends StatelessWidget {
       );
     }
 
-    final card = OutlinedButton(
-      onLongPress: null,
-      clipBehavior: Clip.antiAlias,
-      style: ButtonStyle(
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        shape: WidgetStatePropertyAll(
-          RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(radius),
-          ),
-        ),
-        iconColor: WidgetStatePropertyAll(context.colorScheme.primary),
-        iconSize: WidgetStateProperty.all(20),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => getBackgroundColor(context, states),
-        ),
-        side: WidgetStateProperty.resolveWith(
-          (states) => getBorderSide(context, states),
-        ),
+    final colors = context.colorScheme;
+    final filled = type == CommonCardType.filled;
+    final foreground =
+        isSelected ? colors.onSecondaryContainer : colors.onSurface;
+    final background = isSelected
+        ? colors.secondaryContainer
+        : filled
+            ? colors.surfaceContainer
+            : colors.surfaceContainerLow;
+    final style = ButtonStyle(
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      mouseCursor: mouseCursor == null
+          ? null
+          : WidgetStatePropertyAll(
+              onPressed != null ? mouseCursor : SystemMouseCursors.basic),
+      elevation: const WidgetStatePropertyAll(0),
+      shape: WidgetStatePropertyAll(
+        RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius)),
       ),
-      onPressed: onPressed,
-      child: childWidget,
+      iconColor:
+          WidgetStatePropertyAll(isSelected ? foreground : colors.primary),
+      iconSize: const WidgetStatePropertyAll(20),
+      backgroundColor: WidgetStatePropertyAll(isPending
+          ? Color.alphaBlend(foreground.withValues(alpha: 0.10), background)
+          : background),
+      foregroundColor: WidgetStatePropertyAll(foreground),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused) ||
+            states.contains(WidgetState.pressed)) {
+          return foreground.withValues(alpha: 0.10);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return foreground.withValues(alpha: 0.08);
+        }
+        return null;
+      }),
+      side: WidgetStateProperty.resolveWith((states) {
+        if (menuOpen) return BorderSide(color: colors.tertiary, width: 2);
+        if (isPending || states.contains(WidgetState.focused)) {
+          return BorderSide(color: colors.primary, width: 2);
+        }
+        if (filled) return BorderSide.none;
+        return BorderSide(
+            color: isSelected ? colors.primary : colors.outlineVariant);
+      }),
     );
+    final card = filled
+        ? FilledButton(
+            clipBehavior: Clip.antiAlias,
+            style: style,
+            onPressed: onPressed,
+            child: childWidget,
+          )
+        : OutlinedButton(
+            clipBehavior: Clip.antiAlias,
+            style: style,
+            onPressed: onPressed,
+            child: childWidget,
+          );
 
     return switch (enterAnimated) {
       true => FadeScaleEnterBox(

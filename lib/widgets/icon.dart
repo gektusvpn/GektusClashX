@@ -13,6 +13,7 @@ class CommonHeaderIconButton extends StatelessWidget {
     this.iconSize,
     this.focusNode,
     this.statesController,
+    this.mouseCursor,
   });
 
   final VoidCallback? onPressed;
@@ -21,6 +22,7 @@ class CommonHeaderIconButton extends StatelessWidget {
   final double? iconSize;
   final FocusNode? focusNode;
   final WidgetStatesController? statesController;
+  final MouseCursor? mouseCursor;
 
   @override
   Widget build(BuildContext context) => IconButton.filledTonal(
@@ -29,6 +31,7 @@ class CommonHeaderIconButton extends StatelessWidget {
         iconSize: iconSize ?? 24,
         focusNode: focusNode,
         statesController: statesController,
+        mouseCursor: mouseCursor,
         style: IconButton.styleFrom(
           minimumSize: const Size(40, 40),
           fixedSize: const Size(40, 40),
