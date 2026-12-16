@@ -16,6 +16,8 @@ import 'package:gektusclashx/widgets/sheet.dart';
 import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import '../support/news_test_app.dart';
+
 class _TestPaths extends PathProviderPlatform {
   _TestPaths(this.root);
   final String root;
@@ -33,7 +35,9 @@ Future<void> _open(WidgetTester tester, {required bool tv}) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  globalState.config = const Config(themeProps: ThemeProps());
+  initializeNewsTestState();
+  globalState.appState =
+      globalState.appState.copyWith(viewSize: const Size(960, 540));
   await tester.pumpWidget(ProviderScope(
     overrides: [
       isAndroidTVProvider.overrideWith((ref) async => tv),
