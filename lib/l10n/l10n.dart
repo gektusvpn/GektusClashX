@@ -3179,6 +3179,51 @@ class AppLocalizations {
     return Intl.message('Icon', name: 'icon', desc: '', args: []);
   }
 
+  /// `Custom location layout`
+  String get customLocationsView {
+    return Intl.message(
+      'Custom location layout',
+      name: 'customLocationsView',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep my layout for this subscription after updates.`
+  String get customLocationsViewDesc {
+    return Intl.message(
+      'Keep my layout for this subscription after updates.',
+      name: 'customLocationsViewDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Group icons`
+  String get groupIcons {
+    return Intl.message('Group icons', name: 'groupIcons', desc: '', args: []);
+  }
+
+  /// `Assign icons by group name patterns`
+  String get groupIconsDesc {
+    return Intl.message(
+      'Assign icons by group name patterns',
+      name: 'groupIconsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show icons`
+  String get showGroupIcons {
+    return Intl.message(
+      'Show icons',
+      name: 'showGroupIcons',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Icon configuration`
   String get iconConfiguration {
     return Intl.message(

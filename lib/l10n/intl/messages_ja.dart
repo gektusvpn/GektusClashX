@@ -237,6 +237,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Firebase Crashlytics でクラッシュログを自動送信します。機密情報は含まれません",
     ),
     "create": MessageLookupByLibrary.simpleMessage("作成"),
+    "customLocationsView": MessageLookupByLibrary.simpleMessage(
+      "接続先の表示をカスタマイズ",
+    ),
+    "customLocationsViewDesc": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションを更新しても、この表示設定を維持します。",
+    ),
     "cut": MessageLookupByLibrary.simpleMessage("切り取り"),
     "dark": MessageLookupByLibrary.simpleMessage("ダーク"),
     "dashboard": MessageLookupByLibrary.simpleMessage("ダッシュボード"),
@@ -343,6 +349,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "go": MessageLookupByLibrary.simpleMessage("移動"),
     "goDownload": MessageLookupByLibrary.simpleMessage("ダウンロードへ"),
     "gratitude": MessageLookupByLibrary.simpleMessage("感謝"),
+    "groupIcons": MessageLookupByLibrary.simpleMessage("グループのアイコン"),
+    "groupIconsDesc": MessageLookupByLibrary.simpleMessage(
+      "グループ名のパターンに基づいてアイコンを設定",
+    ),
     "hasCacheChange": MessageLookupByLibrary.simpleMessage("変更をキャッシュしますか？"),
     "hostsDesc": MessageLookupByLibrary.simpleMessage("ホストを追加"),
     "hotkeyConflict": MessageLookupByLibrary.simpleMessage("ホットキー競合"),
@@ -681,6 +691,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
     "share": MessageLookupByLibrary.simpleMessage("共有"),
     "show": MessageLookupByLibrary.simpleMessage("表示"),
+    "showGroupIcons": MessageLookupByLibrary.simpleMessage("アイコンを表示"),
     "shrink": MessageLookupByLibrary.simpleMessage("縮小"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("バックグラウンド起動"),
     "silentLaunchDesc": MessageLookupByLibrary.simpleMessage("バックグラウンドで起動"),

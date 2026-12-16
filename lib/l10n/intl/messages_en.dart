@@ -317,6 +317,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Automatically upload crash logs via Firebase Crashlytics; no sensitive data is included",
     ),
     "create": MessageLookupByLibrary.simpleMessage("Create"),
+    "customLocationsView": MessageLookupByLibrary.simpleMessage(
+      "Custom location layout",
+    ),
+    "customLocationsViewDesc": MessageLookupByLibrary.simpleMessage(
+      "Keep my layout for this subscription after updates.",
+    ),
     "cut": MessageLookupByLibrary.simpleMessage("Cut"),
     "dark": MessageLookupByLibrary.simpleMessage("Dark"),
     "dashboard": MessageLookupByLibrary.simpleMessage("Dashboard"),
@@ -457,6 +463,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "goDownload": MessageLookupByLibrary.simpleMessage("Go to download"),
     "goToSelected": MessageLookupByLibrary.simpleMessage("Go to selected"),
     "gratitude": MessageLookupByLibrary.simpleMessage("Gratitude"),
+    "groupIcons": MessageLookupByLibrary.simpleMessage("Group icons"),
+    "groupIconsDesc": MessageLookupByLibrary.simpleMessage(
+      "Assign icons by group name patterns",
+    ),
     "hasCacheChange": MessageLookupByLibrary.simpleMessage(
       "Do you want to cache the changes?",
     ),
@@ -904,6 +914,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "share": MessageLookupByLibrary.simpleMessage("Share"),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
+    "showGroupIcons": MessageLookupByLibrary.simpleMessage("Show icons"),
     "shrink": MessageLookupByLibrary.simpleMessage("Shrink"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("SilentLaunch"),
     "silentLaunchDesc": MessageLookupByLibrary.simpleMessage(

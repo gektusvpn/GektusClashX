@@ -324,6 +324,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Автоматически отправлять журналы сбоев через Firebase Crashlytics; конфиденциальные данные не передаются",
     ),
     "create": MessageLookupByLibrary.simpleMessage("Создать"),
+    "customLocationsView": MessageLookupByLibrary.simpleMessage(
+      "Свой вид локаций",
+    ),
+    "customLocationsViewDesc": MessageLookupByLibrary.simpleMessage(
+      "Использовать мои настройки для этой подписки даже после обновления.",
+    ),
     "cut": MessageLookupByLibrary.simpleMessage("Вырезать"),
     "dark": MessageLookupByLibrary.simpleMessage("Темный"),
     "dashboard": MessageLookupByLibrary.simpleMessage("Главная"),
@@ -484,6 +490,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "goDownload": MessageLookupByLibrary.simpleMessage("Перейти к загрузке"),
     "goToSelected": MessageLookupByLibrary.simpleMessage("К выбранному"),
     "gratitude": MessageLookupByLibrary.simpleMessage("Благодарность"),
+    "groupIcons": MessageLookupByLibrary.simpleMessage("Иконки групп"),
+    "groupIconsDesc": MessageLookupByLibrary.simpleMessage(
+      "Назначить иконки по шаблонам названий групп",
+    ),
     "hasCacheChange": MessageLookupByLibrary.simpleMessage(
       "Сохранить изменения в кэше?",
     ),
@@ -953,6 +963,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "share": MessageLookupByLibrary.simpleMessage("Поделиться"),
     "show": MessageLookupByLibrary.simpleMessage("Показать"),
+    "showGroupIcons": MessageLookupByLibrary.simpleMessage("Показывать иконки"),
     "shrink": MessageLookupByLibrary.simpleMessage("Сжать"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("Скрытый запуск"),
     "silentLaunchDesc": MessageLookupByLibrary.simpleMessage(
