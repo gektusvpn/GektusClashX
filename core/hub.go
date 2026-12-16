@@ -6,6 +6,7 @@ import (
 	"core/state"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -689,6 +690,7 @@ func handleAsyncTestDelay(paramsString string, fn func(string)) {
 		}
 
 		if proxy == nil {
+			delayData.Failure = "missing-proxy"
 			delayData.Value = -1
 			data, _ := json.Marshal(delayData)
 			fn(string(data))
@@ -704,6 +706,7 @@ func handleAsyncTestDelay(paramsString string, fn func(string)) {
 
 		delay, err := proxy.URLTest(ctx, testUrl, expectedStatus)
 		if err != nil || delay == 0 {
+			delayData.Failure = probeFailure(err)
 			delayData.Value = -1
 			data, _ := json.Marshal(delayData)
 			fn(string(data))
@@ -720,6 +723,20 @@ func handleAsyncTestDelay(paramsString string, fn func(string)) {
 			Data: delayData,
 		})
 	}()
+}
+
+// Keep URLs, node names and credentials out of diagnostic labels.
+func probeFailure(err error) string {
+	var dns *net.DNSError
+	var network net.Error
+	switch {
+	case errors.As(err, &dns):
+		return "dns"
+	case errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout():
+		return "timeout"
+	default:
+		return "request"
+	}
 }
 
 func handleGetConnections() string {

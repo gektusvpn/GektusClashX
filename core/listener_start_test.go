@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"testing"
@@ -62,5 +63,11 @@ func TestMissingTunNotReady(t *testing.T) {
 	pendingTunEnable = true
 	if got := listenerReadiness(); got.Status != "tun" {
 		t.Fatalf("unexpected result: %+v", got)
+	}
+}
+
+func TestDelayDiagnostics(t *testing.T) {
+	if probeFailure(fmt.Errorf("wrapped: %w", &net.DNSError{IsTimeout: true})) != "dns" || probeFailure(context.DeadlineExceeded) != "timeout" || probeFailure(nil) != "request" {
+		t.Fatal("incorrect probe failure category")
 	}
 }
