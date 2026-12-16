@@ -151,4 +151,212 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final brightness in Brightness.values) {
+    test('delay roles meet text contrast on card surfaces ($brightness)', () {
+      final colors = ColorScheme.fromSeed(
+        seedColor: const Color(defaultPrimaryColor),
+        brightness: brightness,
+      );
+      for (final background in [
+        colors.surfaceContainerLow,
+        colors.secondaryContainer
+      ]) {
+        for (final delay in [50, 700, -1]) {
+          final a = colors.proxyDelayColor(delay).computeLuminance();
+          final b = background.computeLuminance();
+          expect((math.max(a, b) + .05) / (math.min(a, b) + .05),
+              greaterThanOrEqualTo(4.5));
+        }
+      }
+    });
+  }
+
+  testWidgets('a timeout is read-only status with no hover tooltip',
+      (tester) async {
+    final delay = StateProvider<int?>((_) => 50);
+    await tester.pumpWidget(newsTestApp(
+      overrides: [
+        getDelayProvider(proxyName: 'Demo')
+            .overrideWith((ref) => ref.watch(delay)),
+      ],
+      child: Consumer(builder: (context, ref, _) {
+        globalState.appController = _TestController(context, ref);
+        return const ThemeManager(
+          child: Center(
+            child: SizedBox(
+              width: 280,
+              child: ProxyCard(
+                groupName: 'Group',
+                proxy: Proxy(name: 'Demo', type: 'Direct'),
+                testUrl: null,
+                groupType: GroupType.Selector,
+                type: ProxyCardType.oneline,
+              ),
+            ),
+          ),
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+    final selection = find.text('Demo', findRichText: true);
+    final selectionFocus = Focus.of(tester.element(selection))..requestFocus();
+    await tester.pump();
+    expect(find.text('50\u00a0мс'), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(selection));
+    container.read(delay.notifier).state = 0;
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byIcon(Icons.speed_rounded), findsNothing);
+    container.read(delay.notifier).state = -1;
+    await tester.pumpAndSettle();
+    final status = find.text('т/а');
+    expect(status, findsOneWidget);
+    expect(tester.widget<Text>(status).semanticsLabel, 'Таймаут');
+    expect(selectionFocus.hasPrimaryFocus, isTrue);
+
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer();
+    await pointer.moveTo(tester.getCenter(status));
+    await tester.pumpAndSettle();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+        SystemMouseCursors.click);
+    expect(find.text('Таймаут'), findsNothing);
+    expect(find.text('Проверить задержку'), findsNothing);
+    await pointer.removePointer();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('proxy menu prefers the right and flips at the window edge',
+      (tester) async {
+    const proxy = Proxy(name: 'Demo', type: 'Direct');
+    await tester.pumpWidget(newsTestApp(
+      overrides: [
+        getDelayProvider(proxyName: proxy.name).overrideWith((_) => null)
+      ],
+      child: const ThemeManager(
+          child: Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                  width: 420,
+                  child: ProxyCard(
+                      groupName: 'Servers',
+                      proxy: proxy,
+                      testUrl: null,
+                      groupType: GroupType.Selector,
+                      type: ProxyCardType.min)))),
+    ));
+    await tester.pumpAndSettle();
+    for (final x in [440.0, 775.0]) {
+      await tester.tapAt(Offset(x, 300),
+          kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Demo', findRichText: true), findsNWidgets(2));
+      final button = find.byType(MenuItemButton);
+      final card = tester.widget<CommonCard>(find.byType(CommonCard));
+      expect(card.menuOpen, isTrue);
+      expect(card.isSelected, isFalse);
+      final colors = Theme.of(tester.element(button)).colorScheme;
+      final panel =
+          find.ancestor(of: button, matching: find.byType(Material)).first;
+      expect(tester.widget<Material>(panel).color, colors.tertiaryContainer);
+      expect(
+          tester
+              .widget<MenuItemButton>(button)
+              .style!
+              .overlayColor!
+              .resolve({WidgetState.hovered}),
+          colors.onTertiaryContainer.withValues(alpha: 0.08));
+      final rect = tester.getRect(button);
+      if (x == 440) {
+        expect(rect.left, greaterThan(x));
+      } else {
+        expect(rect.right, lessThan(x));
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNothing);
+      expect(
+          tester.widget<CommonCard>(find.byType(CommonCard)).menuOpen, isFalse);
+    }
+  });
+
+  for (final type in [
+    ProxyCardType.min,
+    ProxyCardType.shrink,
+    ProxyCardType.expand,
+  ]) {
+    testWidgets('single latency slot leaves room for the description ($type)',
+        (tester) async {
+      const proxy = Proxy(
+        name: '📶 LTE',
+        type: 'Direct',
+        serverDescription: 'LTE-19580-01',
+      );
+      final latency = StateProvider<int?>((_) => 118);
+      final scale = ValueNotifier<double>(1);
+      addTearDown(scale.dispose);
+      await tester.pumpWidget(newsTestApp(
+        overrides: [
+          getDelayProvider(proxyName: proxy.name)
+              .overrideWith((ref) => ref.watch(latency)),
+        ],
+        child: Consumer(builder: (context, ref, _) {
+          globalState.appController = _TestController(context, ref);
+          return ValueListenableBuilder<double>(
+            valueListenable: scale,
+            builder: (context, value, _) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(value)),
+              child: ThemeManager(
+                child: Center(
+                  child: Builder(
+                    builder: (_) => SizedBox(
+                      width: value == 1 ? 220 : 176,
+                      height: getItemHeight(type),
+                      child: ProxyCard(
+                        groupName: 'Servers',
+                        proxy: proxy,
+                        testUrl: null,
+                        groupType: GroupType.Selector,
+                        type: type,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ));
+      await tester.pumpAndSettle();
+      final description =
+          find.text(proxy.serverDescription!, findRichText: true);
+      final result = find.text('118\u00a0мс');
+      expect(
+          tester.renderObject<RenderParagraph>(description).didExceedMaxLines,
+          isFalse);
+      expect(tester.getTopRight(description).dx,
+          lessThan(tester.getTopLeft(result).dx));
+
+      expect(
+          tester.getTopLeft(result).dy,
+          greaterThan(
+              tester.getTopLeft(find.text(proxy.name, findRichText: true)).dy));
+      final container = ProviderScope.containerOf(tester.element(description));
+      container.read(latency.notifier).state = null;
+      await tester.pumpAndSettle();
+      expect(result, findsNothing);
+      expect(find.byIcon(Icons.speed_rounded), findsNothing);
+
+      scale.value = 2;
+      container.read(latency.notifier).state = 118;
+      await tester.pumpAndSettle();
+      expect(tester.renderObject<RenderParagraph>(result).didExceedMaxLines,
+          isFalse);
+      expect(tester.getTopRight(description).dx,
+          lessThan(tester.getTopLeft(result).dx));
+      expect(find.byTooltip(proxy.serverDescription!), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
