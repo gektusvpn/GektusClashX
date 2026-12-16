@@ -245,56 +245,101 @@ class _AddProfileOption extends StatelessWidget {
 }
 
 class URLFormDialog extends StatefulWidget {
-  const URLFormDialog({super.key});
+  const URLFormDialog({super.key, this.initialUrl = ''});
+
+  final String initialUrl;
 
   @override
   State<URLFormDialog> createState() => _URLFormDialogState();
 }
 
 class _URLFormDialogState extends State<URLFormDialog> {
-  final urlController = TextEditingController();
+  late final urlController = TextEditingController(text: widget.initialUrl);
+
+  @override
+  void dispose() {
+    urlController.dispose();
+    super.dispose();
+  }
+
+  final _form = GlobalKey<FormState>();
 
   void _handleSubmit() {
-    final url = urlController.text.trim();
-    if (url.isNotEmpty) {
-      Navigator.of(context).pop<String>(url);
+    if (_form.currentState!.validate()) {
+      Navigator.of(context).pop<String>(urlController.text.trim());
     }
   }
 
   Future<void> _handlePaste() async {
-    final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-    if (clipboardData?.text != null) {
-      urlController.text = clipboardData!.text!;
-    }
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted || data?.text == null) return;
+    final text = data!.text!.trim();
+    urlController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _form.currentState!.validate();
   }
 
   @override
   Widget build(BuildContext context) => CommonDialog(
-        title: appLocalizations.importFromURL,
+        title: appLocalizations.addProfile,
         actions: [
           TextButton(
-            onPressed: _handlePaste,
-            child: Text(appLocalizations.pasteFromClipboard),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(appLocalizations.cancel),
           ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: _handleSubmit,
-            child: Text(appLocalizations.submit),
+          ValueListenableBuilder(
+            valueListenable: urlController,
+            builder: (_, value, __) => FilledButton(
+              onPressed: value.text.trim().isEmpty ? null : _handleSubmit,
+              child: Text(appLocalizations.add),
+            ),
           ),
         ],
-        child: Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: TextField(
-            controller: urlController,
-            keyboardType: TextInputType.url,
-            autofocus: true,
-            minLines: 1,
-            maxLines: 5,
-            onSubmitted: (_) => _handleSubmit(),
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              labelText: appLocalizations.url,
-            ),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(appLocalizations.subscriptionLinkHint,
+                  style: context.textTheme.bodyMedium
+                      ?.copyWith(color: context.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: urlController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofocus: true,
+                onFieldSubmitted: (_) => _handleSubmit(),
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  final uri = Uri.tryParse(text);
+                  return uri != null &&
+                          (uri.scheme == 'https' || uri.scheme == 'http') &&
+                          uri.host.isNotEmpty &&
+                          !text.contains(RegExp(r'\s'))
+                      ? null
+                      : appLocalizations.subscriptionLinkInvalid;
+                },
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: appLocalizations.subscriptionLinkLabel,
+                  hintText: 'https://…',
+                  errorMaxLines: 4,
+                  suffixIcon: IconButton(
+                    tooltip: appLocalizations.pasteFromClipboard,
+                    onPressed: _handlePaste,
+                    icon: const Icon(Icons.content_paste_rounded),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );

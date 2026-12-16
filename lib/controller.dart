@@ -31,6 +31,7 @@ import 'common/proxy_switch_intents.dart';
 import 'common/startup_diagnostics.dart';
 import 'models/models.dart';
 import 'plugins/vpn.dart';
+import 'views/profiles/add_profile.dart';
 import 'views/profiles/override_profile.dart';
 
 const _androidAutoCheckUpdateDefaultKey =
@@ -2423,42 +2424,54 @@ class AppController {
     if (globalState.navigatorKey.currentState?.canPop() ?? false) {
       globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
-    final commonScaffoldState = globalState.homeScaffoldKey.currentState;
-    if (commonScaffoldState?.mounted != true) return;
+    var candidate = url;
+    while (true) {
+      final scaffold = globalState.homeScaffoldKey.currentState;
+      if (scaffold == null || !scaffold.mounted) return;
 
-    try {
-      final profile = await commonScaffoldState?.loadingRun<Profile>(
-        () async {
-          final prefs = await SharedPreferences.getInstance();
-          final shouldSend = prefs.getBool('sendDeviceHeaders') ?? true;
-          return Profile.normal(url: url).update(shouldSendHeaders: shouldSend);
-        },
-        title: appLocalizations.addProfile,
-        rethrowError: true,
-      );
-
-      if (profile != null) {
-        await _applyAllHeaderSettings(profile, isNewProfile: true);
-
-        final headers = profile.providerHeaders;
-        if (headers['x-hwid-not-supported']?.toLowerCase() == 'true') {
-          _showHwidNotSupportedNotice();
-        }
-
-        await addProfile(profile);
-      }
-    } catch (err) {
-      if (err is CoreCompatibilityException) {
+      try {
+        await scaffold.loadingRun(
+          () => _addRemoteProfile(candidate),
+          title: appLocalizations.addProfile,
+          rethrowError: true,
+        );
+        return;
+      } on CoreCompatibilityException catch (err) {
         await _showCoreCompatibilityNotice(err);
         return;
-      }
-      if (err is SubscriptionDeviceLimitException) {
+      } on SubscriptionDeviceLimitException catch (err) {
         await _showHwidLimitNotice(err);
         return;
+      } catch (err) {
+        final strings = appLocalizations;
+        final message = profileErrorMessage(err);
+        commonPrint.log('Add profile failed: ${_profileErrorDetail(err)}');
+        final checkLink = await globalState.showCommonDialog<bool>(
+          child: Builder(
+            builder: (context) => CommonDialog(
+              title: strings.profileImportErrorTitle,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child:
+                      Text(MaterialLocalizations.of(context).closeButtonLabel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text(strings.profileImportCheckLink),
+                ),
+              ],
+              child: Text(message),
+            ),
+          ),
+        );
+        if (checkLink != true) return;
+        final correctedUrl = await globalState.showCommonDialog<String>(
+          child: URLFormDialog(initialUrl: candidate),
+        );
+        if (correctedUrl == null) return;
+        candidate = correctedUrl;
       }
-      commonPrint.log('Add Profile Failed: $err');
-      unawaited(
-          globalState.showMessage(message: TextSpan(text: err.toString())));
     }
   }
 
