@@ -269,6 +269,7 @@ class AppController {
   // would clobber the optimistic startTime, tearing down a live tunnel's UI.
   bool _statusOpInFlight = false;
   Future<void> _configSetup = Future.value();
+  String? _applyingFirstImport;
   ({String profile, String operation})? _submittedSetup;
   Future<void> _coldStartWrites = Future.value();
   ({
@@ -1144,6 +1145,10 @@ class AppController {
               (clashLib == null || saved == false)) {
             await _restoreSubscription(pending!, staged);
             await pending.clear();
+            if (staged['new-import'] == true && !await candidate.check()) {
+              await deleteProfile(candidate.id);
+              return;
+            }
             return _applyClashConfig(usePending: false);
           }
           throw StateError('Subscription update outcome is unknown');
@@ -1260,9 +1265,12 @@ class AppController {
               !approved.providerHeaders.containsKey('gektusclashx-settings')) {
             applySubscriptionSettings(null);
           }
-          await applyConfirmedProfileHeaders(
-            _ref.read(profilesProvider).getProfile(approved.id)!,
-          );
+          final profile = _ref.read(profilesProvider).getProfile(approved.id)!;
+          if (journal['new-import'] == true) {
+            await _applyAllHeaderSettings(profile, isNewProfile: true);
+          } else {
+            await applyConfirmedProfileHeaders(profile);
+          }
           if (!await preferences.saveConfig(globalState.config)) {
             throw StateError('Could not save provider settings');
           }
@@ -1389,7 +1397,10 @@ class AppController {
     }
 
     if (_ref.read(currentProfileIdProvider) != currentProfileId) return;
-    unawaited(applyProfile());
+    if (_applyingFirstImport == null ||
+        _applyingFirstImport != currentProfileId) {
+      unawaited(applyProfile());
+    }
     _ref.read(logsProvider.notifier).value = FixedList(maxLength);
     _ref.read(requestsProvider.notifier).value = FixedList(maxLength);
     globalState.cacheHeightMap = {};
@@ -2455,17 +2466,60 @@ class AppController {
   /// global loading overlay. Used by the TV phone-sync receive dialog so it can
   /// keep its own UI alive and report the real apply result back to the phone.
   /// Throws on failure (network / invalid config) so the caller can surface it.
-  Future<void> addProfileFromUrlForSync(String url) async {
+  Future<void> addProfileFromUrlForSync(String url) => _addRemoteProfile(url);
+
+  Future<void> _addRemoteProfile(String url) async {
     final prefs = await SharedPreferences.getInstance();
     final shouldSend = prefs.getBool('sendDeviceHeaders') ?? true;
-    final profile =
-        await Profile.normal(url: url).update(shouldSendHeaders: shouldSend);
-    await _applyAllHeaderSettings(profile, isNewProfile: true);
-    final headers = profile.providerHeaders;
-    if (headers['x-hwid-not-supported']?.toLowerCase() == 'true') {
-      _showHwidNotSupportedNotice();
-    }
-    await addProfile(profile);
+    final draft = Profile.normal(url: url);
+    final download = await draft.download(shouldSendHeaders: shouldSend);
+    await _queueConfigSetup(() async {
+      if (_ref.read(currentProfileIdProvider) != null) {
+        final profile = await download.profile.saveFile(download.bytes);
+        await _applyAllHeaderSettings(profile, isNewProfile: true);
+        if (profile.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
+            'true') {
+          _showHwidNotSupportedNotice();
+        }
+        await addProfile(profile);
+        return;
+      }
+
+      final path = await appPath.getProfilePath(draft.id);
+      final pending = ProfileCandidate(File(path));
+      try {
+        await replaceProfileBytes(pending.yaml, download.bytes);
+        await globalState.getProfileConfig(draft.id,
+            candidatePath: pending.yaml.path);
+        await _writeProfileCandidate(pending, {
+          'source': draft.url,
+          'profile': download.profile.toJson(),
+          'new-import': true,
+        });
+      } catch (_) {
+        await pending.clear();
+        rethrow;
+      }
+      _applyingFirstImport = draft.id;
+      try {
+        await addProfile(draft.copyWith(label: download.profile.label));
+        if (_ref.read(currentProfileIdProvider) != draft.id) return;
+        if (!await preferences.saveConfig(globalState.config)) {
+          throw StateError('Could not save the pending subscription');
+        }
+        clashCore.requestGc();
+        await _applyClashConfig();
+        await _refreshProfileState();
+        addCheckIpNumDebounce();
+      } catch (_) {
+        if (!await pending.exists && !await draft.check()) {
+          await deleteProfile(draft.id);
+        }
+        rethrow;
+      } finally {
+        _applyingFirstImport = null;
+      }
+    });
   }
 
   Future<Null> addProfileFormFile() async {
@@ -2564,12 +2618,11 @@ class AppController {
       await ProfileCandidate(profileFile).clear();
       final isExists = await profileFile.exists();
       if (isExists) {
-        unawaited(profileFile.delete(recursive: true));
+        await profileFile.delete(recursive: true);
       }
-      final providersFileDir = File(providersDirPath);
-      final providersFileIsExists = await providersFileDir.exists();
-      if (providersFileIsExists) {
-        unawaited(providersFileDir.delete(recursive: true));
+      final providersDirectory = Directory(providersDirPath);
+      if (await providersDirectory.exists()) {
+        await providersDirectory.delete(recursive: true);
       }
     });
   }
