@@ -1,11 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class OverrideProfileView extends StatefulWidget {
   const OverrideProfileView({
@@ -95,16 +96,11 @@ class _OverrideProfileViewState extends State<OverrideProfileView> {
               (state) => state.snippet != null && state.overrideData != null,
             ),
           );
-          if (!isInit) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
           return FadeBox(
             child: !isInit
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
+                ? Center(
+                    child: ExpressiveLoadingIndicator.page(context,
+                        semanticsLabel: appLocalizations.override))
                 : child!,
           );
         },
@@ -763,6 +759,7 @@ class _AddRuleDialogState extends State<AddRuleDialog> {
         ],
         child: DropdownMenuTheme(
           data: DropdownMenuThemeData(
+            menuStyle: actionMenuStyle(context),
             inputDecorationTheme: InputDecorationTheme(
               border: const OutlineInputBorder(),
               labelStyle: context.textTheme.bodyLarge
@@ -844,10 +841,11 @@ class _AddRuleDialogState extends State<AddRuleDialog> {
                             return null;
                           },
                           builder: (filed) => DropdownMenu(
-                            width: 200,
+                            expandedInsets: EdgeInsets.zero,
                             enableFilter: false,
                             enableSearch: false,
                             controller: _subRuleController,
+                            errorText: filed.errorText,
                             label: Text(appLocalizations.subRule),
                             menuHeight: 250,
                             dropdownMenuEntries: _subRuleItems,
@@ -865,7 +863,7 @@ class _AddRuleDialogState extends State<AddRuleDialog> {
                           builder: (filed) => DropdownMenu(
                             controller: _ruleTargetController,
                             label: Text(appLocalizations.ruleTarget),
-                            width: 200,
+                            expandedInsets: EdgeInsets.zero,
                             menuHeight: 250,
                             enableFilter: false,
                             enableSearch: false,

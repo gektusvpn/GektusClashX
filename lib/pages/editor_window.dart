@@ -3,12 +3,13 @@ import 'dart:convert';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
+import 'package:gektusclashx/widgets/progress_theme.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/styles/atom-one-dark.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:gektusclashx/widgets/progress_theme.dart';
 
 // ===========================================================================
 // Standalone config-editor window (macOS).
@@ -223,13 +224,20 @@ class _EditorWindowState extends State<_EditorWindow> {
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save, size: 18),
+                style: FilledButton.styleFrom(
+                    disabledBackgroundColor:
+                        Theme.of(context).colorScheme.primary,
+                    disabledForegroundColor:
+                        Theme.of(context).colorScheme.onPrimary),
+                icon: SizedBox.square(
+                  dimension: ExpressiveLoadingIndicator.size,
+                  child: _saving
+                      ? ExpressiveLoadingIndicator(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          semanticsLabel: widget.saveLabel,
+                          placeholder: const Icon(Icons.save, size: 18))
+                      : const Center(child: Icon(Icons.save, size: 18)),
+                ),
                 label: Text(widget.saveLabel),
               ),
             ),
