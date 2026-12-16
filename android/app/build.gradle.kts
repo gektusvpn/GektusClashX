@@ -1,3 +1,5 @@
+import com.android.build.VariantOutput
+import com.android.build.gradle.api.ApkVariantOutput
 import java.util.Properties
 
 plugins {
@@ -100,12 +102,32 @@ flutter {
     source = "../.."
 }
 
+// Direct downloads share the universal APK's upgrade sequence. Leave Flutter's
+// per-ABI versionCode offsets in place for builds without this explicit opt-in.
+if (providers.gradleProperty("gektusStandaloneAbiVersion").orNull == "true" &&
+    providers.gradleProperty("split-per-abi").orNull == "true"
+) {
+    @Suppress("DEPRECATION")
+    android.applicationVariants.all {
+        if (buildType.name == "release") {
+            val universalVersion = requireNotNull(mergedFlavor.versionCode)
+            outputs.forEach { output ->
+                val apk = output as ApkVariantOutput
+                if (apk.getFilter(VariantOutput.FilterType.ABI) != null) {
+                    apk.versionCodeOverride = universalVersion
+                }
+            }
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":common"))
     implementation(project(":service"))
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.9") {
         exclude(group = "com.google.guava", module = "guava")

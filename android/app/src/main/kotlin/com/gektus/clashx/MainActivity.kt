@@ -14,7 +14,6 @@ import com.gektus.clashx.plugins.ServicePlugin
 import com.gektus.clashx.plugins.TilePlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
@@ -33,22 +32,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.gektus.clashx/device_id")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "getAndroidId") {
-                    try {
-                        val androidId = Settings.Secure.getString(
-                            contentResolver,
-                            Settings.Secure.ANDROID_ID,
-                        )
-                        result.success(androidId)
-                    } catch (e: Exception) {
-                        result.error("ANDROID_ID_ERROR", e.message, null)
-                    }
-                } else {
-                    result.notImplemented()
-                }
-            }
+        SubscriptionWorker.attachUI(applicationContext, flutterEngine)
 
         val appPlugin = AppPlugin()
         flutterEngine.plugins.add(appPlugin)
