@@ -1,3 +1,28 @@
+## v1.0.0-pre.1
+
+This is the first preview of GektusClashX 1.0.0. To try it, choose the
+Testing update channel in About or download a build below.
+
+- On desktop and tablets, use the new navigation rail and switch profiles
+  from the dashboard header. Resize the window to return to the compact layout.
+- See your traffic usage, quota and next reset date when your
+  provider supplies it. Renewal and top-up actions appear on the same card.
+- Browse news in an adaptive feed and open articles in a dedicated reading view.
+- Check a single location's latency with a swipe, long press or right-click.
+  Proxy selections now respond immediately, and fallback checks follow
+  changes to the active server.
+- Customize the Locations layout per profile and keep your preferences
+  when a subscription refreshes.
+- Keep the last working configuration when an update fails validation.
+  Due subscriptions refresh on resume, with scheduled background checks
+  on Android and retries for temporary network failures.
+- Improved desktop VPN startup checks and recovery after an administrator
+  prompt. Windows now reports port and TUN startup failures.
+- Improved keyboard and TV remote navigation, text scaling, reduced motion
+  support and progress feedback.
+- Updated Mihomo to 1.19.34 and improved Android routing, DNS handling
+  and recovery from invalid rule and geolocation database updates.
+
 ## v0.5.7
 
 - Improved Windows window restoration across monitors with different DPI,
