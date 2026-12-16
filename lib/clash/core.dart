@@ -9,6 +9,7 @@ import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/process_icon.dart';
 import 'package:gektusclashx/common/proxy_snapshot.dart';
+import 'package:gektusclashx/common/startup_diagnostics.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/models/proxy_switch.dart';
@@ -253,7 +254,19 @@ class ClashCore {
 
   Future<Delay> getDelay(String url, String proxyName) async {
     final data = await clashInterface.asyncTestDelay(url, proxyName);
-    return Delay.fromJson(json.decode(data));
+    final payload = json.decode(data) as Map<String, dynamic>;
+    if (Platform.isWindows && payload['value'] == -1) {
+      final reason = switch (payload['failure']) {
+        'missing-proxy' => 'missing-proxy',
+        'dns' => 'dns',
+        'timeout' => 'timeout',
+        'request' => 'request',
+        'ipc-timeout' => 'ipc-timeout',
+        _ => 'unknown',
+      };
+      startupLog('latency probe failed: $reason');
+    }
+    return Delay.fromJson(payload);
   }
 
   Future<Map<String, dynamic>> getConfig(String id,

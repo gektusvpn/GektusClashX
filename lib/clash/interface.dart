@@ -424,13 +424,10 @@ abstract class ClashHandlerInterface with ClashInterface {
       timeout: const Duration(
         milliseconds: 6000,
       ),
-      onTimeout: () => json.encode(
-        Delay(
-          name: proxyName,
-          value: -1,
-          url: url,
-        ),
-      ),
+      onTimeout: () => json.encode({
+        ...Delay(name: proxyName, value: -1, url: url).toJson(),
+        'failure': 'ipc-timeout',
+      }),
     );
   }
 
