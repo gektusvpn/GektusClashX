@@ -15,6 +15,7 @@ Future<void> openHost(
   WidgetTester tester,
   ValueNotifier<AppUpdateState?> updates, {
   bool tv = false,
+  bool android = true,
   Future<void> Function()? onUpdate,
   Widget child = const Scaffold(body: Text('Home')),
 }) async {
@@ -28,7 +29,7 @@ Future<void> openHost(
     home: AppUpdatePromptHost(
       updates: updates,
       reminder: AppUpdateReminder(),
-      isAndroid: true,
+      isAndroid: android,
       isTV: tv,
       onUpdate: onUpdate ?? () async {},
       child: child,
@@ -44,6 +45,37 @@ Future<void> waitForPrompt(WidgetTester tester) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final width in [380.0, 1024.0]) {
+    testWidgets(
+        'desktop update dialog fits at $width and opens the download once',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 600);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final updates = ValueNotifier<AppUpdateState?>(available());
+      var downloads = 0;
+      await openHost(tester, updates, android: false, onUpdate: () async {
+        downloads++;
+      });
+      await waitForPrompt(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('GektusClashX'), findsNothing);
+      expect(find.text('v0.6.0'), findsOneWidget);
+      expect(
+          find.text(AppLocalizations.current.appUpdatePromptDesktopDescription),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text(AppLocalizations.current.downloadUpdate));
+      await tester.pumpAndSettle();
+      expect(downloads, 1);
+      expect(find.byType(AppUpdatePrompt), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      updates.dispose();
+    });
+  }
 
   testWidgets('TV dismissal restores focus and does not repeat this session',
       (tester) async {

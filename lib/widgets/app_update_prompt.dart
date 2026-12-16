@@ -99,7 +99,9 @@ class _AppUpdatePromptHostState extends State<AppUpdatePromptHost> {
         isTV: widget.isTV,
       );
       final Future<bool?> result;
-      if (!widget.isTV && MediaQuery.sizeOf(context).width < 600) {
+      if (!widget.isAndroid) {
+        result = showDialog<bool>(context: context, builder: (_) => content);
+      } else if (!widget.isTV && MediaQuery.sizeOf(context).width < 600) {
         result = showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
@@ -182,6 +184,40 @@ class AppUpdatePrompt extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    if (!isAndroid) {
+      return AlertDialog(
+        scrollable: true,
+        backgroundColor: colors.surfaceContainerHigh,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 440),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: Text(strings.appUpdatePromptTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(version,
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(color: colors.primary)),
+            const SizedBox(height: 8),
+            Text(strings.appUpdatePromptDesktopDescription),
+          ],
+        ),
+        actionsOverflowDirection: VerticalDirection.up,
+        actionsOverflowButtonSpacing: 8,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.appUpdateLater),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.download_rounded),
+            label: Text(strings.downloadUpdate),
+          ),
+        ],
+      );
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -217,9 +253,7 @@ class AppUpdatePrompt extends StatelessWidget {
                   theme.textTheme.titleMedium?.copyWith(color: colors.primary)),
           const SizedBox(height: 16),
           Text(
-            isAndroid
-                ? strings.appUpdatePromptDescription
-                : strings.appUpdatePromptDesktopDescription,
+            strings.appUpdatePromptDescription,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: colors.onSurfaceVariant,
             ),
