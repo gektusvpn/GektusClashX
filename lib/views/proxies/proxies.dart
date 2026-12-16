@@ -69,6 +69,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
               final allExpanded =
                   groupNames.isNotEmpty && groupNames.every(unfoldSet.contains);
               return CommonHeaderIconButton(
+                mouseCursor: SystemMouseCursors.click,
                 tooltip: allExpanded
                     ? appLocalizations.collapseAll
                     : appLocalizations.expandAll,
@@ -90,6 +91,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
         CommonPopupBox(
           targetBuilder: (open, focusNode, statesController) =>
               CommonHeaderIconButton(
+            mouseCursor: SystemMouseCursors.click,
             focusNode: focusNode,
             statesController: statesController,
             onPressed: open,
@@ -98,6 +100,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
             ),
           ),
           popup: CommonPopupMenu(
+            mouseCursor: WidgetStateMouseCursor.clickable,
             items: [
               PopupMenuItemData(
                 icon: Icons.speed_rounded,
@@ -129,17 +132,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
                     showExtend(
                       context,
                       builder: (_, type) => const ProvidersView(),
-                    ),
-                  ),
-                ),
-              if (!_isTab)
-                PopupMenuItemData(
-                  icon: Icons.style_outlined,
-                  label: appLocalizations.iconConfiguration,
-                  onPressed: () => unawaited(
-                    showExtend(
-                      context,
-                      builder: (_, type) => const _IconConfigView(),
                     ),
                   ),
                 ),
@@ -249,6 +241,7 @@ class _ModeSelectorAction extends ConsumerWidget {
     return CommonPopupBox(
       targetBuilder: (open, focusNode, statesController) =>
           CommonHeaderIconButton(
+        mouseCursor: SystemMouseCursors.click,
         focusNode: focusNode,
         statesController: statesController,
         tooltip: appLocalizations.action_mode,
@@ -256,6 +249,7 @@ class _ModeSelectorAction extends ConsumerWidget {
         icon: Icon(_modeIcon(mode)),
       ),
       popup: CommonPopupMenu(
+        mouseCursor: WidgetStateMouseCursor.clickable,
         items: [
           for (final item in Mode.values.where((m) => m != Mode.direct))
             PopupMenuItemData(
@@ -267,49 +261,6 @@ class _ModeSelectorAction extends ConsumerWidget {
               },
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _IconConfigView extends ConsumerWidget {
-  const _IconConfigView();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final iconMap = ref.watch(proxiesStyleSettingProvider.select(
-      (state) => state.iconMap,
-    ));
-    return CommonScaffold(
-      title: appLocalizations.iconConfiguration,
-      body: MapInputPage(
-        title: appLocalizations.iconConfiguration,
-        map: iconMap,
-        keyLabel: appLocalizations.regExp,
-        valueLabel: appLocalizations.icon,
-        titleBuilder: (item) => Text(item.key),
-        leadingBuilder: (item) => Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: CommonTargetIcon(
-            src: item.value,
-            size: 42,
-          ),
-        ),
-        subtitleBuilder: (item) => Text(
-          item.value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        onChange: (value) {
-          ref.read(proxiesStyleSettingProvider.notifier).updateState(
-                (state) => state.copyWith(
-                  iconMap: value,
-                ),
-              );
-        },
       ),
     );
   }
