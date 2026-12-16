@@ -223,11 +223,24 @@ class AppController {
     );
   }
 
-  Future<void> restartCore() async {
+  Future<void> restartCore() =>
+      _restartCore(restore: () => applyProfile(silence: true));
+
+  Future<void> _restartCore({required Future<void> Function() restore}) async {
     commonPrint.log('restart core');
-    await clashService?.reStart();
+    ++_groupsRefresh;
+    _proxyListReceipt = null;
+    if (system.isDesktop) {
+      // Operation receipts belong to the child process being replaced.
+      _proxyIntents.retainProfile(null);
+      _unresolvedProxySwitches.clear();
+      _ref.invalidate(pendingProxyProvider);
+    }
     try {
-      await _initCore();
+      await clashCore.restartDesktopProcess();
+      await _attachCore();
+      await restore();
+      if (Platform.isWindows) windowsStartupError.value = null;
     } catch (_) {
       if (system.isDesktop && _ref.read(runTimeProvider.notifier).isStart) {
         await _updateStatus(false);
@@ -921,9 +934,8 @@ class AppController {
 
   Future<void> _updateClashConfig() async {
     final updateParams = _ref.read(updateParamsProvider);
-    final res = await _requestAdmin(updateParams.tun.enable);
-    if (res.isError) {
-      return;
+    if (await _needsAuthorizedRestart(updateParams.tun.enable)) {
+      return restartCore();
     }
     final realTunEnable = _ref.read(realTunEnableProvider);
     final message = await clashCore.updateConfig(
@@ -934,14 +946,16 @@ class AppController {
     if (message.isNotEmpty) throw message;
   }
 
-  Future<Result<bool>> _requestAdmin(bool enableTun) async {
+  @visibleForTesting
+  Future<AuthorizeCode> authorizeCore() => system.authorizeCore();
+
+  Future<bool> _needsAuthorizedRestart(bool enableTun) async {
     final realTunEnable = _ref.read(realTunEnableProvider);
-    if (enableTun != realTunEnable && realTunEnable == false) {
-      final code = await system.authorizeCore();
+    if (enableTun && !realTunEnable) {
+      final code = await authorizeCore();
       switch (code) {
         case AuthorizeCode.success:
-          await restartCore();
-          return Result.error("");
+          return true;
         case AuthorizeCode.none:
           break;
         case AuthorizeCode.error:
@@ -950,7 +964,7 @@ class AppController {
       }
     }
     _ref.read(realTunEnableProvider.notifier).value = enableTun;
-    return Result.success(enableTun);
+    return false;
   }
 
   Future<void> setupClashConfig() async {
@@ -1061,8 +1075,18 @@ class AppController {
 
     final ({SetupParams params, VoidCallback publishView}) setup;
     if (savedSetup == null) {
-      final res = await _requestAdmin(patchConfig.tun.enable);
-      if (res.isError) return;
+      if (await _needsAuthorizedRestart(patchConfig.tun.enable)) {
+        // This operation owns _configSetup. Calling restartCore() here would
+        // enqueue applyProfile behind itself. Revalidate and apply in this
+        // same queue slot, before resuming any previously running listeners.
+        return _restartCore(restore: () async {
+          _ref.read(realTunEnableProvider.notifier).value = true;
+          if (!stillSelected()) {
+            throw const _ProfileCompatibilityCheckSuperseded();
+          }
+          await _applyClashConfig(usePending: usePending);
+        });
+      }
       final realTunEnable = _ref.read(realTunEnableProvider);
       setup = await globalState.getSetupParams(
         pathConfig: patchConfig.copyWith.tun(enable: realTunEnable),
@@ -2057,8 +2081,9 @@ class AppController {
     await handleExit();
   }
 
-  Future<void> _initCore() async {
-    final isInit = await clashCore.isInit;
+  Future<void> _attachCore() async {
+    final isInit =
+        await startupStage('core.attach', () async => clashCore.isInit);
     if (!isInit) {
       await clashCore.init();
       await clashCore.setState(
@@ -2076,7 +2101,13 @@ class AppController {
     } else {
       clashCore.stopLog();
     }
-    await applyProfile(silence: true);
+  }
+
+  Future<void> _initCore() async {
+    await _attachCore();
+    await startupStage('core.profile', () async {
+      await applyProfile(silence: true);
+    });
   }
 
   void handleVpnAccessControlChange() {

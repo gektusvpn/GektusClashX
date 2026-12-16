@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/services.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
@@ -12,7 +13,6 @@ import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/models/proxy_switch.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
 class ClashCore {
@@ -21,15 +21,14 @@ class ClashCore {
     return _instance!;
   }
 
-  ClashCore._internal() {
-    if (Platform.isAndroid) {
-      clashInterface = clashLib!;
-    } else {
-      clashInterface = clashService!;
-    }
-  }
+  ClashCore._internal();
   static ClashCore? _instance;
-  late ClashHandlerInterface clashInterface;
+  late ClashHandlerInterface clashInterface =
+      Platform.isAndroid ? clashLib! : clashService!;
+
+  Future<void> restartDesktopProcess() async {
+    if (system.isDesktop) await clashInterface.reStart();
+  }
 
   Future<bool> preload() => clashInterface.preload();
 
