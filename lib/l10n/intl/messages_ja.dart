@@ -54,6 +54,9 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m16(days, time) => "${days}日 ${time}";
 
+  static String m17(port) =>
+      "ローカルポート ${port} を開けませんでした。別のアプリが使用していないか確認してください。";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("について"),
@@ -831,6 +834,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnDesc": MessageLookupByLibrary.simpleMessage("VPN関連設定の変更"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",
+    ),
+    "vpnStartConfig": MessageLookupByLibrary.simpleMessage(
+      "コアがプロファイルを読み込めませんでした。サブスクリプションを確認して再試行してください。",
+    ),
+    "vpnStartFailed": MessageLookupByLibrary.simpleMessage("VPN を開始できません"),
+    "vpnStartPort": m17,
+    "vpnStartTun": MessageLookupByLibrary.simpleMessage(
+      "TUN アダプターを起動できませんでした。アプリの権限と TUN 設定を確認してください。",
+    ),
+    "vpnStartUnavailable": MessageLookupByLibrary.simpleMessage(
+      "コアが応答していません。再試行するとコアが再起動します。",
     ),
     "vpnSystemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "HTTPプロキシをVpnServiceに接続",

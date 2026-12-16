@@ -1814,6 +1814,56 @@ class AppLocalizations {
     return Intl.message('Install', name: 'install', desc: '', args: []);
   }
 
+  /// `Could not start VPN`
+  String get vpnStartFailed {
+    return Intl.message(
+      'Could not start VPN',
+      name: 'vpnStartFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not open local port {port}. Check whether another app is using it.`
+  String vpnStartPort(Object port) {
+    return Intl.message(
+      'Could not open local port $port. Check whether another app is using it.',
+      name: 'vpnStartPort',
+      desc: '',
+      args: [port],
+    );
+  }
+
+  /// `Could not start the TUN adapter. Check app permissions and TUN settings.`
+  String get vpnStartTun {
+    return Intl.message(
+      'Could not start the TUN adapter. Check app permissions and TUN settings.',
+      name: 'vpnStartTun',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core could not load the profile. Check your subscription and try again.`
+  String get vpnStartConfig {
+    return Intl.message(
+      'The core could not load the profile. Check your subscription and try again.',
+      name: 'vpnStartConfig',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core is not responding. Retrying will restart the core.`
+  String get vpnStartUnavailable {
+    return Intl.message(
+      'The core is not responding. Retrying will restart the core.',
+      name: 'vpnStartUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Retry`
   String get retry {
     return Intl.message('Retry', name: 'retry', desc: '', args: []);

@@ -54,6 +54,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m16(days, time) => "${days}天 ${time}";
 
+  static String m17(port) => "无法打开本地端口 ${port}。请检查其他应用是否正在使用该端口。";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("关于"),
@@ -719,6 +721,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnDesc": MessageLookupByLibrary.simpleMessage("修改VPN相关设置"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "通过VpnService自动路由系统所有流量",
+    ),
+    "vpnStartConfig": MessageLookupByLibrary.simpleMessage(
+      "内核无法加载配置。请检查订阅后重试。",
+    ),
+    "vpnStartFailed": MessageLookupByLibrary.simpleMessage("无法启动 VPN"),
+    "vpnStartPort": m17,
+    "vpnStartTun": MessageLookupByLibrary.simpleMessage(
+      "无法启动 TUN 适配器。请检查应用权限和 TUN 设置。",
+    ),
+    "vpnStartUnavailable": MessageLookupByLibrary.simpleMessage(
+      "内核无响应。重试将重新启动内核。",
     ),
     "vpnSystemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "为VpnService附加HTTP代理",

@@ -56,6 +56,9 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m16(days, time) => "${days}d ${time}";
 
+  static String m17(port) =>
+      "Could not open local port ${port}. Check whether another app is using it.";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("About"),
@@ -1096,6 +1099,19 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "Auto routes all system traffic through VpnService",
+    ),
+    "vpnStartConfig": MessageLookupByLibrary.simpleMessage(
+      "The core could not load the profile. Check your subscription and try again.",
+    ),
+    "vpnStartFailed": MessageLookupByLibrary.simpleMessage(
+      "Could not start VPN",
+    ),
+    "vpnStartPort": m17,
+    "vpnStartTun": MessageLookupByLibrary.simpleMessage(
+      "Could not start the TUN adapter. Check app permissions and TUN settings.",
+    ),
+    "vpnStartUnavailable": MessageLookupByLibrary.simpleMessage(
+      "The core is not responding. Retrying will restart the core.",
     ),
     "vpnSystemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Attach HTTP proxy to VpnService",

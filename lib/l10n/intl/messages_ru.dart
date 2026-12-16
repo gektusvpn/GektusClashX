@@ -55,6 +55,9 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m16(days, time) => "${days} д. ${time}";
 
+  static String m17(port) =>
+      "Не удалось открыть локальный порт ${port}. Проверьте, не использует ли его другое приложение.";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("О приложении"),
@@ -1159,6 +1162,19 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "Автоматически направляет весь системный трафик через VpnService",
+    ),
+    "vpnStartConfig": MessageLookupByLibrary.simpleMessage(
+      "Ядро не загрузило профиль. Проверьте подписку и повторите попытку.",
+    ),
+    "vpnStartFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось включить VPN",
+    ),
+    "vpnStartPort": m17,
+    "vpnStartTun": MessageLookupByLibrary.simpleMessage(
+      "Не удалось запустить адаптер TUN. Проверьте права приложения и настройки TUN.",
+    ),
+    "vpnStartUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Ядро не отвечает. При повторной попытке приложение перезапустит ядро.",
     ),
     "vpnSystemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Использовать HTTP-прокси через VPN",
