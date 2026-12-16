@@ -12,6 +12,12 @@ import 'package:window_manager/window_manager.dart';
 import 'startup_diagnostics.dart';
 import 'window_geometry.dart';
 
+// One migration per installation. A compact size chosen afterwards is deliberate.
+const _wideLayoutKey = 'desktop.wideLayoutIntroduced';
+
+WindowProps startupWindowProps(WindowProps saved, {required bool introduced}) =>
+    !introduced && saved.width < maxLaptopWidth ? defaultWindowProps : saved;
+
 class Window {
   Window({bool? isWindows, void Function(String)? diagnosticLog})
       : _isWindows = isWindows ?? Platform.isWindows,
@@ -190,7 +196,10 @@ class Window {
     await windowManager.ensureInitialized();
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.waitUntilReadyToShow();
-    final props = globalState.config.windowProps;
+    final prefs = await preferences.sharedPreferencesCompleter.future;
+    final introduced = prefs?.getBool(_wideLayoutKey) ?? false;
+    final saved = globalState.config.windowProps;
+    final props = startupWindowProps(saved, introduced: introduced);
     await windowManager.setResizable(true);
     await windowManager.setPreventClose(true);
     if (_isWindows) {
@@ -201,6 +210,12 @@ class Window {
     }
     globalState.config =
         globalState.config.copyWith(windowProps: _restoredProps ?? props);
+    if (!introduced && prefs != null) {
+      // Persist the migration before marking it complete, including silent launches.
+      if (props == saved || await preferences.saveConfig(globalState.config)) {
+        await prefs.setBool(_wideLayoutKey, true);
+      }
+    }
   }
 
   Future<void> applyStartupVisibility({required bool silentLaunch}) async {

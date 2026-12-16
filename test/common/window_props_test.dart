@@ -1,8 +1,17 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gektusclashx/common/window.dart';
 import 'package:gektusclashx/models/config.dart';
 
 void main() {
+  test('desktop migration widens a legacy compact window exactly once', () {
+    const old = WindowProps(width: 450, height: 800, top: 15, left: 1100);
+    expect(startupWindowProps(old, introduced: false), defaultWindowProps);
+    expect(startupWindowProps(old, introduced: true), old);
+    const wide = WindowProps(width: 1280, height: 900, left: 50, top: 20);
+    expect(startupWindowProps(wide, introduced: false), wide);
+  });
+
   test('a new window starts wide and saved compact sizes are restored', () {
     final defaults = WindowProps.fromJson(null);
     expect(defaults.width, 1024);
