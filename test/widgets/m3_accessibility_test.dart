@@ -280,6 +280,143 @@ void main() {
     }
   });
 
+  testWidgets('secondary click, long press and keyboard open proxy actions',
+      (tester) async {
+    const proxy = Proxy(name: 'Demo', type: 'Direct');
+    final latency = StateProvider<int?>((_) => 118);
+    late _TestController controller;
+    var checks = 0;
+    final pending = Completer<void>();
+    await tester.pumpWidget(newsTestApp(
+      overrides: [
+        getDelayProvider(proxyName: proxy.name)
+            .overrideWith((ref) => ref.watch(latency)),
+      ],
+      child: Consumer(builder: (context, ref, _) {
+        controller = _TestController(context, ref);
+        globalState.appController = controller;
+        return ThemeManager(
+          child: Center(
+            child: SizedBox(
+              width: 220,
+              child: ProxyCard(
+                groupName: 'Servers',
+                proxy: proxy,
+                testUrl: null,
+                groupType: GroupType.Selector,
+                type: ProxyCardType.min,
+                testDelay: (item, _) {
+                  expect(item, proxy);
+                  checks++;
+                  return pending.future;
+                },
+              ),
+            ),
+          ),
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+    final result = find.text('118\u00a0мс');
+    await tester.tap(result);
+    expect(controller.selections, ['Demo']);
+    expect(checks, 0);
+
+    final name = find.text('Demo', findRichText: true);
+    await tester.tap(name,
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    final action = find.text('Проверить задержку');
+    expect(action, findsOneWidget);
+    expect(controller.selections, ['Demo']);
+
+    await tester.tap(action);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(checks, 1);
+    expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+    expect(result, findsNothing);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(result, findsOneWidget);
+
+    await tester.longPress(find.text('Direct', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(action, findsOneWidget);
+    expect(controller.selections, ['Demo']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(action, findsNothing);
+
+    Focus.of(tester.element(name)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(action, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(name)).hasPrimaryFocus, isTrue);
+    expect(checks, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only a committed touch swipe starts a single latency check',
+      (tester) async {
+    globalState.appState = globalState.appState.copyWith(
+      viewSize: const Size(390, 800),
+    );
+    late _TestController controller;
+    var checks = 0;
+    await tester.pumpWidget(newsTestApp(
+      child: Consumer(builder: (context, ref, _) {
+        controller = _TestController(context, ref);
+        globalState.appController = controller;
+        return ThemeManager(
+          child: Center(
+            child: SizedBox(
+              width: 220,
+              child: ProxyCard(
+                groupName: 'Servers',
+                proxy: const Proxy(name: 'Demo', type: 'Direct'),
+                testUrl: null,
+                groupType: GroupType.Selector,
+                type: ProxyCardType.min,
+                testDelay: (_, __) async {
+                  checks++;
+                },
+              ),
+            ),
+          ),
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+    final card = find.byType(ProxyCard);
+    await tester.drag(card, const Offset(30, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(card, const Offset(-80, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(card, const Offset(80, 0), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(checks, 0);
+
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(30, 0));
+    await gesture.moveBy(const Offset(35, 0));
+    await tester.pump();
+    expect(find.byIcon(Icons.speed_rounded), findsOneWidget);
+    expect(checks, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(checks, 1);
+    expect(find.byIcon(Icons.speed_rounded), findsNothing);
+    expect(controller.selections, isEmpty);
+    expect(card, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final type in [
     ProxyCardType.min,
     ProxyCardType.shrink,
