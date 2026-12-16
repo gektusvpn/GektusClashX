@@ -182,6 +182,75 @@ void main() {
   });
 
   testWidgets(
+      'resume only refreshes due subscriptions and ignores duplicate triggers',
+      (tester) async {
+    await mount(tester, [
+      remote('first'),
+      remote('fresh').copyWith(lastUpdateDate: DateTime.now()),
+      remote('disabled').copyWith(autoUpdate: false),
+      remote('local').copyWith(url: ''),
+    ]);
+    final task = controller.autoUpdateProfiles();
+    final initial = controller.pending['first']!;
+    await controller.autoUpdateProfiles();
+    expect(controller.pending.keys, ['first']);
+    expect(controller.pending['first'], same(initial));
+    initial.complete();
+    await task;
+  });
+
+  testWidgets('transient failure backs off and stops retrying after success',
+      (tester) async {
+    await mount(tester, [remote('first')]);
+    final task = controller.autoUpdateProfiles();
+    final first = controller.pending['first']!
+      ..completeError(const SocketException('offline'));
+    await task;
+    await tester.pump(const Duration(seconds: 59));
+    await controller.autoUpdateProfiles();
+    expect(controller.pending['first'], same(first));
+    await tester.pump(const Duration(seconds: 1));
+    final retry = controller.pending['first']!;
+    expect(retry, isNot(same(first)));
+    retry.complete();
+    await tester.pump(const Duration(minutes: 6));
+    expect(controller.pending['first'], same(retry));
+  });
+
+  testWidgets('a retry is dropped if the subscription has been disabled',
+      (tester) async {
+    await mount(tester, [remote('first')]);
+    final task = controller.autoUpdateProfiles();
+    final first = controller.pending['first']!
+      ..completeError(TimeoutException('network'));
+    await task;
+    controller._ref
+        .read(profilesProvider.notifier)
+        .updateProfile('first', (p) => p.copyWith(autoUpdate: false));
+    await tester.pump(const Duration(minutes: 1));
+    expect(controller.pending['first'], same(first));
+  });
+
+  testWidgets('the Android scheduled job checks only the active profile',
+      (tester) async {
+    await mount(tester, [remote('first'), remote('second')]);
+    final task = controller.autoUpdateProfiles(currentOnly: true);
+    controller.pending['first']!.complete();
+    await task;
+    expect(controller.pending.keys, ['first']);
+  });
+
+  testWidgets('a fast startup update does not schedule a second download',
+      (tester) async {
+    await mount(tester, [remote('first')]);
+    final task = controller.autoUpdateProfiles(onStartup: true);
+    final first = controller.pending['first']!..complete();
+    await task;
+    await tester.pump(const Duration(seconds: 2));
+    expect(controller.pending['first'], same(first));
+  });
+
+  testWidgets(
       'import dialog explains a link and returns only a valid trimmed URL',
       (tester) async {
     initializeNewsTestState();

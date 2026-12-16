@@ -229,7 +229,7 @@ extension ProfileExtension on Profile {
         await ensureCoreCompatibility(
           response.headers.value(minCoreVersionHeader) ??
               response.headers.value('flclashx-min-core-version'),
-          readVersion: clashCore.getCoreVersion,
+          readVersion: () => clashCore.getCoreVersion(),
           supportUrl: coreCompatibilitySupportTarget({
             'support-url': response.headers.value('support-url') ?? '',
             'support-email': response.headers.value('support-email') ?? '',

@@ -30,6 +30,7 @@ import 'common/proxy_latency.dart';
 import 'common/proxy_snapshot.dart';
 import 'common/proxy_switch_intents.dart';
 import 'common/startup_diagnostics.dart';
+import 'common/subscription_schedule.dart';
 import 'models/models.dart';
 import 'plugins/vpn.dart';
 import 'views/profiles/add_profile.dart';
@@ -45,7 +46,10 @@ class _ProfileCompatibilityCheckSuperseded implements Exception {
 }
 
 class AppController {
-  AppController(this.context, WidgetRef ref) : _ref = ref;
+  AppController(this.context, WidgetRef ref, {this.beginBackgroundApply})
+      : _ref = ref;
+  final Future<bool> Function()? beginBackgroundApply;
+  bool get _headless => beginBackgroundApply != null;
   final _reportedCoreCompatibility = <String>{};
   int? lastProfileModified;
   final BuildContext context;
@@ -666,23 +670,49 @@ class AppController {
     final notifier = _ref.read(profilesProvider.notifier);
     final original = _ref.read(profilesProvider).getProfile(profile.id);
     if (original == null || original.isUpdating) return;
+    _refreshRetries.remove(profile.id)?.cancel();
     notifier.updateProfile(profile.id, (p) => p.copyWith(isUpdating: true));
     try {
       final pending =
           ProfileCandidate(File(await appPath.getProfilePath(profile.id)));
-      if (_ref.read(currentProfileIdProvider) == profile.id &&
-          await pending.exists &&
-          (await _readProfileCandidate(pending))['operation'] != null) {
-        await _setupClashConfig();
-        return;
+      if (await pending.exists) {
+        final staged = await _readProfileCandidate(pending);
+        final active = _ref.read(currentProfileIdProvider) == profile.id;
+        if (active && staged['operation'] != null) {
+          if (_headless && !await beginBackgroundApply!()) return;
+          await _setupClashConfig();
+          return;
+        }
+        // Inactive subscriptions are only published on selection. Repeated
+        // foreground events must not re-download a still-fresh candidate.
+        if (!active && background && staged['source'] == original.url) {
+          final data = staged['profile'];
+          if (data is Map<String, dynamic>) {
+            final fetched =
+                DateTime.tryParse(data['lastUpdateDate']?.toString() ?? '');
+            if (fetched != null &&
+                fetched
+                    .add(original.autoUpdateDuration)
+                    .isAfter(DateTime.now())) {
+              return;
+            }
+          }
+        }
       }
       final prefs = await SharedPreferences.getInstance();
       final download = await original.download(
         shouldSendHeaders: prefs.getBool('sendDeviceHeaders') ?? true,
       );
+      if (_headless && !await beginBackgroundApply!()) return;
       await _queueConfigSetup(() async {
         final live = _ref.read(profilesProvider).getProfile(profile.id);
-        if (live == null || live.url != original.url) return;
+        if (live == null ||
+            live.url != original.url ||
+            (background &&
+                (!live.realAutoUpdate ||
+                    live.lastUpdateDate != original.lastUpdateDate))) {
+          return;
+        }
         if (await pending.exists) {
           final existing = await _readProfileCandidate(pending);
           if (existing['operation'] != null) {
@@ -706,10 +736,11 @@ class AppController {
         }
         if (_ref.read(currentProfileIdProvider) == profile.id) {
           await _applyClashConfig();
-          await _refreshProfileState();
+          if (!_headless) await _refreshProfileState();
         }
       });
     } catch (e) {
+      if (_headless) rethrow;
       if (e is CoreCompatibilityException) {
         unawaited(_showCoreCompatibilityNotice(e,
             profile: profile, background: background));
@@ -1296,8 +1327,9 @@ class AppController {
         clearJournal: pending.clear,
       );
       if (!liveReceipt) return _applyClashConfig(usePending: false);
-      if (candidate.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
-          'true') {
+      if (!_headless &&
+          candidate.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
+              'true') {
         _showHwidNotSupportedNotice();
       }
       unawaited(SubscriptionNotificationService.checkAndNotify(candidate)
@@ -1427,83 +1459,74 @@ class AppController {
     _ref.read(appBrightnessProvider.notifier).value = brightness;
   }
 
-  Future<void> autoUpdateProfiles() async {
-    for (final profile in _ref.read(profilesProvider)) {
-      if (!profile.autoUpdate) continue;
-      final isNotNeedUpdate = profile.lastUpdateDate
-          ?.add(
-            profile.autoUpdateDuration,
-          )
-          .isBeforeNow;
-      if (isNotNeedUpdate == false || profile.type == ProfileType.file) {
-        continue;
+  final _refreshRetries = <String, Timer>{};
+  static const _backoff = [Duration(minutes: 1), Duration(minutes: 5)];
+
+  void stopSubscriptionRetries() {
+    for (final timer in _refreshRetries.values) {
+      timer.cancel();
+    }
+    _refreshRetries.clear();
+  }
+
+  // A reminder may arrive from startup, resume, the timer or WorkManager.
+  // Always re-read after waiting, including between entries of a batch.
+  Future<bool> _backgroundRefresh(Profile profile, {int attempt = 0}) async {
+    if (!context.mounted) return false;
+    final live = _ref.read(profilesProvider).getProfile(profile.id);
+    if (live == null ||
+        !live.realAutoUpdate ||
+        live.url != profile.url ||
+        live.lastUpdateDate != profile.lastUpdateDate ||
+        live.isUpdating ||
+        _refreshRetries.containsKey(profile.id)) {
+      return false;
+    }
+    try {
+      await updateProfile(live, background: true);
+      return false;
+    } catch (error) {
+      commonPrint.log(
+          'Background subscription update failed: ${_profileErrorDetail(error)}');
+      if (!transientSubscriptionFailure(error)) return false;
+      if (_headless) return true; // WorkManager owns the retry in this case.
+      if (context.mounted && attempt < _backoff.length) {
+        _refreshRetries[profile.id] = Timer(_backoff[attempt], () {
+          _refreshRetries.remove(profile.id);
+          unawaited(_backgroundRefresh(profile, attempt: attempt + 1));
+        });
       }
-      try {
-        await updateProfile(profile, background: true);
-      } catch (e) {
-        commonPrint.log(e.toString());
-      }
+      return false;
     }
   }
 
-  /// Updates subscription info for the current profile on app startup.
-  /// This ensures the subscription info is always up-to-date when the app launches.
-  Future<void> _updateCurrentProfileSubscription() async {
-    try {
-      final currentProfileId = _ref.read(currentProfileIdProvider);
-      commonPrint.log(
-          "_updateCurrentProfileSubscription: currentProfileId = $currentProfileId");
-      if (currentProfileId == null) {
-        commonPrint.log(
-            "_updateCurrentProfileSubscription: No current profile selected, skipping");
-        return;
+  /// Returns true if a headless worker needs to retry a transient failure.
+  Future<bool> autoUpdateProfiles(
+      {bool onStartup = false, bool currentOnly = false}) async {
+    final now = DateTime.now();
+    final currentId = _ref.read(currentProfileIdProvider);
+    final due = <Profile>[];
+    for (final profile in _ref.read(profilesProvider)) {
+      if (currentOnly && profile.id != currentId) continue;
+      if (!profile.realAutoUpdate || profile.isUpdating) continue;
+      if (subscriptionDue(profile, now)) {
+        due.add(profile);
+      } else if (onStartup && profile.id == currentId) {
+        unawaited(Future<void>.delayed(const Duration(seconds: 1), () async {
+          if (!context.mounted ||
+              _ref.read(currentProfileIdProvider) != profile.id) {
+            return;
+          }
+          await _backgroundRefresh(profile);
+        }));
       }
-
-      final profiles = _ref.read(profilesProvider);
-      commonPrint.log(
-          "_updateCurrentProfileSubscription: profiles count = ${profiles.length}");
-
-      final currentProfile =
-          profiles.where((p) => p.id == currentProfileId).firstOrNull;
-      if (currentProfile == null) {
-        commonPrint.log(
-            "_updateCurrentProfileSubscription: Profile not found in list, skipping");
-        return;
-      }
-
-      if (currentProfile.type == ProfileType.file) {
-        commonPrint.log(
-            "_updateCurrentProfileSubscription: Profile is file type, skipping");
-        return;
-      }
-
-      commonPrint.log(
-          "Updating subscription info for current profile '${currentProfile.label}' on startup...");
-      if (currentProfile.autoUpdate) {
-        // autoUpdateProfiles() (fired immediately on startup) already refreshes
-        // any auto-update profile whose update window has elapsed (or that never
-        // updated). Skip those here so we don't fetch+apply the same current
-        // profile a second time 1s later; only handle the not-yet-due case it
-        // leaves untouched.
-        final isDue = currentProfile.lastUpdateDate
-                ?.add(currentProfile.autoUpdateDuration)
-                .isBeforeNow ??
-            true;
-        if (isDue) {
-          commonPrint.log(
-              "_updateCurrentProfileSubscription: already covered by autoUpdateProfiles, skipping");
-          return;
-        }
-        await updateProfile(currentProfile, background: true);
-        commonPrint.log("Subscription info updated successfully");
-      } else {
-        commonPrint.log(
-            "Auto-update disabled for current profile, skipping startup update");
-      }
-    } catch (e, stackTrace) {
-      commonPrint.log("Failed to update subscription info on startup: $e");
-      commonPrint.log("Stack trace: $stackTrace");
     }
+    var retry = false;
+    for (final profile in due) {
+      if (!context.mounted) break;
+      if (await _backgroundRefresh(profile)) retry = true;
+    }
+    return retry;
   }
 
   /// When the profile declares an explicit GLOBAL proxy-group, restrict the
@@ -2314,10 +2337,7 @@ class AppController {
     autoLaunch?.updateStatus(
       _ref.read(appSettingProvider).autoLaunch,
     );
-    // Delay subscription update to ensure network is ready after app initialization
-    Future.delayed(
-        const Duration(seconds: 1), _updateCurrentProfileSubscription);
-    autoUpdateProfiles();
+    unawaited(autoUpdateProfiles(onStartup: true));
     unawaited(autoCheckUpdate());
     if (!Platform.isMacOS && !Platform.isWindows) {
       if (!_ref.read(appSettingProvider).silentLaunch) {
