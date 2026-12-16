@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/plugins/app.dart';
+import 'package:gektusclashx/plugins/subscriptions.dart';
 import 'package:gektusclashx/plugins/tile.dart';
 import 'package:gektusclashx/plugins/vpn.dart';
 import 'package:gektusclashx/state.dart';
@@ -19,6 +20,12 @@ import 'common/startup_diagnostics.dart';
 import 'models/core.dart' as core_models show Action;
 import 'models/models.dart';
 import 'pages/editor_window.dart';
+
+@pragma('vm:entry-point')
+Future<void> refreshSubscription() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await runSubscriptionWorker();
+}
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +55,9 @@ Future<void> main(List<String> args) async {
     };
   }
   try {
+    if (Platform.isAndroid) {
+      await subscriptionChannel.invokeMethod<void>('foreground');
+    }
     final version = await startupStage('system.version', () => system.version);
     await startupStage('core.preload', clashCore.preload);
     await startupStage('state.init', () => globalState.initApp(version));

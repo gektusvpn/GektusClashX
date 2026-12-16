@@ -12,6 +12,7 @@ import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/manager/hotkey_manager.dart';
 import 'package:gektusclashx/manager/manager.dart';
 import 'package:gektusclashx/plugins/app.dart';
+import 'package:gektusclashx/plugins/subscriptions.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 
@@ -139,6 +140,7 @@ class ApplicationState extends ConsumerState<Application> {
       }
       try {
         await globalState.appController.init();
+        if (mounted && Platform.isAndroid) attachSubscriptionSchedule(ref);
         if (Platform.isWindows) windowsStartupReady.value = true;
       } catch (error, stack) {
         if (!Platform.isWindows) rethrow;
@@ -309,6 +311,7 @@ class ApplicationState extends ConsumerState<Application> {
     globalState.stopGroupsUpdateTask();
     _autoUpdateProfilesTaskTimer?.cancel();
     globalState.appController.stopSubscriptionRetries();
+    if (Platform.isAndroid) subscriptionChannel.setMethodCallHandler(null);
     if (Platform.isAndroid) {
       // Activity teardown (recreation, "don't keep activities", OEM kill) must
       // not shut the core down: the FGS/tunnel outlives the UI by design, and
