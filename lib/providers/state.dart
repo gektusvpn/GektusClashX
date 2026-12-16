@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/proxies_style.dart';
+import 'package:gektusclashx/common/proxy_latency.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
@@ -569,41 +570,11 @@ int getProxiesColumns(Ref ref) {
   return utils.getProxiesColumns(viewWidth, proxiesLayout);
 }
 
-ProxyCardState _getProxyCardState(
-  List<Group> groups,
-  SelectedMap selectedMap,
-  ProxyCardState proxyDelayState, [
-  int depth = 0,
-]) {
-  if (depth > 16) return proxyDelayState;
-  if (proxyDelayState.proxyName.isEmpty) return proxyDelayState;
-  final index =
-      groups.indexWhere((element) => element.name == proxyDelayState.proxyName);
-  if (index == -1) return proxyDelayState;
-  final group = groups[index];
-  final currentSelectedName = group
-      .getCurrentSelectedName(selectedMap[proxyDelayState.proxyName] ?? '');
-  if (currentSelectedName.isEmpty ||
-      currentSelectedName == proxyDelayState.proxyName) {
-    return proxyDelayState;
-  }
-  return _getProxyCardState(
-    groups,
-    selectedMap,
-    proxyDelayState.copyWith(
-      proxyName: currentSelectedName,
-      testUrl: group.testUrl,
-    ),
-    depth + 1,
-  );
-}
-
 @riverpod
 ProxyCardState getProxyCardState(Ref ref, String proxyName) {
   final groups = ref.watch(groupsProvider);
   final selectedMap = ref.watch(selectedMapProvider);
-  return _getProxyCardState(
-      groups, selectedMap, ProxyCardState(proxyName: proxyName));
+  return resolveProxyTarget(groups, selectedMap, proxyName).card;
 }
 
 // Pending card feedback must never become a routing or persistence input.

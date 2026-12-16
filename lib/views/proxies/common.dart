@@ -1,5 +1,6 @@
-import 'package:gektusclashx/clash/clash.dart';
-import 'package:gektusclashx/common/common.dart';
+import 'dart:math' as math;
+
+import 'package:gektusclashx/common/proxy_latency.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
@@ -14,88 +15,29 @@ double getItemHeight(ProxyCardType proxyCardType) {
   final baseHeight =
       16 + measure.bodyMediumHeight * 2 + measure.bodySmallHeight + 8 + 4;
   return switch (proxyCardType) {
-    ProxyCardType.expand => baseHeight + measure.labelSmallHeight + 6,
+    ProxyCardType.expand => baseHeight + measure.bodySmallHeight,
     ProxyCardType.shrink => baseHeight,
-    ProxyCardType.min => baseHeight - measure.bodyMediumHeight,
-    ProxyCardType.oneline => 16 + measure.bodyMediumHeight + 4,
+    ProxyCardType.min => math.max(48, baseHeight - measure.bodyMediumHeight),
+    ProxyCardType.oneline => math.max(48, 16 + measure.bodyMediumHeight + 4),
   };
 }
 
-Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
-  final appController = globalState.appController;
-  final state = appController.getProxyCardState(proxy.name);
-  final url = state.testUrl.getSafeValue(
-    appController.getRealTestUrl(testUrl),
-  );
-  if (state.proxyName.isEmpty) {
-    return;
-  }
-  appController.setDelay(
-    Delay(
-      url: url,
-      name: state.proxyName,
-      value: 0,
-    ),
-  );
-  try {
-    appController.setDelay(
-      await clashCore.getDelay(
-        url,
-        state.proxyName,
-      ),
-    );
-  } catch (_) {
-    appController.setDelay(
-      Delay(
-        url: url,
-        name: state.proxyName,
-        value: -1,
-      ),
-    );
-  }
+Iterable<LatencyRequest> _requests(Iterable<Proxy> proxies, String? testUrl) {
+  final url = globalState.appController.getRealTestUrl(testUrl);
+  return proxies.map((proxy) => (name: proxy.name, url: url));
 }
 
-Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-  final appController = globalState.appController;
-  final proxyNames = proxies.map((proxy) => proxy.name).toSet().toList();
+Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) =>
+    globalState.appController.checkLatencies(_requests([proxy], testUrl));
 
-  final delayProxies = proxyNames.map<Future>((proxyName) async {
-    final state = appController.getProxyCardState(proxyName);
-    final url = state.testUrl.getSafeValue(
-      appController.getRealTestUrl(testUrl),
-    );
-    final name = state.proxyName;
-    if (name.isEmpty) {
-      return;
-    }
-    appController.setDelay(
-      Delay(
-        url: url,
-        name: name,
-        value: 0,
-      ),
-    );
-    try {
-      appController.setDelay(
-        await clashCore.getDelay(
-          url,
-          name,
-        ),
-      );
-    } catch (_) {
-      appController.setDelay(
-        Delay(
-          url: url,
-          name: name,
-          value: -1,
-        ),
-      );
-    }
-  }).toList();
+Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) =>
+    _checkAndSort(_requests(proxies, testUrl));
 
-  final batchesDelayProxies = delayProxies.batch(100);
-  for (final batchDelayProxies in batchesDelayProxies) {
-    await Future.wait(batchDelayProxies);
-  }
-  appController.addSortNum();
+Future<void> checkAllGroups(List<Group> groups) => _checkAndSort(
+    groups.expand((group) => _requests(group.all, group.testUrl)));
+
+Future<void> _checkAndSort(Iterable<LatencyRequest> requests) async {
+  final controller = globalState.appController;
+  await controller.checkLatencies(requests);
+  if (controller.context.mounted) controller.addSortNum();
 }

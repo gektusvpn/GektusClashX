@@ -26,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
 import 'common/profile_candidate.dart';
+import 'common/proxy_latency.dart';
 import 'common/proxy_snapshot.dart';
 import 'common/proxy_switch_intents.dart';
 import 'common/startup_diagnostics.dart';
@@ -895,8 +896,19 @@ class AppController {
     return currentGroupName;
   }
 
-  ProxyCardState getProxyCardState(proxyName) =>
-      _ref.read(getProxyCardStateProvider(proxyName));
+  Future<void> checkLatencies(Iterable<LatencyRequest> requests) {
+    final profile = _ref.read(currentProfileIdProvider);
+    return checkProxyLatencies(
+      requests: requests,
+      groups: () => _ref.read(groupsProvider),
+      selected: () => _ref.read(selectedMapProvider),
+      refresh: updateGroups,
+      measure: clashCore.getDelay,
+      publish: setDelay,
+      isCurrent: () =>
+          context.mounted && _ref.read(currentProfileIdProvider) == profile,
+    );
+  }
 
   String? getSelectedProxyName(groupName) =>
       _ref.read(getSelectedProxyNameProvider(groupName));

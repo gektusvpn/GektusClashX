@@ -26,25 +26,25 @@ class ProxiesView extends ConsumerStatefulWidget {
 class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
   bool _hasProviders = false;
   bool _isTab = false;
+  bool _isTestingAll = false;
 
   Future<void> _pingAllGroups() async {
-    // Fan out the per-group delay test (the same path the per-group ping button uses
-    // and is known to update every member) across all groups in parallel — each group
-    // tests its OWN full member list with its OWN test URL. This is both parallel and
-    // correct, unlike collecting a flat unique list where group names only resolve to
-    // their active member and inactive hosts (e.g. in SERVERS) never get tested.
-    final groups = ref.read(currentGroupsStateProvider).value;
-    if (groups.isEmpty) {
-      await clashCore.healthCheck();
-      return;
+    if (_isTestingAll) return;
+    setState(() => _isTestingAll = true);
+    try {
+      final groups = ref.read(currentGroupsStateProvider).value;
+      if (groups.isEmpty) {
+        await clashCore.healthCheck();
+        return;
+      }
+      globalState.appController.updateCurrentUnfoldSet({
+        ...ref.read(unfoldSetProvider),
+        ...groups.map((group) => group.name),
+      });
+      await checkAllGroups(groups);
+    } finally {
+      if (mounted) setState(() => _isTestingAll = false);
     }
-    globalState.appController.updateCurrentUnfoldSet({
-      ...ref.read(unfoldSetProvider),
-      ...groups.map((group) => group.name),
-    });
-    await Future.wait(
-      groups.map((group) => delayTest(group.all, group.testUrl)),
-    );
   }
 
   @override
@@ -191,7 +191,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
                               context.colorScheme.surfaceContainerHigh,
                           foregroundColor: context.colorScheme.onSurfaceVariant,
                         ),
-                        onPressed: () => unawaited(_pingAllGroups()),
+                        onPressed: _isTestingAll ? null : _pingAllGroups,
                         icon: const Icon(Icons.speed_rounded),
                         label: Text(appLocalizations.testAllDelay),
                       ),
@@ -201,6 +201,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
               ],
             ),
           ),
+          if (_isTestingAll) _buildLatencyProgress(),
           const Expanded(child: ProxiesTabView(isAndroidTV: true)),
         ],
       );
@@ -210,11 +211,21 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
         (state) => state.type,
       ),
     );
-    return switch (proxiesType) {
+    final content = switch (proxiesType) {
       ProxiesType.tab => const ProxiesTabView(),
       ProxiesType.list => const ProxiesListView(),
     };
+    return Column(
+      children: [
+        if (_isTestingAll) _buildLatencyProgress(),
+        Expanded(child: content),
+      ],
+    );
   }
+
+  Widget _buildLatencyProgress() => LinearProgressIndicator(
+        semanticsLabel: appLocalizations.testingProxyLatency,
+      );
 }
 
 class _ModeSelectorAction extends ConsumerWidget {
