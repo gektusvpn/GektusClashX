@@ -239,20 +239,20 @@ class AppLocalizations {
     );
   }
 
-  /// `You can keep using the app while the update downloads. Download progress and installation will appear in the update card on the home screen.`
+  /// `You can keep using the app while the update downloads. You can track progress and install it from the update section.`
   String get appUpdatePromptDescription {
     return Intl.message(
-      'You can keep using the app while the update downloads. Download progress and installation will appear in the update card on the home screen.',
+      'You can keep using the app while the update downloads. You can track progress and install it from the update section.',
       name: 'appUpdatePromptDescription',
       desc: '',
       args: [],
     );
   }
 
-  /// `Download the latest version of the app. The update button opens the installer download in your browser.`
+  /// `Your browser will open the download for the new version.`
   String get appUpdatePromptDesktopDescription {
     return Intl.message(
-      'Download the latest version of the app. The update button opens the installer download in your browser.',
+      'Your browser will open the download for the new version.',
       name: 'appUpdatePromptDesktopDescription',
       desc: '',
       args: [],

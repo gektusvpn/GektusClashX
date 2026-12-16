@@ -141,10 +141,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("Позже"),
     "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("Новая версия"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
-      "Вы можете пользоваться приложением во время загрузки. Ход загрузки и установка будут доступны в блоке обновления на главной странице.",
+      "Вы можете пользоваться приложением во время загрузки. Следить за ходом загрузки и установить новую версию можно в разделе обновлений.",
     ),
     "appUpdatePromptDesktopDescription": MessageLookupByLibrary.simpleMessage(
-      "Скачайте новую версию приложения. Кнопка обновления откроет загрузку установочного файла в браузере.",
+      "Загрузка новой версии откроется в браузере.",
     ),
     "appUpdatePromptTitle": MessageLookupByLibrary.simpleMessage(
       "Доступно обновление",

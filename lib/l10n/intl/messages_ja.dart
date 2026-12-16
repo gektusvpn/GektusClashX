@@ -124,10 +124,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("後で"),
     "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("新しいバージョン"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
-      "ダウンロード中もアプリを使用できます。進行状況とインストールはホーム画面の更新カードに表示されます。",
+      "ダウンロード中もアプリを使用できます。進行状況の確認とインストールは更新セクションで行えます。",
     ),
     "appUpdatePromptDesktopDescription": MessageLookupByLibrary.simpleMessage(
-      "アプリの最新バージョンをダウンロードしてください。更新ボタンを押すと、ブラウザーでインストーラーのダウンロードが開きます。",
+      "ブラウザーで新しいバージョンのダウンロードを開きます。",
     ),
     "appUpdatePromptTitle": MessageLookupByLibrary.simpleMessage("アップデートがあります"),
     "appUpdateReady": MessageLookupByLibrary.simpleMessage(

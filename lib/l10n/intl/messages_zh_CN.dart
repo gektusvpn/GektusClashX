@@ -114,10 +114,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("稍后"),
     "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("新版本"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
-      "下载更新时，您可以继续使用应用。下载进度和安装操作将显示在主页的更新卡片中。",
+      "下载更新时，您可以继续使用应用。您可以在更新区域查看下载进度并安装新版本。",
     ),
     "appUpdatePromptDesktopDescription": MessageLookupByLibrary.simpleMessage(
-      "下载应用的最新版本。点击更新按钮将在浏览器中打开安装程序下载。",
+      "将在浏览器中打开新版本的下载链接。",
     ),
     "appUpdatePromptTitle": MessageLookupByLibrary.simpleMessage("有可用更新"),
     "appUpdateReady": MessageLookupByLibrary.simpleMessage("更新已准备好安装。"),

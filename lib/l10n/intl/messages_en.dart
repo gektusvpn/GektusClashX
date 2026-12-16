@@ -144,10 +144,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("Later"),
     "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("New version"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
-      "You can keep using the app while the update downloads. Download progress and installation will appear in the update card on the home screen.",
+      "You can keep using the app while the update downloads. You can track progress and install it from the update section.",
     ),
     "appUpdatePromptDesktopDescription": MessageLookupByLibrary.simpleMessage(
-      "Download the latest version of the app. The update button opens the installer download in your browser.",
+      "Your browser will open the download for the new version.",
     ),
     "appUpdatePromptTitle": MessageLookupByLibrary.simpleMessage(
       "Update available",
