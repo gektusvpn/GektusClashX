@@ -214,7 +214,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
       );
     }
     final proxiesType = ref.watch(
-      proxiesStyleSettingProvider.select(
+      locationsStyleProvider.select(
         (state) => state.type,
       ),
     );

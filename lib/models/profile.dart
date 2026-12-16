@@ -11,6 +11,7 @@ import 'package:gektusclashx/utils/device_info_service.dart';
 
 import '../common/profile_candidate.dart';
 import 'clash_config.dart';
+import 'config.dart';
 
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
@@ -59,6 +60,7 @@ class Profile with _$Profile {
     SubscriptionInfo? subscriptionInfo,
     @Default(true) bool autoUpdate,
     @Default({}) SelectedMap selectedMap,
+    ProxiesStyle? proxiesViewOverride,
     @Default({}) Set<String> unfoldSet,
     @Default(OverrideData()) OverrideData overrideData,
     @JsonKey(includeToJson: false, includeFromJson: false)
@@ -152,6 +154,16 @@ extension ProfileExtension on Profile {
 
   ProfileType get type =>
       url.isEmpty == true ? ProfileType.file : ProfileType.url;
+
+  String? get managedLocationsView {
+    final view = providerHeaders['gektusclashx-view']?.trim();
+    if (providerHeaders['gektusclashx-custom'] != 'update' ||
+        view == null ||
+        view.isEmpty) {
+      return null;
+    }
+    return view;
+  }
 
   bool get realAutoUpdate => url.isEmpty == true ? false : autoUpdate;
 

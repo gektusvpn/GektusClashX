@@ -68,6 +68,8 @@ Controls when Locations view settings are applied.
 |  `add`   | View settings are applied only when the subscription is first added |
 | `update` | View settings are applied every time the subscription is updated    |
 
+In `update` mode, “Custom location layout” saves the layout for the current profile. Choosing a different layout option in Locations settings enables it automatically. Turn it off to use the latest provider settings. Group icon rules remain shared.
+
 Usage:
 
 ```http

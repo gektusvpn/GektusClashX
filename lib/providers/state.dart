@@ -2,6 +2,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/proxies_style.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
@@ -43,6 +44,25 @@ Config configState(Ref ref) {
     patchClashConfig: patchClashConfig,
   );
 }
+
+// Keep provider defaults separate from the user's persisted global layout.
+// Only the active subscription's confirmed headers may affect its presentation.
+final locationsStyleProvider = Provider<ProxiesStyle>((ref) {
+  final base = ref.watch(proxiesStyleSettingProvider);
+  final (custom, header) = ref.watch(currentProfileProvider.select((p) => (
+        p?.proxiesViewOverride,
+        p?.managedLocationsView,
+      )));
+  final tv = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+  if (custom != null) {
+    return tv
+        ? base.copyWith(cardType: custom.cardType)
+        : custom.copyWith(iconMap: base.iconMap);
+  }
+  return header == null
+      ? base
+      : applyProxiesViewHeader(base, header, isAndroidTV: tv);
+});
 
 @riverpod
 GroupsState currentGroupsState(Ref ref) {
@@ -249,7 +269,7 @@ ProxiesActionsState proxiesActionsState(Ref ref) {
   final hasProviders = ref.watch(providersProvider.select(
     (state) => state.isNotEmpty,
   ));
-  final type = ref.watch(proxiesStyleSettingProvider.select(
+  final type = ref.watch(locationsStyleProvider.select(
     (state) => state.type,
   ));
   return ProxiesActionsState(
@@ -294,7 +314,7 @@ ProxiesListSelectorState proxiesListSelectorState(Ref ref) {
   final groupNames = ref.watch(currentGroupsStateProvider
       .select((state) => state.value.map((e) => e.name).toList()));
   final currentUnfoldSet = ref.watch(unfoldSetProvider);
-  final proxiesStyle = ref.watch(proxiesStyleSettingProvider);
+  final proxiesStyle = ref.watch(locationsStyleProvider);
   final sortNum = ref.watch(sortNumProvider);
   final columns = ref.watch(getProxiesColumnsProvider);
   final query = ref.watch(
@@ -341,7 +361,7 @@ GroupNamesState groupNamesState(Ref ref) => GroupNamesState(
 @riverpod
 ProxyGroupSelectorState proxyGroupSelectorState(Ref ref, String groupName) {
   final proxiesStyle = ref.watch(
-    proxiesStyleSettingProvider,
+    locationsStyleProvider,
   );
   final group = ref.watch(
     currentGroupsStateProvider.select(
@@ -545,7 +565,7 @@ int? backgroundOpacity(Ref ref) {
 int getProxiesColumns(Ref ref) {
   final viewWidth = ref.watch(viewWidthProvider);
   final proxiesLayout =
-      ref.watch(proxiesStyleSettingProvider.select((state) => state.layout));
+      ref.watch(locationsStyleProvider.select((state) => state.layout));
   return utils.getProxiesColumns(viewWidth, proxiesLayout);
 }
 

@@ -504,7 +504,10 @@ class AppController {
     }
     _applyProviderSettings(headers);
     _applyThemeColor(headers);
-    _applyCustomViewSettings(profile, isAndroidTV: isAndroidTV);
+    // 'add' is a one-time preference. 'update' is derived per profile.
+    if (customBehavior == 'add' && profile.proxiesViewOverride == null) {
+      _applyCustomViewSettings(profile, isAndroidTV: isAndroidTV);
+    }
   }
 
   @protected
@@ -2382,8 +2385,7 @@ class AppController {
   void refreshProxyDelayOrder() {
     if (!_delayOrderDirty) return;
     _delayOrderDirty = false;
-    if (_ref.read(proxiesStyleSettingProvider).sortType ==
-        ProxiesSortType.delay) {
+    if (_ref.read(locationsStyleProvider).sortType == ProxiesSortType.delay) {
       addSortNum();
     }
   }
@@ -2614,7 +2616,7 @@ class AppController {
         );
 
   List<Proxy> getSortProxies(List<Proxy> proxies, [String? url]) =>
-      switch (_ref.read(proxiesStyleSettingProvider).sortType) {
+      switch (_ref.read(locationsStyleProvider).sortType) {
         ProxiesSortType.none => proxies,
         ProxiesSortType.delay => _sortOfDelay(
             proxies: proxies,

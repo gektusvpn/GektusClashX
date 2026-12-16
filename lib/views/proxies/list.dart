@@ -292,11 +292,11 @@ class _ProxyGroupCardState extends State<ProxyGroupCard>
   Widget _buildIcon() => Consumer(
         builder: (_, ref, child) {
           final iconStyle = ref.watch(
-            proxiesStyleSettingProvider.select(
+            locationsStyleProvider.select(
               (state) => state.iconStyle,
             ),
           );
-          final icon = ref.watch(proxiesStyleSettingProvider.select((state) {
+          final icon = ref.watch(locationsStyleProvider.select((state) {
             final iconMapEntryList = state.iconMap.entries.toList();
             final index = iconMapEntryList.indexWhere((item) {
               try {
