@@ -307,7 +307,6 @@ enum FunctionTag {
   addCheckIpNum,
   applyProfile,
   savePreferences,
-  changeProxy,
   checkIp,
   handleWill,
   updateDelay,

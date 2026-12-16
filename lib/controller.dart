@@ -142,24 +142,28 @@ class AppController {
     }));
   }
 
-  void changeProxyDebounce(String groupName, String proxyName) {
+  Future<void> changeProxy(String groupName, String proxyName) async {
     final profile = _ref.read(currentProfileIdProvider);
     if (profile == null) return;
     final key = (profile, groupName);
     final intent = _proxyIntents.begin(profile, groupName);
     _unresolvedProxySwitches.remove(key);
-    final observed = clashCore.proxySwitch({
-      'query': true,
-      'profile-id': profile,
-      'group-name': groupName,
-    });
-    debouncer.call((FunctionTag.changeProxy, profile, groupName), () async {
-      final state = await observed;
+    // Visual feedback only. The applied route and persisted selection still
+    // come exclusively from a core receipt, including a return to auto mode.
+    _ref.read(pendingProxyProvider(groupName).notifier).state =
+        proxyName.isEmpty
+            ? _ref.read(getProxyNameProvider(groupName))
+            : proxyName;
+    try {
+      final state = await clashCore.proxySwitch({
+        'query': true,
+        'profile-id': profile,
+        'group-name': groupName,
+      });
       if (!_isProxyIntentCurrent(profile, groupName, intent)) return;
       if (state == null || state.status != 'state') {
         globalState
             .showNotifier(state?.error ?? 'Proxy selection is unavailable');
-        _proxyIntents.finish(profile, groupName, intent);
         return;
       }
       await _queueProxySwitch(() => _changeProxy(
@@ -169,7 +173,17 @@ class AppController {
             intent: intent,
             revision: state.revision,
           ));
-    });
+    } finally {
+      if (_isProxyIntentCurrent(profile, groupName, intent) &&
+          _unresolvedProxySwitches[key]?.intent != intent) {
+        _finishProxyIntent(profile, groupName, intent);
+      }
+    }
+  }
+
+  void _finishProxyIntent(String profile, String group, int intent) {
+    _proxyIntents.finish(profile, group, intent);
+    _ref.read(pendingProxyProvider(group).notifier).state = null;
   }
 
   Future<void> _queueProxySwitch(Future<void> Function() action) {
@@ -1492,7 +1506,10 @@ class AppController {
     try {
       final reply = await retry(
         task: () => clashCore.getProxiesGroups(snapshot: snapshot),
-        retryIf: (res) => res.groups?.isEmpty == true,
+        retryIf: (res) =>
+            res.groups?.isEmpty == true &&
+            refresh == _groupsRefresh &&
+            _proxyListContext == context,
       );
 
       if (refresh != _groupsRefresh || _proxyListContext != context) return;
@@ -1578,7 +1595,7 @@ class AppController {
       return;
     }
     _unresolvedProxySwitches.remove(key);
-    _proxyIntents.finish(profile, group, intent);
+    _finishProxyIntent(profile, group, intent);
     if (!reply.accepted) {
       globalState.showNotifier(reply.error ?? 'Proxy selection was superseded');
       if (reply.status != 'rejected' || reply.revision != request['revision']) {

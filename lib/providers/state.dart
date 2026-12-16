@@ -586,6 +586,14 @@ ProxyCardState getProxyCardState(Ref ref, String proxyName) {
       groups, selectedMap, ProxyCardState(proxyName: proxyName));
 }
 
+// Pending card feedback must never become a routing or persistence input.
+final pendingProxyProvider = StateProvider.autoDispose.family<String?, String>(
+  (ref, group) {
+    ref.watch(currentProfileIdProvider);
+    return null;
+  },
+);
+
 @riverpod
 String? getProxyName(Ref ref, String groupName) {
   final fixed = ref.watch(
