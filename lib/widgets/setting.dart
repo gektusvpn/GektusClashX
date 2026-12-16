@@ -2,6 +2,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:flutter/material.dart';
 
 import 'card.dart';
+import 'text.dart';
 
 class SettingInfoCard extends StatelessWidget {
   const SettingInfoCard(
@@ -59,7 +60,7 @@ class SettingTextCard extends StatelessWidget {
         isSelected: isSelected,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Text(
+          child: EmojiText(
             text,
             style: context.textTheme.bodyMedium,
           ),

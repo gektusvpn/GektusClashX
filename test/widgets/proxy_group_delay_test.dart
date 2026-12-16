@@ -1,4 +1,7 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/controller.dart';
@@ -51,9 +54,32 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      final strings = AppLocalizations.current;
+      expect(
+        find.byTooltip(initiallyExpanded
+            ? strings.collapseProxyGroup
+            : strings.expandProxyGroup),
+        findsOneWidget,
+      );
       if (!initiallyExpanded) {
         expect(find.text('Test proxy').hitTestable(), findsNothing);
       }
+      final heading = find.text('Servers', findRichText: true);
+      final ink = find.ancestor(of: heading, matching: find.byType(InkWell));
+      expect(tester.widget<InkWell>(ink).hoverColor, isNotNull);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(heading));
+      await tester.pumpAndSettle();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.click);
+      await mouse.removePointer();
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      expect(widgetRef.read(unfoldSetProvider).contains('Servers'),
+          !initiallyExpanded);
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+
       // Empty group members avoid invoking the native core; the action still
       // completes the normal delay test and updates its sorting counter.
       for (var press = 0; press < 2; press++) {

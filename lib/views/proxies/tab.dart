@@ -82,6 +82,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
           final isMobileView = ref.watch(isMobileViewProvider);
           return IconButton(
             onPressed: _showMoreMenu,
+            mouseCursor: SystemMouseCursors.click,
             icon: isMobileView
                 ? const Icon(
                     Icons.expand_more,
@@ -335,6 +336,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                 children: [
                   TabBar(
                     controller: _tabController,
+                    mouseCursor: WidgetStateMouseCursor.clickable,
                     padding: EdgeInsets.only(
                       left: 16,
                       right: 16 + (value ? 16 : 0),
@@ -342,10 +344,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                     dividerColor: Colors.transparent,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
-                    overlayColor:
-                        const WidgetStatePropertyAll(Colors.transparent),
                     tabs: [
-                      for (final groupName in groupNames) Tab(text: groupName),
+                      for (final groupName in groupNames)
+                        Tab(
+                            child: Text.rich(
+                                TextSpan(children: emojiTextSpans(groupName)))),
                     ],
                   ),
                   if (value)
@@ -451,7 +454,7 @@ class _TVProxyTab extends StatelessWidget {
             children: [
               CommonTargetIcon(src: icon, size: 18),
               const SizedBox(width: 6),
-              Text(label),
+              Text.rich(TextSpan(children: emojiTextSpans(label))),
             ],
           ),
         ),
