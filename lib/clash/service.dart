@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/startup_diagnostics.dart';
 import 'package:gektusclashx/models/core.dart';
 import 'package:gektusclashx/state.dart';
 
@@ -15,7 +17,9 @@ class ClashService extends ClashHandlerInterface {
 
   ClashService._internal() {
     unawaited(_initServer());
-    reStart();
+    unawaited(reStart().catchError((Object error) {
+      commonPrint.log('Core launch failed: ${error.runtimeType}');
+    }));
   }
   static ClashService? _instance;
 
@@ -23,7 +27,8 @@ class ClashService extends ClashHandlerInterface {
 
   Completer<Socket> socketCompleter = Completer();
 
-  bool isStarting = false;
+  Future<void>? _starting;
+  bool _launchFailed = false;
 
   Process? process;
   StreamSubscription? _socketSubscription;
@@ -109,13 +114,16 @@ class ClashService extends ClashHandlerInterface {
   }
 
   @override
-  Future<void> reStart() async {
-    if (isStarting == true) {
-      return;
-    }
-    isStarting = true;
+  Future<void> reStart() => _starting ??= _launch().whenComplete(() {
+        _starting = null;
+      });
+
+  Future<void> _launch() async {
+    _launchFailed = false;
     try {
-      if (process != null) {
+      // The Windows service owns its child, so process can be null even
+      // when a live IPC subscription still belongs to the previous core.
+      if (process != null || socketCompleter.isCompleted) {
         await shutdown();
       }
       // Swap in a downloaded core update before anything spawns the binary — a
@@ -126,22 +134,20 @@ class ClashService extends ClashHandlerInterface {
       // live socket via its `socketCompleter.isCompleted` guard, which a fresh
       // (incomplete) completer would otherwise defeat.
       socketCompleter = Completer();
-      final ServerSocket serverSocket;
-      try {
-        serverSocket = await serverCompleter.future;
-      } catch (e) {
-        commonPrint.log('reStart aborted: server unavailable: $e');
-        return;
-      }
+      final serverSocket = await serverCompleter.future;
       final arg = Platform.isWindows
           ? "${serverSocket.port}"
           : serverSocket.address.address;
-      if (Platform.isWindows && await system.checkIsAdmin()) {
-        final isSuccess = await request.startCoreByHelper(arg);
-        if (isSuccess) {
-          return;
-        }
+      if (Platform.isWindows &&
+          await startupStage('helper.check', system.checkIsAdmin)) {
+        final started = await startWithWindowsHelper(
+          requestStart: () => request.startCoreByHelper(arg),
+          connected: socketCompleter.future.then<void>((_) {}),
+          log: startupLog,
+        );
+        if (started) return;
       }
+      startupLog('core.spawn local');
 
       final homeDirPath = await appPath.homeDirPath;
       final environment = Map<String, String>.from(Platform.environment);
@@ -163,8 +169,10 @@ class ClashService extends ClashHandlerInterface {
         }
       });
       _watchProcess(started);
-    } finally {
-      isStarting = false;
+    } catch (error) {
+      _launchFailed = true;
+      startupLog('core.launch failed: ${error.runtimeType}');
+      rethrow;
     }
   }
 
@@ -188,6 +196,8 @@ class ClashService extends ClashHandlerInterface {
   @override
   Future<void> sendMessage(String message) async {
     try {
+      await _starting;
+      if (_launchFailed) throw StateError('Core launch failed');
       final socket = await socketCompleter.future;
       socket.writeln(message);
     } catch (e) {
@@ -213,7 +223,7 @@ class ClashService extends ClashHandlerInterface {
   }
 
   void _onCoreLost(String reason) {
-    if (_recovering || isStarting || _stopping) return;
+    if (_recovering || _starting != null || _stopping) return;
     _recovering = true;
     _flushPendingCompleters();
     unawaited(_handleCrashRestart(reason));

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
@@ -316,33 +317,31 @@ class Request {
     }
   }
 
-  Future<bool> startCoreByHelper(String arg) async {
+  Future<HelperLaunch> startCoreByHelper(String arg) async {
+    final homeDirPath = await appPath.homeDirPath;
+    final cancel = CancelToken();
     try {
-      final homeDirPath = await appPath.homeDirPath;
       final response = await _dio
-          .post(
+          .post<String>(
             "http://$localhost:$helperPort/start",
             data: json.encode({
               "path": appPath.corePath,
               "arg": arg,
               "home_dir": homeDirPath,
             }),
-            options: Options(
-              responseType: ResponseType.plain,
-            ),
+            options: Options(responseType: ResponseType.plain),
+            cancelToken: cancel,
           )
-          .timeout(
-            const Duration(
-              milliseconds: 2000,
-            ),
-          );
-      if (response.statusCode != HttpStatus.ok) {
-        return false;
-      }
-      final data = response.data as String;
-      return data.isEmpty;
-    } catch (_) {
-      return false;
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != HttpStatus.ok) return HelperLaunch.unknown;
+      return (response.data ?? '').isEmpty
+          ? HelperLaunch.accepted
+          : HelperLaunch.rejected;
+    } on TimeoutException {
+      cancel.cancel();
+      return HelperLaunch.unknown;
+    } on DioException {
+      return HelperLaunch.unknown;
     }
   }
 
