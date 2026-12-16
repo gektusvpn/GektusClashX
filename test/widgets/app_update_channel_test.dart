@@ -14,14 +14,17 @@ import 'package:gektusclashx/providers/app.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/about.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 
 class _PendingController extends AppController {
   _PendingController(super.context, super.ref);
   final result = Completer<Map<String, dynamic>?>();
   AppUpdateChannel? requestedChannel;
+  int calls = 0;
 
   @override
   Future<Map<String, dynamic>?> fetchAppUpdate(AppUpdateChannel channel) {
+    calls++;
     requestedChannel = channel;
     return result.future;
   }
@@ -31,7 +34,7 @@ void main() {
   late _PendingController controller;
   late WidgetRef settingsRef;
 
-  Future<void> mount(WidgetTester tester) async {
+  Future<void> mount(WidgetTester tester, {bool showCheck = false}) async {
     globalState.config = const Config(themeProps: ThemeProps());
     globalState.appState = AppState(
       version: 1,
@@ -55,12 +58,43 @@ void main() {
           ref.watch(appSettingProvider);
           controller = _PendingController(context, ref);
           globalState.appController = controller;
-          return const Scaffold(body: UpdateChannelItem());
+          return Scaffold(
+            body: Column(
+              children: [
+                const UpdateChannelItem(),
+                if (showCheck) const CheckAppUpdateItem(),
+              ],
+            ),
+          );
         }),
       ),
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('manual update check stays in its row and ignores repeat taps',
+      (tester) async {
+    await mount(tester, showCheck: true);
+    final check = find.text(AppLocalizations.current.checkUpdate);
+    final pendingController = controller;
+    await tester.tap(check);
+    await tester.pump();
+    expect(find.byIcon(Icons.update), findsOneWidget);
+    await tester.tap(check);
+    expect(pendingController.calls, 1);
+    await tester.pump(const Duration(milliseconds: 201));
+    expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel(AppLocalizations.current.checking),
+        findsOneWidget);
+    expect(find.text(AppLocalizations.current.updateChannel).hitTestable(),
+        findsOneWidget);
+    pendingController.result.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
+    expect(find.byIcon(Icons.update), findsOneWidget);
+    expect(
+        find.text(AppLocalizations.current.checkUpdateError), findsOneWidget);
+  });
 
   testWidgets('channel can be changed with provider overrides disabled',
       (tester) async {

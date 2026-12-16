@@ -8,42 +8,18 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 
 class AboutView extends StatelessWidget {
   const AboutView({super.key});
-
-  Future<void> _checkUpdate(BuildContext context) async {
-    final commonScaffoldState = context.commonScaffoldState;
-    if (commonScaffoldState?.mounted != true) return;
-    try {
-      await globalState.appController.checkAppUpdate(
-        handleError: true,
-        load: (channel) =>
-            commonScaffoldState!.loadingRun<Map<String, dynamic>?>(
-          () => request.checkForUpdate(channel: channel),
-          rethrowError: true,
-        ),
-      );
-    } catch (error) {
-      if (context.mounted) {
-        context.showSnackBar(error.toString());
-      }
-    }
-  }
 
   List<Widget> _buildUpdatesSection(BuildContext context) => generateSection(
         separated: false,
         title: appLocalizations.aboutUpdates,
         items: [
           const UpdateChannelItem(),
-          ListItem(
-            title: Text(appLocalizations.checkUpdate),
-            onTap: () {
-              unawaited(_checkUpdate(context));
-            },
-            trailing: const Icon(Icons.update),
-          ),
+          const CheckAppUpdateItem(),
           if (system.isDesktop) const _CoreUpdateItem(),
         ],
       );
@@ -193,6 +169,45 @@ class AboutView extends StatelessWidget {
         bottom: 16,
       ),
       child: generateListView(items),
+    );
+  }
+}
+
+class CheckAppUpdateItem extends StatefulWidget {
+  const CheckAppUpdateItem({super.key});
+
+  @override
+  State<CheckAppUpdateItem> createState() => _CheckAppUpdateItemState();
+}
+
+class _CheckAppUpdateItemState extends State<CheckAppUpdateItem> {
+  bool _isChecking = false;
+
+  Future<void> _checkUpdate() async {
+    if (_isChecking) return;
+    setState(() => _isChecking = true);
+    try {
+      await globalState.appController.checkAppUpdate(handleError: true);
+    } catch (error) {
+      if (mounted) context.showSnackBar(error.toString());
+    } finally {
+      if (mounted) setState(() => _isChecking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.update, size: ExpressiveLoadingIndicator.size);
+    return ListItem(
+      title: Text(appLocalizations.checkUpdate),
+      onTap: _isChecking ? null : _checkUpdate,
+      trailing: _isChecking
+          ? ExpressiveLoadingIndicator(
+              color: context.colorScheme.onSurface,
+              semanticsLabel: appLocalizations.checking,
+              placeholder: icon,
+            )
+          : icon,
     );
   }
 }
