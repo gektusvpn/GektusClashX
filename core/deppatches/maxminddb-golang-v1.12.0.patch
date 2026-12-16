@@ -1,0 +1,102 @@
+--- a/verifier.go
++++ b/verifier.go
+@@ -3,6 +3,7 @@
+ import (
+ 	"reflect"
+ 	"runtime"
++	"unicode/utf8"
+ )
+ 
+ type verifier struct {
+@@ -50,7 +51,7 @@
+ 		)
+ 	}
+ 
+-	if len(metadata.Description) == 0 {
++	if len(metadata.Description) == 0 && metadata.DatabaseType != "Meta-geoip0" {
+ 		return testError(
+ 			"description",
+ 			"non-empty slice",
+@@ -96,6 +97,9 @@
+ 		return err
+ 	}
+ 
++	if v.reader.Metadata.DatabaseType == "Meta-geoip0" {
++		return v.verifyMetaGeoIP(offsets)
++	}
+ 	return v.verifyDataSection(offsets)
+ }
+ 
+@@ -186,6 +190,72 @@
+ 	}
+ 	return nil
+ }
++
++// Meta-geoip0 stores strings and flat arrays of strings. Deduplication
++// lets a tree leaf point directly at a string within an array. Walk the
++// encoding in order so a pointer into a string payload never counts as a
++// valid record, even if its bytes happen to decode as another string.
++func (v *verifier) verifyMetaGeoIP(offsets map[uint]bool) error {
++	d := v.reader.decoder
++	end := uint(len(d.buffer))
++	if len(offsets) == 0 {
++		return newInvalidDatabaseError("empty Meta-geoip0 search tree")
++	}
++
++	// One bit per byte in each bitmap, independent of declared array sizes.
++	// Check forward and backward references without following pointer chains.
++	starts := make([]byte, (end+7)/8)
++	targets := make([]byte, len(starts))
++	var remaining uint
++	for pos := uint(0); pos < end; {
++		kind, size, body, err := d.decodeCtrlData(pos)
++		if err != nil {
++			return err
++		}
++		if remaining == 0 {
++			if !offsets[pos] || (kind != _String && kind != _Slice) {
++				return newInvalidDatabaseError("invalid Meta-geoip0 record at %d", pos)
++			}
++		} else {
++			if kind != _String && kind != _Pointer {
++				return newInvalidDatabaseError("invalid Meta-geoip0 array item at %d", pos)
++			}
++			remaining--
++		}
++
++		switch kind {
++		case _Slice:
++			if size == 0 || size > end-body {
++				return newInvalidDatabaseError("invalid array size at %d", pos)
++			}
++			delete(offsets, pos)
++			remaining, pos = size, body
++		case _String:
++			if size == 0 || size > end-body || !utf8.Valid(d.buffer[body:body+size]) {
++				return newInvalidDatabaseError("invalid string at %d", pos)
++			}
++			delete(offsets, pos)
++			starts[pos/8] |= 1 << (pos % 8)
++			pos = body + size
++		case _Pointer:
++			target, next, err := d.decodePointer(size, body)
++			if err != nil || size > 24 || target >= end {
++				return newInvalidDatabaseError("invalid string pointer at %d", pos)
++			}
++			targets[target/8] |= 1 << (target % 8)
++			pos = next
++		}
++	}
++	if remaining != 0 || len(offsets) != 0 {
++		return newInvalidDatabaseError("incomplete Meta-geoip0 array or invalid tree reference")
++	}
++	for i, bits := range targets {
++		if bits&^starts[i] != 0 {
++			return newInvalidDatabaseError("Meta-geoip0 pointer does not target a string")
++		}
++	}
++	return nil
++}
+ 
+ func testError(
+ 	field string,

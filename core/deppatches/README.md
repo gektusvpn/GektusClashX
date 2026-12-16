@@ -8,6 +8,7 @@ The module copies in the workspace include the original licenses and notices.
 |---|---|---|
 | Mihomo v1.19.34 | `0455d0d28c4526937380505153e65a843d8612e8` | GPL-3.0 |
 | sing-tun v0.4.29 | `e454d9c11e5a41ee348dd22fda93e9bb441ea2d8` | GPL-3.0 |
+| maxminddb-golang v1.12.0 | `1f4a2629d2e568b65bffa3c860be34edd41be494` | ISC |
 
 The preparer requires Git and the project's Go toolchain. It checks the
 selected versions and checksums, verifies the extracted cached contents,
@@ -65,6 +66,13 @@ and the availability of data for a particular attribute or country in an
 MMDB are outside that category check. MMDB validation uses MaxMind's tree
 and record verifier and checks the expected database role. Limits are
 256 MiB per file, 32 MiB per DAT category and 524,288 records per category.
+
+For `Meta-geoip0` only, the verifier accepts an empty description and
+search-tree references to inline strings in arrays. It checks the entire
+data section against the string or flat string-array format used by
+Mihomo. Every top-level record must be reachable from the tree, and each
+array pointer must resolve to the start of a string. The standard verifier
+continues to handle all other database types.
 
 Unix replacement uses an atomic same-directory rename, file synchronization
 and best-effort directory synchronization. Windows uses a write-through

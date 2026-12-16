@@ -34,6 +34,7 @@ var pinned = []dependency{
 		"mihomo-v1.19.34-initial-listeners.patch",
 	}},
 	{"github.com/metacubex/sing-tun", "v0.4.29", "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=", nil},
+	{"github.com/oschwald/maxminddb-golang", "v1.12.0", "h1:9FnTOD0YOhP7DGxGsq4glzpGy5+w7pq50AS6wALUMYs=", nil},
 }
 
 func main() {
