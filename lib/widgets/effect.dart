@@ -47,7 +47,7 @@ class _TVFocusEffectState extends State<TVFocusEffect> {
       canRequestFocus: false,
       onFocusChange: _handleFocusChange,
       child: AnimatedScale(
-        scale: _focused ? 1.025 : 1,
+        scale: _focused && !MediaQuery.disableAnimationsOf(context) ? 1.025 : 1,
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
         child: AnimatedContainer(
@@ -93,26 +93,12 @@ class EffectGestureDetector extends StatefulWidget {
   State<EffectGestureDetector> createState() => _EffectGestureDetectorState();
 }
 
-class _EffectGestureDetectorState extends State<EffectGestureDetector>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+class _EffectGestureDetectorState extends State<EffectGestureDetector> {
   double _scale = 1;
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => AnimatedScale(
-        scale: _scale,
+        scale: MediaQuery.disableAnimationsOf(context) ? 1 : _scale,
         duration: kThemeAnimationDuration,
         curve: Curves.easeOut,
         child: GestureDetector(
@@ -133,7 +119,7 @@ class _EffectGestureDetectorState extends State<EffectGestureDetector>
       );
 }
 
-class CommonExpandIcon extends StatefulWidget {
+class CommonExpandIcon extends StatelessWidget {
   const CommonExpandIcon({
     super.key,
     this.expand = false,
@@ -141,52 +127,13 @@ class CommonExpandIcon extends StatefulWidget {
   final bool expand;
 
   @override
-  State<CommonExpandIcon> createState() => _CommonExpandIconState();
-}
-
-class _CommonExpandIconState extends State<CommonExpandIcon>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _iconTurns;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 200),
-      vsync: this,
-    );
-    _iconTurns = _animationController.drive(
-      Tween<double>(begin: 0.0, end: 0.5),
-    );
-    if (widget.expand) {
-      _animationController.value = 1.0;
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant CommonExpandIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.expand != widget.expand) {
-      if (widget.expand) {
-        _animationController.forward();
-      } else {
-        _animationController.reverse();
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _animationController.view,
-        builder: (_, child) => RotationTransition(
-          turns: _iconTurns,
-          child: child,
-        ),
-        child: const Icon(
-          Icons.expand_more,
-        ),
+  Widget build(BuildContext context) => AnimatedRotation(
+        turns: expand ? 0.5 : 0,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: const Icon(Icons.expand_more),
       );
 }
 

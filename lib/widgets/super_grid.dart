@@ -421,8 +421,11 @@ class SuperGridState extends State<SuperGrid> with TickerProviderStateMixin {
 
   Widget _buildShake(Widget child) {
     final random = 0.7 + Random().nextDouble() * 0.3;
-    _shakeController.stop();
-    _shakeController.repeat(reverse: true);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shakeController.stop();
+      return child;
+    }
+    if (!_shakeController.isAnimating) _shakeController.repeat(reverse: true);
     return AnimatedBuilder(
       animation: _shakeAnimation,
       builder: (_, child) => Transform.rotate(

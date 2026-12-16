@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 typedef AnimatedGridBuilder<T> = Widget Function(BuildContext, T item);
 
 class AnimateGrid<T> extends StatelessWidget {
-
   const AnimateGrid({
     super.key,
     required this.items,
@@ -39,52 +38,55 @@ class AnimateGrid<T> extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, constraints) {
-      assert(constraints.hasBoundedHeight == false);
-      final gapWidth = (columns - 1) * gap;
-      final width = constraints.maxWidth;
-      final itemWidth = (width - gapWidth) / columns;
-      final count = items.length;
-      final rows = _rows(columns, count);
-      final gapHeight = (rows - 1) * gap;
-      final height = rows * itemHeight + gapHeight;
-      return SizedBox(
-        width: width,
-        height: height,
-        child: Stack(
-          children: [
-            for (var i = 0; i <= count - 1; i++)
-              Builder(
-                key: keyBuilder(items[i]),
-                builder: (context) {
-                  final item = items[i];
-                  final offset = _getOffset(
-                    i,
-                    count,
-                    itemWidth,
-                    itemHeight,
-                  );
-                  return TweenAnimationBuilder(
-                    tween: Tween<Offset>(end: offset),
-                    duration: duration,
-                    curve: curve,
-                    builder: (_, offset, child) => Transform.translate(
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (_, constraints) {
+        assert(constraints.hasBoundedHeight == false);
+        final gapWidth = (columns - 1) * gap;
+        final width = constraints.maxWidth;
+        final itemWidth = (width - gapWidth) / columns;
+        final count = items.length;
+        final rows = _rows(columns, count);
+        final gapHeight = (rows - 1) * gap;
+        final height = rows * itemHeight + gapHeight;
+        return SizedBox(
+          width: width,
+          height: height,
+          child: Stack(
+            children: [
+              for (var i = 0; i <= count - 1; i++)
+                Builder(
+                  key: keyBuilder(items[i]),
+                  builder: (context) {
+                    final item = items[i];
+                    final offset = _getOffset(
+                      i,
+                      count,
+                      itemWidth,
+                      itemHeight,
+                    );
+                    return TweenAnimationBuilder(
+                      tween: Tween<Offset>(end: offset),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : duration,
+                      curve: curve,
+                      builder: (_, offset, child) => Transform.translate(
                         offset: offset,
                         child: child,
                       ),
-                    child: SizedBox(
-                      height: itemHeight,
-                      width: itemWidth,
-                      child: builder(
-                        context,
-                        item,
+                      child: SizedBox(
+                        height: itemHeight,
+                        width: itemWidth,
+                        child: builder(
+                          context,
+                          item,
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-      );
-    });
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      });
 }

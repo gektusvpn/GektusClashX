@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 class WaveView extends StatefulWidget {
-
   const WaveView({
     super.key,
     this.waveAmplitude = 50.0,
@@ -30,7 +30,17 @@ class _WaveViewState extends State<WaveView>
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      unawaited(_controller.repeat());
+    }
   }
 
   @override
@@ -40,27 +50,27 @@ class _WaveViewState extends State<WaveView>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, constraints) => RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) => CustomPaint(
-              painter: WavePainter(
-                animationValue: _controller.value,
-                waveAmplitude: widget.waveAmplitude,
-                waveFrequency: widget.waveFrequency,
-                waveColor: widget.waveColor,
-              ),
-              size: Size(
-                constraints.maxWidth,
-                constraints.maxHeight,
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (_, constraints) => RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) => CustomPaint(
+                painter: WavePainter(
+                  animationValue: _controller.value,
+                  waveAmplitude: widget.waveAmplitude,
+                  waveFrequency: widget.waveFrequency,
+                  waveColor: widget.waveColor,
+                ),
+                size: Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                ),
               ),
             ),
-        ),
-      ));
+          ));
 }
 
 class WavePainter extends CustomPainter {
-
   WavePainter({
     required this.animationValue,
     required this.waveAmplitude,
@@ -115,8 +125,9 @@ class WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant WavePainter oldDelegate) => oldDelegate.animationValue != animationValue ||
-        oldDelegate.waveAmplitude != waveAmplitude ||
-        oldDelegate.waveFrequency != waveFrequency ||
-        oldDelegate.waveColor != waveColor;
+  bool shouldRepaint(covariant WavePainter oldDelegate) =>
+      oldDelegate.animationValue != animationValue ||
+      oldDelegate.waveAmplitude != waveAmplitude ||
+      oldDelegate.waveFrequency != waveFrequency ||
+      oldDelegate.waveColor != waveColor;
 }
