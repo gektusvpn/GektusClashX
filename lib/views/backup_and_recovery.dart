@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/dav_client.dart';
 import 'package:gektusclashx/enum/enum.dart';
@@ -7,12 +9,11 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/dialog.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/fade_box.dart';
 import 'package:gektusclashx/widgets/input.dart';
 import 'package:gektusclashx/widgets/list.dart';
 import 'package:gektusclashx/widgets/text.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 class BackupAndRecovery extends ConsumerWidget {
@@ -200,28 +201,32 @@ class BackupAndRecovery extends ConsumerWidget {
                   Text(appLocalizations.connectivity),
                   FutureBuilder<bool>(
                     future: client!.pingCompleter.future,
-                    builder: (_, snapshot) => Center(
-                      child: FadeThroughBox(
-                        child: snapshot.connectionState != ConnectionState.done
-                            ? const SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 1,
-                                ),
-                              )
-                            : Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: snapshot.data == true
-                                      ? Colors.green
-                                      : Colors.red,
-                                ),
-                                width: 12,
-                                height: 12,
-                              ),
-                      ),
-                    ),
+                    builder: (_, snapshot) {
+                      final reachable = snapshot.data ?? false;
+                      return Center(
+                        child: FadeThroughBox(
+                          child:
+                              snapshot.connectionState != ConnectionState.done
+                                  ? ExpressiveLoadingIndicator(
+                                      color: context.colorScheme.onSurface,
+                                      semanticsLabel: appLocalizations.checking,
+                                      placeholder: const SizedBox.shrink(),
+                                    )
+                                  : Icon(
+                                      reachable
+                                          ? Icons.check_circle_rounded
+                                          : Icons.error_rounded,
+                                      color: reachable
+                                          ? context.colorScheme.primary
+                                          : context.colorScheme.error,
+                                      semanticLabel: reachable
+                                          ? appLocalizations.webDavReachable
+                                          : appLocalizations.webDavUnreachable,
+                                      size: 16,
+                                    ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

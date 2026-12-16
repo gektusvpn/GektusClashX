@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
@@ -8,8 +10,6 @@ import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' hide context;
 
 @immutable
@@ -174,18 +174,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
               width: double.infinity,
               child: Builder(
                 builder: (context) => FilledButton.icon(
-                  icon: _isUpdatingAll
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          ),
-                        )
-                      : const Icon(Icons.sync),
+                  icon: const Icon(Icons.sync),
                   label: Text(AppLocalizations.of(context).updateAllGeoData),
                   onPressed:
                       (_isUpdatingAll || _individuallyUpdating.isNotEmpty)
@@ -327,13 +316,7 @@ class _GeoDataListItemState extends State<GeoDataListItem> {
                     return SizedBox(
                       height: height,
                       child: snapshot.data == null
-                          ? SizedBox(
-                              width: height,
-                              height: height,
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
+                          ? const SizedBox.shrink()
                           : Text(
                               snapshot.data!.desc,
                               style: context.textTheme.bodyMedium,
@@ -365,12 +348,16 @@ class _GeoDataListItemState extends State<GeoDataListItem> {
       title: Text(geoItem.label),
       subtitle: _buildSubtitle(),
       trailing: (_isUpdating || isThisFileUpdating)
-          ? const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-              ),
+          ? SizedBox.square(
+              dimension: 48,
+              child: Center(
+                  child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  semanticsLabel: geoItem.label,
+                  strokeWidth: 2,
+                ),
+              )),
             )
           : IconButton(
               icon: const Icon(Icons.sync),
