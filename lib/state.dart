@@ -7,6 +7,7 @@ import 'package:animations/animations.dart';
 import 'package:dio/dio.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:gektusclashx/clash/clash.dart';
+import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/common/theme.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
@@ -234,7 +235,8 @@ class GlobalState {
     groupsUpdateTimer = null;
   }
 
-  Future<bool> handleStart([UpdateTasks? tasks]) async {
+  Future<bool> handleStart(
+      {UpdateTasks? tasks, bool Function()? isCurrent}) async {
     final selected = config.currentProfile;
     bool stillSelected() =>
         config.currentProfileId == selected?.id &&
@@ -248,13 +250,25 @@ class GlobalState {
     )) {
       return false;
     }
-    final listenersStarted = await clashCore.startListener();
-    // Android confirms startup through the native VPN service. Desktop has
-    // no separate bring-up result and must honor the core's response.
-    if (!listenersStarted && service == null) {
-      startTime = null;
-      stopUpdateTasks();
-      return false;
+    if (system.isDesktop) {
+      final result = await startDesktopListeners(
+        start: clashCore.startDesktopListener,
+        isCurrent: () => stillSelected() && (isCurrent?.call() ?? true),
+        log: commonPrint.log,
+      );
+      if (result.status != ListenerStatus.ready) {
+        startTime = null;
+        stopUpdateTasks();
+        if (result.status != ListenerStatus.cancelled &&
+            stillSelected() &&
+            (isCurrent?.call() ?? true)) {
+          unawaited(appController.showDesktopStartFailure(result));
+        }
+        return false;
+      }
+    } else {
+      // Android confirms startup through VpnService.
+      await clashCore.startListener();
     }
     startTime ??= DateTime.now();
     final started = await service?.startVpn();

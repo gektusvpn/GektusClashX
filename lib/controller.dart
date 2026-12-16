@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/clash.dart';
+import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/common/archive.dart';
 import 'package:gektusclashx/common/proxies_style.dart';
 import 'package:gektusclashx/enum/enum.dart';
@@ -40,6 +41,8 @@ const _androidAutoCheckUpdateDefaultKey =
     'androidAutoCheckUpdateDefaultInitializedV2';
 const _desktopAutoCheckUpdateDefaultKey =
     'desktopAutoCheckUpdateDefaultInitializedV1';
+
+class _CoreUnavailable implements Exception {}
 
 class _ProfileCompatibilityCheckSuperseded implements Exception {
   const _ProfileCompatibilityCheckSuperseded();
@@ -229,6 +232,36 @@ class AppController {
     );
   }
 
+  Future<void> showDesktopStartFailure(ListenerResult result,
+      {bool connectOnRetry = true}) async {
+    final epoch = _statusEpoch;
+    final message = switch (result.status) {
+      ListenerStatus.port => appLocalizations.vpnStartPort(result.port!),
+      ListenerStatus.tun => appLocalizations.vpnStartTun,
+      ListenerStatus.config => appLocalizations.vpnStartConfig,
+      _ => appLocalizations.vpnStartUnavailable,
+    };
+    final retry = await globalState.showMessage(
+      title: connectOnRetry
+          ? appLocalizations.vpnStartFailed
+          : appLocalizations.restartCore,
+      message: TextSpan(text: message),
+      confirmText: appLocalizations.retry,
+    );
+    if (retry != true || epoch != _statusEpoch || globalState.isStart) return;
+    try {
+      if (result.status == ListenerStatus.unavailable) {
+        await restartCore();
+      } else if (result.status == ListenerStatus.config) {
+        await applyProfile(silence: true);
+      }
+      if (connectOnRetry && epoch == _statusEpoch) await updateStatus(true);
+    } catch (error) {
+      commonPrint.log('VPN retry failed: ${error.runtimeType}');
+      globalState.showNotifier(message);
+    }
+  }
+
   Future<void> restartCore() =>
       _restartCore(restore: () => applyProfile(silence: true));
 
@@ -255,7 +288,12 @@ class AppController {
     }
     if (_ref.read(runTimeProvider.notifier).isStart) {
       try {
-        final started = await globalState.handleStart();
+        final epoch = _statusEpoch;
+        final started = await globalState.handleStart(
+          isCurrent: () =>
+              epoch == _statusEpoch &&
+              _ref.read(runTimeProvider.notifier).isStart,
+        );
         if (!started && system.isDesktop) await _updateStatus(false);
       } on CoreCompatibilityException catch (error) {
         await _updateStatus(false);
@@ -334,7 +372,9 @@ class AppController {
       }
     }
     if (expectedEpoch != null && expectedEpoch != _statusEpoch) return;
-    await StatusBarManager.updateIcon(isConnected: isStart);
+    if (!isStart || !system.isDesktop) {
+      await StatusBarManager.updateIcon(isConnected: isStart);
+    }
 
     if (isStart) {
       // Drop the previous exit-IP immediately so the panel shows "determining" right
@@ -342,9 +382,10 @@ class AppController {
       detectionState.markChecking();
       // Initialize foreground notification cache before starting
       initForegroundCache();
-      final started = await globalState.handleStart([
-        updateTraffic,
-      ]);
+      final started = await globalState.handleStart(
+        tasks: [updateTraffic],
+        isCurrent: () => expectedEpoch == null || expectedEpoch == _statusEpoch,
+      );
       if (!started) {
         // Bring-up failed (VPN consent denied / establish failed): undo the
         // optimistic "connected" UI instead of leaving a ticking-but-dead state
@@ -354,6 +395,9 @@ class AppController {
         _ref.read(runTimeProvider.notifier).value = null;
         addCheckIpNumDebounce();
         return;
+      }
+      if (system.isDesktop) {
+        await StatusBarManager.updateIcon(isConnected: true);
       }
       startRunTimeTimer();
       if (freshAndroidStart) {
@@ -2135,10 +2179,15 @@ class AppController {
     final isInit =
         await startupStage('core.attach', () async => clashCore.isInit);
     if (!isInit) {
-      await clashCore.init();
-      await clashCore.setState(
-        globalState.getCoreState(),
-      );
+      final initialized = await startupStage('core.initialize', clashCore.init);
+      if (!initialized && system.isDesktop) {
+        throw _CoreUnavailable();
+      }
+      final ready = await startupStage(
+          'core.state', () => clashCore.setState(globalState.getCoreState()));
+      if (!ready && system.isDesktop) {
+        throw _CoreUnavailable();
+      }
     }
     // Re-assert the log subscription on every attach. startLog() lives inside
     // clashCore.init(), which is skipped above when the core is already
@@ -2311,8 +2360,12 @@ class AppController {
     // Desktop only (clashService is null on Android): on an unexpected core-process
     // death, respawn it AND re-init/re-apply (and re-start the tunnel if it was up).
     clashService?.onCoreCrash = (_) => restartCore();
+    var coreUnavailable = false;
     try {
       await startupStage('core.init', _initCore);
+    } on _CoreUnavailable {
+      coreUnavailable = true;
+      commonPrint.log('No core acknowledgement during startup');
     } catch (e) {
       if (Platform.isWindows) {
         windowsStartupError.value =
@@ -2332,8 +2385,10 @@ class AppController {
         unawaited(_showCoreCompatibilityNotice(error, background: true));
       }
     }
-    await _recoverSelectedSubscription();
-    await startupStage('status.init', _initStatus);
+    if (!coreUnavailable) {
+      await _recoverSelectedSubscription();
+      await startupStage('status.init', _initStatus);
+    }
     autoLaunch?.updateStatus(
       _ref.read(appSettingProvider).autoLaunch,
     );
@@ -2348,6 +2403,12 @@ class AppController {
     }
     await _handlePreference();
     _ref.read(initProvider.notifier).value = true;
+    if (coreUnavailable) {
+      unawaited(showDesktopStartFailure(
+        (status: ListenerStatus.unavailable, port: null),
+        connectOnRetry: _ref.read(appSettingProvider).autoRun,
+      ));
+    }
   }
 
   Future<void> _initStatus() async {

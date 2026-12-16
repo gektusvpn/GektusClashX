@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/clash/clash.dart';
+import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/controller.dart';
@@ -41,6 +42,23 @@ class _Controller extends AppController {
   Future<AuthorizeCode> authorizeCore() async {
     prompts++;
     return authorization;
+  }
+}
+
+class _RetryController extends _Controller {
+  _RetryController(super.context, super.ref);
+
+  int restarts = 0;
+  int starts = 0;
+
+  @override
+  Future<void> restartCore() async {
+    restarts++;
+  }
+
+  @override
+  Future<void> updateStatus(bool isStart, {bool startup = false}) async {
+    if (isStart) starts++;
   }
 }
 
@@ -140,6 +158,7 @@ Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core) async {
   late WidgetRef ref;
   await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
+    navigatorKey: globalState.navigatorKey,
     localizationsDelegates: const [AppLocalizations.delegate],
     home: Consumer(builder: (context, widgetRef, _) {
       ref = widgetRef;
@@ -180,6 +199,33 @@ void main() {
     await fileLogger.dispose();
     PathProviderPlatform.instance = originalPaths;
     await root.delete(recursive: true);
+  });
+
+  testWidgets(
+      'desktop retry dialog respects cancellation and the requested VPN state',
+      (tester) async {
+    final (_, ref) = await _mount(tester, _Core());
+    final controller =
+        _RetryController(tester.element(find.byType(Scaffold)), ref);
+    final dialog = controller
+        .showDesktopStartFailure((status: ListenerStatus.port, port: 17890));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('17890', findRichText: true), findsWidgets);
+    await tester.tap(find.text(appLocalizations.cancel));
+    await tester.pumpAndSettle();
+    await dialog;
+    expect(controller.starts, 0);
+    expect(controller.restarts, 0);
+
+    final retry = controller.showDesktopStartFailure(
+        (status: ListenerStatus.unavailable, port: null),
+        connectOnRetry: false);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(appLocalizations.retry));
+    await tester.pumpAndSettle();
+    await retry;
+    expect(controller.restarts, 1);
+    expect(controller.starts, 0);
   });
 
   testWidgets(
