@@ -41,11 +41,29 @@ class BaseNavigator {
 const appPageTransitionsTheme = PageTransitionsTheme(
   builders: <TargetPlatform, PageTransitionsBuilder>{
     TargetPlatform.android: PredictiveBackFullscreenPageTransitionsBuilder(),
-    TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-    TargetPlatform.linux: ZoomPageTransitionsBuilder(),
-    TargetPlatform.macOS: ZoomPageTransitionsBuilder(),
+    TargetPlatform.windows: _DesktopTransitions(),
+    TargetPlatform.linux: _DesktopTransitions(),
+    TargetPlatform.macOS: _DesktopTransitions(),
   },
 );
+
+class _DesktopTransitions extends ZoomPageTransitionsBuilder {
+  const _DesktopTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+      PageRoute<T> route,
+      BuildContext context,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      Widget child) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    return super
+        .buildTransitions(route, context, animation, secondaryAnimation, child);
+  }
+}
 
 /// Wide layouts use the same themed page transitions as mobile layouts.
 class CommonDesktopRoute<T> extends CommonRoute<T> {

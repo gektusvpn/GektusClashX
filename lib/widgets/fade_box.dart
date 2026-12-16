@@ -1,6 +1,6 @@
 import 'package:animations/animations.dart';
-import 'package:gektusclashx/common/common.dart';
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/common/common.dart';
 
 class FadeBox extends StatelessWidget {
   const FadeBox({
@@ -46,12 +46,14 @@ class FadeThroughBox extends StatelessWidget {
             Container(
           margin: margin,
           alignment: alignment ?? Alignment.centerLeft,
-          child: FadeThroughTransition(
-            animation: animation,
-            fillColor: Colors.transparent,
-            secondaryAnimation: secondaryAnimation,
-            child: child,
-          ),
+          child: MediaQuery.disableAnimationsOf(context)
+              ? FadeTransition(opacity: animation, child: child)
+              : FadeThroughTransition(
+                  animation: animation,
+                  fillColor: Colors.transparent,
+                  secondaryAnimation: secondaryAnimation,
+                  child: child,
+                ),
         ),
         child: child,
       );
@@ -72,10 +74,12 @@ class FadeScaleBox extends StatelessWidget {
         ) =>
             Container(
           alignment: Alignment.bottomRight,
-          child: FadeScaleTransition(
-            animation: animation,
-            child: child,
-          ),
+          child: MediaQuery.disableAnimationsOf(context)
+              ? FadeTransition(opacity: animation, child: child)
+              : FadeScaleTransition(
+                  animation: animation,
+                  child: child,
+                ),
         ),
         duration: const Duration(milliseconds: 300),
         child: child,
@@ -153,9 +157,11 @@ class FadeScaleEnterTransition extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FadeTransition(
         opacity: _fadeInTransition.animate(animation),
-        child: ScaleTransition(
-          scale: _scaleInTransition.animate(animation),
-          child: child,
-        ),
+        child: MediaQuery.disableAnimationsOf(context)
+            ? child
+            : ScaleTransition(
+                scale: _scaleInTransition.animate(animation),
+                child: child,
+              ),
       );
 }

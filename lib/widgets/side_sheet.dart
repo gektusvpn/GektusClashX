@@ -1,8 +1,8 @@
 import 'dart:ui';
 
-import 'package:gektusclashx/common/color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:gektusclashx/common/color.dart';
 
 const Duration _bottomSheetEnterDuration = Duration(milliseconds: 300);
 const Duration _bottomSheetExitDuration = Duration(milliseconds: 200);
@@ -367,6 +367,7 @@ class _ModalSideSheetState<T> extends State<_ModalSideSheet<T>> {
         showDragHandle: widget.showDragHandle,
       ),
       builder: (context, child) {
+        final reduced = MediaQuery.disableAnimationsOf(context);
         final animationValue = animationCurve.transform(
           widget.route.animation!.value,
         );
@@ -382,11 +383,13 @@ class _ModalSideSheetState<T> extends State<_ModalSideSheet<T>> {
                   _getNewClipDetails(size),
                 );
               },
-              animationValue: animationValue,
+              animationValue: reduced ? 1 : animationValue,
               isScrollControlled: widget.isScrollControlled,
               scrollControlDisabledMaxHeightRatio:
                   widget.scrollControlDisabledMaxHeightRatio,
-              child: child,
+              child: reduced
+                  ? Opacity(opacity: animationValue, child: child)
+                  : child,
             ),
           ),
         );

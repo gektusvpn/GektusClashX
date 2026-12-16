@@ -26,8 +26,14 @@ void revealTVFocus(BuildContext context, {double alignment = 0.5}) {
                 ? end
                 : position.pixels;
     if ((offset - position.pixels).abs() < 1) return;
+    final targetOffset =
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(targetOffset);
+      return;
+    }
     unawaited(position.animateTo(
-      offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      targetOffset,
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
     ));

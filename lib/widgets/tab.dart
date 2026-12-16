@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:math';
 
@@ -45,6 +46,14 @@ final SpringSimulation _kThumbSpringAnimationSimulation = SpringSimulation(
   1,
   0,
 );
+
+void _moveThumb(BuildContext context, AnimationController controller) {
+  if (MediaQuery.disableAnimationsOf(context)) {
+    controller.value = 1;
+  } else {
+    unawaited(controller.animateWith(_kThumbSpringAnimationSimulation));
+  }
+}
 
 const Duration _kSpringAnimationDuration = Duration(milliseconds: 412);
 
@@ -129,7 +138,7 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
   void didUpdateWidget(CommonTabBar<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!isThumbDragging && highlighted != widget.groupValue) {
-      thumbController.animateWith(_kThumbSpringAnimationSimulation);
+      _moveThumb(context, thumbController);
       thumbAnimatable = null;
       highlighted = widget.groupValue;
     }
@@ -154,8 +163,7 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
       (_startedOnSelectedSegment ?? false) && !_startedOnDisabledSegment;
 
   T segmentForXPosition(double dx) {
-    final currentContext =
-        segmentedControlRenderWidgetKey.currentContext!;
+    final currentContext = segmentedControlRenderWidgetKey.currentContext!;
     final renderBox =
         currentContext.findRenderObject()! as _RenderSegmentedControl<T>;
 
@@ -180,10 +188,9 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
     final size = renderBox.size;
     final offCenter =
         details.localPosition - Offset(size.width / 2, size.height / 2);
-    final l2 =
-        math.pow(math.max(0.0, offCenter.dx.abs() - size.width / 2), 2) +
-                math.pow(math.max(0.0, offCenter.dy.abs() - size.height / 2), 2)
-            as double;
+    final l2 = math.pow(math.max(0.0, offCenter.dx.abs() - size.width / 2), 2) +
+            math.pow(math.max(0.0, offCenter.dy.abs() - size.height / 2), 2)
+        as double;
     return l2 > _kTouchYDistanceThreshold;
   }
 
@@ -193,7 +200,7 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
           begin: thumbScaleAnimation.value,
           end: isExpanding ? 1 : _kMinThumbScale),
     );
-    thumbScaleController.animateWith(_kThumbSpringAnimationSimulation);
+    _moveThumb(context, thumbScaleController);
   }
 
   void onHighlightChangedByGesture(T newValue) {
@@ -204,7 +211,7 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
     setState(() {
       highlighted = newValue;
     });
-    thumbController.animateWith(_kThumbSpringAnimationSimulation);
+    _moveThumb(context, thumbController);
     thumbAnimatable = null;
   }
 
@@ -382,14 +389,14 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
         child: AnimatedBuilder(
           animation: thumbScaleAnimation,
           builder: (context, child) => _CommonTabBarRenderWidget<T>(
-              proportionalWidth: widget.proportionalWidth,
-              key: segmentedControlRenderWidgetKey,
-              highlightedIndex: highlightedIndex,
-              thumbColor: widget.thumbColor,
-              thumbScale: thumbScaleAnimation.value,
-              state: this,
-              children: children,
-            ),
+            proportionalWidth: widget.proportionalWidth,
+            key: segmentedControlRenderWidgetKey,
+            highlightedIndex: highlightedIndex,
+            thumbColor: widget.thumbColor,
+            thumbScale: thumbScaleAnimation.value,
+            state: this,
+            children: children,
+          ),
         ),
       ),
     );
@@ -455,8 +462,7 @@ class _SegmentState<T> extends State<_Segment<T>>
           end: widget.shouldScaleContent ? _kMinThumbScale : 1.0,
         ),
       );
-      highlightPressScaleController
-          .animateWith(_kThumbSpringAnimationSimulation);
+      _moveThumb(context, highlightPressScaleController);
     }
   }
 
@@ -563,9 +569,9 @@ class _SegmentSeparatorState extends State<_SegmentSeparator>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-      animation: separatorOpacityController,
-      child: const SizedBox(width: _kSeparatorWidth),
-      builder: (context, child) => Padding(
+        animation: separatorOpacityController,
+        child: const SizedBox(width: _kSeparatorWidth),
+        builder: (context, child) => Padding(
           padding: _kSeparatorInset,
           child: DecoratedBox(
             decoration: const BoxDecoration(
@@ -574,7 +580,7 @@ class _SegmentSeparatorState extends State<_SegmentSeparator>
             child: child,
           ),
         ),
-    );
+      );
 }
 
 class _CommonTabBarRenderWidget<T extends Object>
@@ -596,13 +602,14 @@ class _CommonTabBarRenderWidget<T extends Object>
   final _CommonTabBarState<T> state;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSegmentedControl<T>(
-      highlightedIndex: highlightedIndex,
-      thumbColor: thumbColor,
-      thumbScale: thumbScale,
-      proportionalWidth: proportionalWidth,
-      state: state,
-    );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSegmentedControl<T>(
+        highlightedIndex: highlightedIndex,
+        thumbColor: thumbColor,
+        thumbScale: thumbScale,
+        proportionalWidth: proportionalWidth,
+        state: state,
+      );
 
   @override
   void updateRenderObject(
@@ -798,7 +805,8 @@ class _RenderSegmentedControl<T extends Object> extends RenderBox
   }
 
   @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) => defaultComputeDistanceToHighestActualBaseline(baseline);
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      defaultComputeDistanceToHighestActualBaseline(baseline);
 
   @override
   void setupParentData(RenderBox child) {
@@ -820,8 +828,7 @@ class _RenderSegmentedControl<T extends Object> extends RenderBox
 
   double _getMaxChildWidth(BoxConstraints constraints) {
     final childCount = this.childCount ~/ 2 + 1;
-    var childWidth =
-        (constraints.minWidth - totalSeparatorWidth) / childCount;
+    var childWidth = (constraints.minWidth - totalSeparatorWidth) / childCount;
     var child = firstChild;
     while (child != null) {
       childWidth = math.max(
@@ -877,8 +884,7 @@ class _RenderSegmentedControl<T extends Object> extends RenderBox
   double? computeDryBaseline(
       covariant BoxConstraints constraints, TextBaseline baseline) {
     final segmentWidths = _getChildWidths(constraints);
-    final childHeight =
-        _getMaxChildHeight(constraints, constraints.maxWidth);
+    final childHeight = _getMaxChildHeight(constraints, constraints.maxWidth);
 
     var index = 0;
     var baselineOffset = BaselineOffset.noBaseline;
@@ -899,7 +905,8 @@ class _RenderSegmentedControl<T extends Object> extends RenderBox
   }
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) => _computeOverallSize(constraints);
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _computeOverallSize(constraints);
 
   @override
   void performLayout() {

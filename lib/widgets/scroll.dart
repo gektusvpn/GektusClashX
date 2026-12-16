@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:flutter/material.dart';
 
 class CommonScrollBar extends StatelessWidget {
   const CommonScrollBar({
@@ -66,13 +68,16 @@ class _ScrollToEndBoxState<T> extends State<ScrollToEndBox<T>> {
 
   void _handleTryToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.controller.hasClients) return;
       final offset = globalState.cacheScrollPosition[widget.tag] ?? -1;
       if (offset < 0) {
-        widget.controller.animateTo(
-          duration: kThemeAnimationDuration,
-          widget.controller.position.maxScrollExtent,
-          curve: Curves.easeOut,
-        );
+        final end = widget.controller.position.maxScrollExtent;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          widget.controller.jumpTo(end);
+        } else {
+          unawaited(widget.controller.animateTo(end,
+              duration: kThemeAnimationDuration, curve: Curves.easeOut));
+        }
       }
     });
   }
