@@ -1,13 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/core.dart';
 import 'package:gektusclashx/providers/app.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-typedef UpdatingMap = Map<String, bool>;
 
 class ProvidersView extends ConsumerStatefulWidget {
   const ProvidersView({
@@ -43,7 +42,7 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
     await Future.wait(updateProviders);
     globalState.appController.updateGroupsDebounce();
     if (messages.isNotEmpty) {
-      globalState.showMessage(
+      await globalState.showMessage(
         title: appLocalizations.tip,
         message: TextSpan(
           children: [
@@ -73,18 +72,24 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
         );
     final proxySection = generateSection(
       title: appLocalizations.proxyProviders,
+      separated: false,
       items: proxyProviders,
     );
     final ruleSection = generateSection(
       title: appLocalizations.ruleProviders,
+      separated: false,
       items: ruleProviders,
     );
     return CommonScaffold(
+      disableBackground: true,
       actions: [
-        IconButton(
-          onPressed: _updateProviders,
+        CommonHeaderIconButton(
+          tooltip: appLocalizations.updateAllProviders,
+          onPressed: providers.isEmpty || providers.any((e) => e.isUpdating)
+              ? null
+              : _updateProviders,
           icon: const Icon(
-            Icons.sync,
+            Icons.sync_rounded,
           ),
         )
       ],
@@ -137,59 +142,42 @@ class ProviderItem extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListItem(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 4,
-        ),
-        title: Text(provider.name),
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final sync = '${appLocalizations.sync} · ${provider.name}';
+    const icon = Icon(Icons.sync_rounded);
+    return Card.filled(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      color: colors.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: EmojiText(provider.name,
+            style: context.textTheme.titleMedium
+                ?.copyWith(color: colors.onSurface)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(
-              height: 4,
-            ),
-            Text(
-              _buildProviderDesc(),
-            ),
-            const SizedBox(
-              height: 4,
-            ),
-            if (provider.subscriptionInfo != null)
-              SubscriptionInfoView(
-                subscriptionInfo: provider.subscriptionInfo,
-              ),
-            const SizedBox(
-              height: 8,
-            ),
-            Wrap(
-              runSpacing: 6,
-              spacing: 12,
-              children: [
-                if (provider.vehicleType == "HTTP")
-                  CommonChip(
-                    avatar: const Icon(Icons.sync),
-                    label: appLocalizations.sync,
-                    onPressed: _handleUpdateProvider,
-                  ),
-              ],
-            ),
-            const SizedBox(
-              height: 4,
-            ),
+            Text(_buildProviderDesc()),
+            if (provider.subscriptionInfo != null) ...[
+              const SizedBox(height: 4),
+              SubscriptionInfoView(subscriptionInfo: provider.subscriptionInfo),
+            ],
           ],
         ),
-        trailing: SizedBox(
-          height: 48,
-          width: 48,
-          child: FadeThroughBox(
-            child: provider.isUpdating
-                ? const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: CircularProgressIndicator(),
-                  )
-                : const SizedBox(),
-          ),
-        ),
-      );
+        trailing: provider.isUpdating
+            ? SizedBox.square(
+                dimension: 48,
+                child: Center(
+                    child: ExpressiveLoadingIndicator(
+                        color: colors.primary,
+                        semanticsLabel: sync,
+                        placeholder: icon)))
+            : provider.vehicleType == 'HTTP'
+                ? IconButton.filledTonal(
+                    tooltip: sync, onPressed: _handleUpdateProvider, icon: icon)
+                : null,
+      ),
+    );
+  }
 }
