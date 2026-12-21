@@ -202,20 +202,7 @@ Future<void> _handleStart() async {
 
 String _buildNotificationTitle(Profile? profile) {
   if (profile == null) return 'GektusClashX';
-  final profileName = profile.label ?? profile.id;
-
-  var serviceName = '';
-  final svc = profile.providerHeaders['gektusclashx-servicename'];
-  if (svc != null && svc.isNotEmpty) {
-    try {
-      final normalized = base64.normalize(svc);
-      serviceName = utf8.decode(base64.decode(normalized)).trim();
-    } catch (_) {
-      serviceName = svc.trim();
-    }
-  }
-
-  return serviceName.isNotEmpty ? serviceName : profileName;
+  return profile.serviceName ?? profile.label ?? profile.id;
 }
 
 Future<void> _handleStop() async {

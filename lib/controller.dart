@@ -221,25 +221,9 @@ class AppController {
     final profile = globalState.config.currentProfile;
     if (profile == null) return;
 
-    final profileName = profile.label ?? profile.id;
-
-    // Decode service name from header
-    String serviceName = "";
-    final svc = profile.providerHeaders['gektusclashx-servicename'];
-    if (svc != null && svc.isNotEmpty) {
-      try {
-        final normalized = base64.normalize(svc);
-        serviceName = utf8.decode(base64.decode(normalized)).trim();
-      } catch (_) {
-        serviceName = svc.trim();
-      }
-    }
-
-    commonPrint.log(
-        '[initForegroundCache] profileName="$profileName" serviceName="$serviceName"');
     vpn?.updateProfileInfo(
-      profileName: profileName,
-      serviceName: serviceName,
+      profileName: profile.label ?? profile.id,
+      serviceName: profile.serviceName ?? '',
     );
   }
 

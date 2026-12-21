@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:gektusclashx/common/app_localizations.dart';
@@ -17,6 +16,19 @@ class SubscriptionNotificationService {
   /// 3 = 3 days left, 2 = 2 days left, 1 = 1 day left, 0 = expires today
   /// -1 is special: means subscription has expired
   static const List<int> notificationDays = [3, 2, 1, 0, -1];
+
+  static ({String url, bool renew})? actionFor(Profile profile) {
+    final plan = profile.subscriptionHeaders.buyPlanUrl;
+    final uri = plan == null ? null : Uri.tryParse(plan);
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty) {
+      return (url: plan!, renew: true);
+    }
+    final support = profile.providerHeaders['support-url']?.trim();
+    if (support == null || support.isEmpty) return null;
+    return (url: support, renew: false);
+  }
 
   /// Check subscription and show notification if needed
   static Future<void> checkAndNotify(Profile profile) async {
@@ -97,21 +109,8 @@ class SubscriptionNotificationService {
       return;
     }
 
-    // Get support URL for "Renew" button (optional)
-    final supportUrl = profile.providerHeaders['support-url'] ?? '';
-    commonPrint.log('[SubscriptionNotification] supportUrl: $supportUrl');
-
-    // Get title from gektusclashx-servicename header or fallback to profile label
-    String title = profile.label ?? profile.id;
-    final svc = profile.providerHeaders['gektusclashx-servicename'];
-    if (svc != null && svc.isNotEmpty) {
-      try {
-        final normalized = base64.normalize(svc);
-        title = utf8.decode(base64.decode(normalized)).trim();
-      } catch (_) {
-        title = svc.trim();
-      }
-    }
+    final action = actionFor(profile);
+    final title = profile.serviceName ?? profile.label ?? profile.id;
 
     final String message;
     if (notificationThreshold < 0) {
@@ -122,18 +121,21 @@ class SubscriptionNotificationService {
       message = appLocalizations
           .subscriptionExpiresInDays(notificationThreshold.toString());
     }
-    final actionLabel = appLocalizations.renew;
+    final actionLabel = action == null
+        ? ''
+        : action.renew
+            ? appLocalizations.renew
+            : appLocalizations.support;
 
     commonPrint.log(
         '[SubscriptionNotification] Calling vpn?.showSubscriptionNotification...');
     commonPrint.log('[SubscriptionNotification] vpn is null: ${vpn == null}');
 
-    // Show notification (action button only if supportUrl is available)
     await vpn?.showSubscriptionNotification(
       title: title,
       message: message,
-      actionLabel: supportUrl.isNotEmpty ? actionLabel : '',
-      actionUrl: supportUrl,
+      actionLabel: actionLabel,
+      actionUrl: action?.url ?? '',
     );
 
     commonPrint.log(
