@@ -897,9 +897,14 @@ class _SubscriptionCard extends ConsumerWidget {
     final limitStyle =
         textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant);
 
+    // Count the padded tap target towards the space around the visible row.
+    final tapInset =
+        isAndroidTV ? 0.0 : (kMinInteractiveDimension - _smallButtonHeight) / 2;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(isAndroidTV ? 20 : 16),
+      padding: isAndroidTV
+          ? const EdgeInsets.all(20)
+          : EdgeInsets.fromLTRB(16, 16, 16, 16 - tapInset),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         color: colorScheme.surfaceContainerHigh,
@@ -942,43 +947,41 @@ class _SubscriptionCard extends ConsumerWidget {
             return Column(
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 26),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  constraints: const BoxConstraints(
+                      minHeight: 26, minWidth: double.infinity),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          appLocalizations.subscription,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w400,
-                          ),
+                      Text(
+                        appLocalizations.subscription,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: trailingWidth),
-                        child: Container(
-                          padding: isExpired || isEndingSoon
-                              ? const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 3)
-                              : null,
-                          decoration: isExpired || isEndingSoon
-                              ? ShapeDecoration(
-                                  shape: const StadiumBorder(),
-                                  color: Color.alphaBlend(
-                                    statusColor.withValues(alpha: 0.08),
-                                    colorScheme.surfaceContainerHigh,
-                                  ),
-                                )
-                              : null,
-                          child: Text(
-                            expirationText,
-                            textAlign: TextAlign.end,
-                            style: textTheme.labelLarge?.copyWith(
-                              color: statusColor,
-                              fontWeight: FontWeight.w500,
-                            ),
+                      Container(
+                        padding: isExpired || isEndingSoon
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 3)
+                            : null,
+                        decoration: isExpired || isEndingSoon
+                            ? ShapeDecoration(
+                                shape: const StadiumBorder(),
+                                color: Color.alphaBlend(
+                                  statusColor.withValues(alpha: 0.08),
+                                  colorScheme.surfaceContainerHigh,
+                                ),
+                              )
+                            : null,
+                        child: Text(
+                          expirationText,
+                          textAlign: TextAlign.end,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: statusColor,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -1041,6 +1044,14 @@ class _SubscriptionCard extends ConsumerWidget {
               backgroundColor: colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(3),
             ),
+            if (isTrafficExhausted) ...[
+              const SizedBox(height: 8),
+              Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(appLocalizations.trafficExhausted,
+                      style: textTheme.labelLarge
+                          ?.copyWith(color: colorScheme.error))),
+            ],
             if (refillText != null) ...[
               const SizedBox(height: 8),
               Align(
@@ -1054,7 +1065,7 @@ class _SubscriptionCard extends ConsumerWidget {
               ),
             ],
           ],
-          SizedBox(height: refillText == null ? 20 : 16),
+          SizedBox(height: (refillText == null ? 20 : 16) - tapInset),
           LayoutBuilder(
             builder: (context, constraints) {
               final scaler = MediaQuery.textScalerOf(context);
@@ -1076,7 +1087,7 @@ class _SubscriptionCard extends ConsumerWidget {
 
               final gap = isAndroidTV ? 8.0 : 4.0;
               final available = constraints.maxWidth -
-                  (isAndroidTV ? 0 : _smallButtonHeight + gap);
+                  (isAndroidTV ? 0 : kMinInteractiveDimension + gap);
               final buttonWidth = hasAction ? (available - gap) / 2 : available;
               final stacked =
                   actionWidth(updateLabel, ExpressiveLoadingIndicator.size) >
@@ -1084,63 +1095,83 @@ class _SubscriptionCard extends ConsumerWidget {
                       (hasAction &&
                           actionWidth(actionLabel, _smallButtonIconSize) >
                               buttonWidth);
-              final regularHeight = isAndroidTV ? 48.0 : _smallButtonHeight;
+
               final textStyle = labelStyle!;
               final lineHeight =
                   scaler.scale(textStyle.fontSize!) * (textStyle.height ?? 1.4);
-              final stackHeight = math.max(48.0, lineHeight + 16);
-              final groupOuterRadius = Radius.circular(regularHeight / 2);
-              const joinedRadius = Radius.circular(8);
+              final minHeight = isAndroidTV
+                  ? kMinInteractiveDimension
+                  : math.max(_smallButtonHeight, lineHeight + 8);
+              final direction = Directionality.of(context);
+              final reduceMotion = MediaQuery.disableAnimationsOf(context);
+              BorderRadius radius(ConnectedButtonPosition position,
+                      {bool pressed = false}) =>
+                  position.radius(direction,
+                      outer: minHeight / 2,
+                      inner: pressed && !reduceMotion
+                          ? ConnectedButtonPosition.pressedRadius
+                          : ConnectedButtonPosition.restRadius);
+              ButtonStyle actionStyle(ConnectedButtonPosition position,
+                      {bool primary = false}) =>
+                  FilledButton.styleFrom(
+                    foregroundColor:
+                        primary ? null : colorScheme.onSurfaceVariant,
+                    backgroundColor:
+                        primary ? null : colorScheme.surfaceContainerHighest,
+                    enabledMouseCursor:
+                        isWide ? SystemMouseCursors.click : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size(0, minHeight),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
+                    textStyle: labelStyle,
+                  ).copyWith(
+                      shape: WidgetStateProperty.resolveWith((states) =>
+                          RoundedRectangleBorder(
+                              borderRadius: radius(position,
+                                  pressed:
+                                      states.contains(WidgetState.pressed)))));
 
+              final shareLabel = system.isDesktop
+                  ? appLocalizations.copyLink
+                  : appLocalizations.share;
               Widget shareButton() => Builder(
                     builder: (buttonContext) => Tooltip(
-                      message: appLocalizations.share,
+                      message: shareLabel,
+                      excludeFromSemantics: true,
                       child: SizedBox(
-                        width: stacked ? 48 : _smallButtonHeight,
+                        width: kMinInteractiveDimension,
                         child: FilledButton(
-                          style: _groupButtonStyle(
-                            context,
-                            BorderRadiusDirectional.horizontal(
-                              start: groupOuterRadius,
-                              end: joinedRadius,
-                            ).resolve(Directionality.of(context)),
-                          ).copyWith(
-                            minimumSize: WidgetStatePropertyAll(
-                              stacked ? Size(48, stackHeight) : Size.zero,
-                            ),
+                          style: actionStyle(ConnectedButtonPosition.leading)
+                              .copyWith(
                             padding:
                                 const WidgetStatePropertyAll(EdgeInsets.zero),
                           ),
                           onPressed: (shareUrl?.trim().isNotEmpty ?? false)
                               ? () => unawaited(_share(buttonContext))
                               : null,
-                          child: const Icon(Icons.share_rounded,
+                          child: Icon(Icons.share_rounded,
+                              semanticLabel: shareLabel,
                               size: _smallButtonIconSize),
                         ),
                       ),
                     ),
                   );
 
-              final updateRadius = isAndroidTV
-                  ? BorderRadius.circular(24)
-                  : BorderRadiusDirectional.horizontal(
-                      start: joinedRadius,
-                      end: hasAction && !stacked
-                          ? joinedRadius
-                          : groupOuterRadius,
-                    ).resolve(Directionality.of(context));
+              final updatePosition = isAndroidTV
+                  ? ConnectedButtonPosition.single
+                  : hasAction && !stacked
+                      ? ConnectedButtonPosition.middle
+                      : ConnectedButtonPosition.trailing;
               final loadingForeground = colorScheme.onSurface;
               const refreshIcon =
                   Icon(Icons.refresh_rounded, size: _smallButtonIconSize);
               final update = TVFocusEffect(
                 enabled: isAndroidTV,
-                borderRadius: updateRadius,
+                borderRadius: radius(updatePosition),
                 scrollAlignment: 0.5,
                 child: FilledButton.icon(
-                  style: _groupButtonStyle(context, updateRadius).copyWith(
-                    minimumSize: stacked
-                        ? WidgetStatePropertyAll(Size(0, stackHeight))
-                        : null,
+                  style: actionStyle(updatePosition).copyWith(
                     backgroundColor: isUpdating
                         ? WidgetStatePropertyAll(
                             colorScheme.surfaceContainerHighest)
@@ -1169,18 +1200,10 @@ class _SubscriptionCard extends ConsumerWidget {
               );
 
               Widget renewalButton() {
-                final radius = isAndroidTV || stacked
-                    ? BorderRadius.circular(24)
-                    : BorderRadiusDirectional.horizontal(
-                        start: joinedRadius,
-                        end: groupOuterRadius,
-                      ).resolve(Directionality.of(context));
-                final style = FilledButton.styleFrom(
-                  enabledMouseCursor: isWide ? SystemMouseCursors.click : null,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: stacked ? Size(0, stackHeight) : null,
-                  textStyle: labelStyle,
-                ).copyWith(shape: _buttonShape(context, radius));
+                final position = isAndroidTV || stacked
+                    ? ConnectedButtonPosition.single
+                    : ConnectedButtonPosition.trailing;
+                final style = actionStyle(position, primary: true);
                 void open() => unawaited(globalState.openUrl(actionUrl!));
                 final label = Text(
                   actionLabel,
@@ -1191,7 +1214,7 @@ class _SubscriptionCard extends ConsumerWidget {
                 );
                 return TVFocusEffect(
                   enabled: isAndroidTV,
-                  borderRadius: radius,
+                  borderRadius: radius(position),
                   scrollAlignment: 0.5,
                   child: emphasizeAction
                       ? FilledButton.icon(
@@ -1208,9 +1231,6 @@ class _SubscriptionCard extends ConsumerWidget {
               }
 
               final row = Row(
-                crossAxisAlignment: stacked
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.stretch,
                 children: [
                   if (!isAndroidTV) ...[shareButton(), SizedBox(width: gap)],
                   Expanded(
@@ -1233,40 +1253,12 @@ class _SubscriptionCard extends ConsumerWidget {
                         ],
                       ],
                     )
-                  : SizedBox(height: regularHeight, child: row);
+                  : row;
             },
           ),
         ],
       ),
     );
-  }
-
-  ButtonStyle _groupButtonStyle(
-    BuildContext context,
-    BorderRadius borderRadius,
-  ) =>
-      FilledButton.styleFrom(
-        enabledMouseCursor: isWide ? SystemMouseCursors.click : null,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        foregroundColor: context.colorScheme.onSurfaceVariant,
-        backgroundColor: context.colorScheme.surfaceContainerHighest,
-        textStyle: context.textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-      ).copyWith(shape: _buttonShape(context, borderRadius));
-
-  WidgetStateProperty<OutlinedBorder> _buttonShape(
-      BuildContext context, BorderRadius restRadius) {
-    final rest = RoundedRectangleBorder(borderRadius: restRadius);
-    if (isAndroidTV || MediaQuery.disableAnimationsOf(context)) {
-      return WidgetStatePropertyAll(rest);
-    }
-    return WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.pressed)
-            ? const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8)),
-              )
-            : rest);
   }
 }
 

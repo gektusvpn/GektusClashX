@@ -158,7 +158,7 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null));
     await _pumpHome(tester, const Size(1200, 840),
         subscriptionUrl: 'https://example.invalid/profile');
-    await tester.tap(find.byTooltip('Поделиться'));
+    await tester.tap(find.byTooltip('Копировать ссылку'));
     await tester.pumpAndSettle();
     final message = find.text('Ссылка подписки скопирована в буфер обмена');
     expect(tester.getSize(message).width, greaterThan(250));

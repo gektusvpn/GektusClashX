@@ -443,6 +443,7 @@ void main() {
           active.copyWith(download: 100);
       await tester.pumpAndSettle();
       expect(find.text('Отключить'), findsOneWidget);
+      expect(find.text('Трафик закончился'), findsOneWidget);
       expect(requests, isEmpty);
 
       await tester.ensureVisible(find.text('Отключить'));
@@ -453,6 +454,7 @@ void main() {
 
       container.read(subscription.notifier).state = active.copyWith(total: 150);
       await tester.pumpAndSettle();
+      expect(find.text('Трафик закончился'), findsNothing);
       expect(find.text('Включить'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
