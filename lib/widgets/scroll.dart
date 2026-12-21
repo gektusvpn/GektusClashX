@@ -18,31 +18,12 @@ class CommonScrollBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scrollbar(
         controller: controller,
-        thumbVisibility: true,
-        trackVisibility: true,
-        thickness: 8,
-        radius: const Radius.circular(8),
         interactive: true,
-        child: child,
-      );
-}
-
-class CommonAutoHiddenScrollBar extends StatelessWidget {
-  const CommonAutoHiddenScrollBar({
-    super.key,
-    required this.child,
-    required this.controller,
-  });
-  final ScrollController? controller;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Scrollbar(
-        controller: controller,
-        thickness: 8,
-        radius: const Radius.circular(8),
-        interactive: true,
-        child: child,
+        // Flutter adds a second scrollbar to desktop scroll views by default.
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: child,
+        ),
       );
 }
 

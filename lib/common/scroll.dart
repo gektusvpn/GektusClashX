@@ -1,9 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/widgets/scroll.dart';
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/common/common.dart';
 
 class BaseScrollBehavior extends MaterialScrollBehavior {
   @override
@@ -15,29 +14,6 @@ class BaseScrollBehavior extends MaterialScrollBehavior {
         if (system.isDesktop) PointerDeviceKind.mouse,
         PointerDeviceKind.unknown,
       };
-}
-
-class HiddenBarScrollBehavior extends BaseScrollBehavior {
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) =>
-      child;
-}
-
-class ShowBarScrollBehavior extends BaseScrollBehavior {
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) =>
-      CommonAutoHiddenScrollBar(
-        controller: details.controller,
-        child: child,
-      );
 }
 
 class NextClampingScrollPhysics extends ClampingScrollPhysics {
