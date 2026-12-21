@@ -266,71 +266,80 @@ class HeroConnect extends ConsumerWidget {
           );
 
     final primaryContent = [
-      if (!expanded) identity,
+      if (!isWide) identity,
       if (announcement != null) ...[
-        if (!expanded) const SizedBox(height: 16),
+        if (!isWide) const SizedBox(height: 16),
         announcement,
       ],
       if (subscription != null) ...[
-        if (!expanded || announcement != null) const SizedBox(height: 18),
+        if (!isWide || announcement != null) const SizedBox(height: 18),
         subscription,
       ],
     ];
 
     if (isWide) {
-      return SingleChildScrollView(
-        key: const PageStorageKey('wide-dashboard-scroll'),
-        padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: expanded ? 1160 : 620),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (expanded) ...[
+      return LayoutBuilder(builder: (context, constraints) {
+        // The rail already consumed part of the window. Allow extra room for
+        // longer labels before splitting the remaining space into two columns.
+        final twoColumns = expanded &&
+            news != null &&
+            primaryContent.isNotEmpty &&
+            constraints.maxWidth >=
+                72 + 34 * MediaQuery.textScalerOf(context).scale(16);
+        return SingleChildScrollView(
+          key: const PageStorageKey('wide-dashboard-scroll'),
+          padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: twoColumns ? 1160 : 620),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   identity,
-                  const SizedBox(height: 24),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 11,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ...primaryContent,
-                            if (links != null) ...[
-                              if (primaryContent.isNotEmpty)
-                                const SizedBox(height: 18),
-                              links,
+                  SizedBox(height: expanded ? 24 : 16),
+                  if (twoColumns) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 11,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ...primaryContent,
+                              if (links != null) ...[
+                                if (primaryContent.isNotEmpty)
+                                  const SizedBox(height: 18),
+                                links,
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        flex: 10,
-                        child: news ?? const SizedBox.shrink(),
-                      ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          flex: 10,
+                          child: news,
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    ...primaryContent,
+                    if (news != null) ...[
+                      const SizedBox(height: 24),
+                      news,
                     ],
-                  ),
-                ] else ...[
-                  ...primaryContent,
-                  if (news != null) ...[
-                    const SizedBox(height: 24),
-                    news,
-                  ],
-                  if (links != null) ...[
-                    const SizedBox(height: 24),
-                    links,
+                    if (links != null) ...[
+                      const SizedBox(height: 24),
+                      links,
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-      );
+        );
+      });
     }
 
     return CustomScrollView(

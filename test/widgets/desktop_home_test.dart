@@ -86,6 +86,9 @@ Future<ProviderContainer> _pumpHome(
   Brightness brightness = Brightness.light,
   TextScaler? textScaler,
   String subscriptionUrl = '',
+  bool withBackground = false,
+  bool withNews = true,
+  bool withPlan = false,
 }) async {
   globalState.appState = globalState.appState.copyWith(viewSize: size);
   tester.view.devicePixelRatio = 1;
@@ -97,7 +100,20 @@ Future<ProviderContainer> _pumpHome(
     textScaler: textScaler,
     subscriptionUrl: subscriptionUrl,
     repository: _CoverFeedRepository(),
-    extraHeaders: const {
+    withNews: withNews,
+    watchSubscriptionInfo: withPlan
+        ? (_) => SubscriptionInfo(
+            total: 100,
+            download: 20,
+            expire: DateTime.now()
+                    .add(const Duration(days: 30))
+                    .millisecondsSinceEpoch ~/
+                1000)
+        : null,
+    extraHeaders: {
+      if (withPlan) 'gektusclashx-buyplan': 'https://news.example/plan',
+      if (withBackground)
+        'gektusclashx-background': 'https://news.example/bg.png',
       'gektusclashx-servicelogo-direction': 'row',
       'gektusclashx-channel-url': 'https://news.example/channel',
       'gektusclashx-status-url': 'https://news.example/status',
