@@ -29,7 +29,7 @@ Future<SubscriptionFetchResult<T>> fetchSubscriptionWithFallback<T>({
   } catch (error, stackTrace) {
     if (error is SubscriptionDeviceLimitException ||
         error is CoreCompatibilityException) rethrow;
-    final domain = _validFallbackDomain(fallbackDomain);
+    final domain = validSubscriptionDomain(fallbackDomain);
     final fallbackUrl = _replaceDomain(primaryUrl, domain);
     if (domain == null || fallbackUrl == null || fallbackUrl == primaryUrl) {
       Error.throwWithStackTrace(error, stackTrace);
@@ -43,23 +43,17 @@ Future<SubscriptionFetchResult<T>> fetchSubscriptionWithFallback<T>({
   }
 }
 
-String? _validFallbackDomain(String? value) {
+String? validSubscriptionDomain(String? value) {
   final candidate = value?.trim();
   if (candidate == null || candidate.isEmpty) {
     return null;
   }
 
-  final uri = Uri.tryParse('https://$candidate');
-  if (uri == null || uri.host.isEmpty) {
+  final label = RegExp(r'^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$');
+  if (candidate.length > 253 || !candidate.split('.').every(label.hasMatch)) {
     return null;
   }
-  if (uri.userInfo.isNotEmpty || uri.hasPort || uri.path.isNotEmpty) {
-    return null;
-  }
-  if (uri.hasQuery || uri.hasFragment) {
-    return null;
-  }
-  return uri.host;
+  return candidate.toLowerCase();
 }
 
 String? _replaceDomain(String primaryUrl, String? fallbackDomain) {

@@ -1181,17 +1181,14 @@ class AppController {
           evaluatedCandidate: evaluatedCandidate);
     }
 
-    // gektusclashx-androidsecure header: on Android, when the current profile
+    // gektusclashx-android-secure header: on Android, when the current profile
     // declares "androidsecure: true", force mixedPort=0 on the Dart-side
     // ClashConfig so that all downstream providers (coreStateProvider,
     // proxyStateProvider, http.handleFindProxy) observe the disabled inbound
     // and behave consistently with patchRawConfig's forced override. Applied
     // after syncFromProvider so it overrides both user and provider values.
     final secure = Platform.isAndroid &&
-        effectiveProfile?.providerHeaders['gektusclashx-androidsecure']
-                ?.trim()
-                .toLowerCase() ==
-            'true';
+        (effectiveProfile?.subscriptionHeaders.androidSecure ?? false);
     if (secure) patchConfig = patchConfig.copyWith(mixedPort: 0);
 
     final ({SetupParams params, VoidCallback publishView}) setup;

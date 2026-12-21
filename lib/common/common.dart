@@ -43,6 +43,7 @@ export 'service_logo_cache.dart';
 export 'statusbar.dart';
 export 'string.dart';
 export 'subscription_fallback.dart';
+export 'subscription_headers.dart';
 export 'subscription_hwid.dart';
 export 'system.dart';
 export 'text.dart';

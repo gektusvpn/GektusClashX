@@ -174,7 +174,7 @@ class GlobalState {
 
   String githubUrl(String targetUrl) => githubProxyUrlWithBase(
         targetUrl,
-        config.currentProfile?.providerHeaders['gektusclashx-gh-proxy'],
+        config.currentProfile?.subscriptionHeaders.githubProxy,
       );
 
   int _tasksEpoch = 0;
@@ -696,20 +696,15 @@ class GlobalState {
       }
     }
 
-    // gektusclashx-androidsecure header: when set to "true" on Android, force
+    // gektusclashx-android-secure header: when set to "true" on Android, force
     // mixed-port = 0 so the HTTP/SOCKS inbound is disabled and traffic can
     // only leave through the VpnService/TUN. Applied as a final override
     // regardless of overrideNetworkSettings or UI-configured port, because
     // the header expresses an explicit policy from the subscription provider
     // that should not be overridable from the app side. No-op on other
     // platforms — desktop TUN gating is handled separately.
-    if (Platform.isAndroid) {
-      final secureHeader = profile.providerHeaders['gektusclashx-androidsecure']
-          ?.trim()
-          .toLowerCase();
-      if (secureHeader == 'true') {
-        rawConfig["mixed-port"] = 0;
-      }
+    if (Platform.isAndroid && profile.subscriptionHeaders.androidSecure) {
+      rawConfig["mixed-port"] = 0;
     }
 
     if (rawConfig["tun"] == null) {

@@ -5,9 +5,10 @@ import 'package:crypto/crypto.dart';
 
 import 'print.dart';
 
-String? decodeProviderText(String? value) {
+String? decodeProviderText(String? value, {bool allowUnprefixedBase64 = true}) {
   final raw = value?.trim();
   if (raw == null || raw.isEmpty) return null;
+  if (!allowUnprefixedBase64 && !raw.startsWith('base64:')) return raw;
   final encoded = raw.startsWith('base64:') ? raw.substring(7).trim() : raw;
   if (encoded.isEmpty) return null;
   try {
@@ -15,7 +16,7 @@ String? decodeProviderText(String? value) {
         utf8.decode(base64.decode(base64.normalize(encoded))).trim();
     return decoded.isEmpty ? null : decoded;
   } on FormatException {
-    return raw;
+    return allowUnprefixedBase64 ? raw : null;
   }
 }
 

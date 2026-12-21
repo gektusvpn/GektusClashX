@@ -504,8 +504,7 @@ Profile? currentProfile(Ref ref) {
 @riverpod
 bool globalModeEnabled(Ref ref) {
   final profile = ref.watch(currentProfileProvider);
-  final value = profile?.providerHeaders['gektusclashx-globalmode'];
-  return value?.toLowerCase() != 'false';
+  return profile?.subscriptionHeaders.globalMode ?? true;
 }
 
 @riverpod

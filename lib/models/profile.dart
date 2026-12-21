@@ -138,8 +138,9 @@ extension ProfilesExt on List<Profile> {
 }
 
 extension ProfileExtension on Profile {
-  String? get serviceName =>
-      decodeProviderText(providerHeaders['gektusclashx-servicename']);
+  SubscriptionHeaders get subscriptionHeaders =>
+      SubscriptionHeaders(providerHeaders);
+  String? get serviceName => subscriptionHeaders.serviceName;
 
   DateTime? get trafficRefillDate {
     final seconds = int.tryParse(
@@ -157,7 +158,7 @@ extension ProfileExtension on Profile {
 
   String? get managedLocationsView {
     final view = providerHeaders['gektusclashx-view']?.trim();
-    if (providerHeaders['gektusclashx-custom'] != 'update' ||
+    if (subscriptionHeaders.apply != SubscriptionApply.managed ||
         view == null ||
         view.isEmpty) {
       return null;
@@ -223,12 +224,10 @@ extension ProfileExtension on Profile {
             await fetchSubscriptionResponse(() => request.getFileResponseForUrl(
                   requestUrl,
                   headers: headers.isNotEmpty ? headers : null,
-                  githubProxyBase:
-                      this.providerHeaders['gektusclashx-gh-proxy'] ?? '',
+                  githubProxyBase: subscriptionHeaders.githubProxy ?? '',
                 ));
         await ensureCoreCompatibility(
-          response.headers.value(minCoreVersionHeader) ??
-              response.headers.value('flclashx-min-core-version'),
+          response.headers.value(minCoreVersionHeader),
           readVersion: () => clashCore.getCoreVersion(),
           supportUrl: coreCompatibilitySupportTarget({
             'support-url': response.headers.value('support-url') ?? '',
@@ -256,6 +255,7 @@ extension ProfileExtension on Profile {
 
     final headersToCollect = [
       'announce',
+      'profile-logo',
       'support-email',
       'support-url',
       'subscription-refill-date',
@@ -271,22 +271,14 @@ extension ProfileExtension on Profile {
       }
     }
 
-    void collectProviderHeaders(String prefix) {
-      response.headers.forEach((name, values) {
-        final normalizedName = name.toLowerCase();
-        if (!normalizedName.startsWith(prefix) || values.isEmpty) {
-          return;
-        }
-        final suffix = normalizedName.substring(prefix.length);
-        if (suffix == 'support-image') return;
-        providerHeaders['gektusclashx-$suffix'] = values.first;
-      });
-    }
-
-    // Keep subscriptions made for FlClashX working after the rebrand. Collect
-    // the current prefix last so it wins when a provider sends both variants.
-    collectProviderHeaders('flclashx-');
-    collectProviderHeaders('gektusclashx-');
+    response.headers.forEach((name, values) {
+      final key = name.toLowerCase();
+      if (key.startsWith('gektusclashx-') &&
+          !SubscriptionHeaders.retired.contains(key) &&
+          values.isNotEmpty) {
+        providerHeaders[key] = values.first;
+      }
+    });
 
     final minimum =
         normalizeMinCoreVersion(providerHeaders[minCoreVersionHeader]);
@@ -314,7 +306,7 @@ extension ProfileExtension on Profile {
     }
 
     String updatedUrl = url;
-    final newDomain = providerHeaders['gektusclashx-newdomain'];
+    final newDomain = SubscriptionHeaders(providerHeaders).newDomain;
     if (newDomain != null && newDomain.isNotEmpty) {
       final currentUri = Uri.tryParse(url);
       if (currentUri != null && currentUri.host != newDomain) {

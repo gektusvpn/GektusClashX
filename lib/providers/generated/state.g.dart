@@ -1106,7 +1106,7 @@ final currentProfileProvider = AutoDisposeProvider<Profile?>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CurrentProfileRef = AutoDisposeProviderRef<Profile?>;
-String _$globalModeEnabledHash() => r'4f46e8db285c73ef9fd06f1da2eed3d753e32498';
+String _$globalModeEnabledHash() => r'5c37a64c6dd6b60ed3b0e1a3f9a993ef1670d0c4';
 
 /// See also [globalModeEnabled].
 @ProviderFor(globalModeEnabled)
