@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
@@ -6,9 +9,7 @@ import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/card.dart';
 import 'package:gektusclashx/widgets/dialog.dart';
 import 'package:gektusclashx/widgets/list.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:intl/intl.dart';
 
 extension IntlExt on Intl {
@@ -35,33 +36,32 @@ class HotKeyView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
-        itemCount: HotAction.values.length,
-        itemBuilder: (_, index) {
-          final hotAction = HotAction.values[index];
-          return Consumer(
-            builder: (_, ref, __) {
-              final hotKeyAction =
-                  ref.watch(getHotKeyActionProvider(hotAction));
-              return ListItem(
-                title: Text(IntlExt.actionMessage(hotAction.name)),
-                subtitle: Text(
-                  getSubtitle(hotKeyAction),
-                  style: context.textTheme.bodyMedium
-                      ?.copyWith(color: context.colorScheme.primary),
-                ),
-                onTap: () {
-                  globalState.showCommonDialog(
-                    child: HotKeyRecorder(
-                      hotKeyAction: hotKeyAction,
-                    ),
-                  );
-                },
-              );
-            },
-          );
-        },
-      );
+  Widget build(BuildContext context) => SettingsList(children: [
+        SettingsGroup(children: [
+          for (final hotAction in HotAction.values)
+            Consumer(
+              builder: (_, ref, __) {
+                final hotKeyAction =
+                    ref.watch(getHotKeyActionProvider(hotAction));
+                return ListItem(
+                  title: Text(IntlExt.actionMessage(hotAction.name)),
+                  subtitle: Text(
+                    getSubtitle(hotKeyAction),
+                    style: context.textTheme.bodyMedium
+                        ?.copyWith(color: context.colorScheme.primary),
+                  ),
+                  onTap: () {
+                    globalState.showCommonDialog(
+                      child: HotKeyRecorder(
+                        hotKeyAction: hotKeyAction,
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+        ]),
+      ]);
 }
 
 class HotKeyRecorder extends StatefulWidget {

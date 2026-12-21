@@ -1,12 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/common.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/app.dart';
 
@@ -14,9 +14,9 @@ class DeveloperView extends ConsumerWidget {
   const DeveloperView({super.key});
 
   Widget _getDeveloperList(BuildContext context, WidgetRef ref) =>
-      generateSectionV2(
+      SettingsSection(
         title: appLocalizations.options,
-        items: [
+        child: SettingsGroup(children: [
           ListItem(
             title: Text(appLocalizations.messageTest),
             onTap: () {
@@ -71,7 +71,7 @@ class DeveloperView extends ConsumerWidget {
               await globalState.appController.handleClear();
             },
           )
-        ],
+        ]),
       );
 
   @override
@@ -81,37 +81,27 @@ class DeveloperView extends ConsumerWidget {
         (state) => state.developerMode,
       ),
     );
-    return SingleChildScrollView(
-      padding: baseInfoEdgeInsets,
-      child: Column(
-        children: [
-          CommonCard(
-            type: CommonCardType.filled,
-            radius: 18,
-            child: ListItem.switchItem(
-              padding: const EdgeInsets.only(
-                left: 16,
-                right: 16,
-              ),
-              title: Text(appLocalizations.developerMode),
-              delegate: SwitchDelegate(
-                value: enable,
-                onChanged: (value) {
-                  ref.read(appSettingProvider.notifier).updateState(
-                        (state) => state.copyWith(
-                          developerMode: value,
-                        ),
-                      );
-                },
-              ),
-            ),
+    return SettingsList(children: [
+      SettingsGroup(children: [
+        ListItem.switchItem(
+          padding: const EdgeInsets.only(
+            left: 16,
+            right: 16,
           ),
-          const SizedBox(
-            height: 16,
+          title: Text(appLocalizations.developerMode),
+          delegate: SwitchDelegate(
+            value: enable,
+            onChanged: (value) {
+              ref.read(appSettingProvider.notifier).updateState(
+                    (state) => state.copyWith(
+                      developerMode: value,
+                    ),
+                  );
+            },
           ),
-          _getDeveloperList(context, ref)
-        ],
-      ),
-    );
+        ),
+      ]),
+      _getDeveloperList(context, ref),
+    ]);
   }
 }
