@@ -10,6 +10,7 @@ import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/proxies/list.dart';
 import 'package:gektusclashx/views/proxies/providers.dart';
+import 'package:gektusclashx/widgets/progress_theme.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 
 import 'common.dart';
@@ -26,37 +27,85 @@ class ProxiesView extends ConsumerStatefulWidget {
 class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
   bool _hasProviders = false;
   bool _isTab = false;
-  bool _isTestingAll = false;
+  bool _isTestingGroups = false;
 
-  Future<void> _pingAllGroups() async {
-    if (_isTestingAll) return;
-    setState(() => _isTestingAll = true);
+  Future<void> _pingGroups({bool currentOnly = false}) async {
+    if (_isTestingGroups) return;
+    setState(() => _isTestingGroups = true);
     try {
       final groups = ref.read(currentGroupsStateProvider).value;
+      if (currentOnly) {
+        final name = ref.read(proxiesSelectorStateProvider).currentGroupName;
+        final group = name == null ? null : groups.getGroup(name);
+        if (group != null) await delayTest(group.all, group.testUrl);
+        return;
+      }
       if (groups.isEmpty) {
         await clashCore.healthCheck();
         return;
       }
-      globalState.appController.updateCurrentUnfoldSet({
-        ...ref.read(unfoldSetProvider),
-        ...groups.map((group) => group.name),
-      });
       await checkAllGroups(groups);
     } finally {
-      if (mounted) setState(() => _isTestingAll = false);
+      if (mounted) setState(() => _isTestingGroups = false);
     }
+  }
+
+  Future<void> _chooseMode() async {
+    final mode = ref.read(patchClashConfigProvider).mode;
+    final profileId = ref.read(currentProfileIdProvider);
+    final selected = await showDialog<Mode>(
+      context: context,
+      builder: (_) => OptionsDialog<Mode>(
+        title: appLocalizations.mode,
+        value: mode,
+        options: const [Mode.rule, Mode.global],
+        textBuilder: (option) => option == Mode.rule
+            ? appLocalizations.rule
+            : appLocalizations.global,
+        subtitleBuilder: (option) => Text(option == Mode.rule
+            ? appLocalizations.ruleModeDescription
+            : appLocalizations.globalModeDescription),
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == mode ||
+        ref.read(currentProfileIdProvider) != profileId ||
+        ref.read(patchClashConfigProvider).mode != mode) {
+      return;
+    }
+    await globalState.appController.changeMode(selected);
+  }
+
+  Widget _activeMode(BuildContext context, WidgetRef ref, Widget? child) {
+    final mode =
+        ref.watch(patchClashConfigProvider.select((state) => state.mode));
+    if (mode == Mode.rule || !ref.watch(globalModeEnabledProvider)) {
+      return const SizedBox.shrink();
+    }
+    final label =
+        mode == Mode.global ? appLocalizations.global : appLocalizations.direct;
+    final icon = Icon(mode == Mode.global ? Icons.public : Icons.flash_on);
+    if (MediaQuery.sizeOf(context).width >= maxLaptopWidth &&
+        MediaQuery.textScalerOf(context).scale(14) <= 20) {
+      return FilledButton.tonalIcon(
+        style: FilledButton.styleFrom(visualDensity: VisualDensity.standard),
+        onPressed: _chooseMode,
+        icon: icon,
+        label: Text(label),
+      );
+    }
+    return CommonHeaderIconButton(
+      mouseCursor: SystemMouseCursors.click,
+      tooltip: '${appLocalizations.action_mode} ($label)',
+      onPressed: _chooseMode,
+      icon: icon,
+    );
   }
 
   @override
   List<Widget> get actions => [
-        Consumer(
-          builder: (_, ref, child) {
-            final globalModeEnabled = ref.watch(globalModeEnabledProvider);
-            if (!globalModeEnabled) return const SizedBox.shrink();
-            return child!;
-          },
-          child: const _ModeSelectorAction(),
-        ),
+        Consumer(builder: _activeMode),
         if (!_isTab) ...[
           Consumer(
             builder: (_, ref, __) {
@@ -88,57 +137,71 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
             },
           ),
         ],
-        CommonPopupBox(
-          targetBuilder: (open, focusNode, statesController) =>
-              CommonHeaderIconButton(
-            mouseCursor: SystemMouseCursors.click,
-            focusNode: focusNode,
-            statesController: statesController,
-            onPressed: open,
-            icon: const Icon(
-              Icons.more_vert,
-            ),
+        Consumer(builder: _moreActions),
+      ];
+
+  Widget _moreActions(BuildContext context, WidgetRef ref, Widget? child) =>
+      CommonPopupBox(
+        targetBuilder: (open, focusNode, statesController) =>
+            CommonHeaderIconButton(
+          mouseCursor: SystemMouseCursors.click,
+          focusNode: focusNode,
+          statesController: statesController,
+          tooltip: appLocalizations.locationActions,
+          onPressed: open,
+          icon: const Icon(
+            Icons.more_vert,
           ),
-          popup: CommonPopupMenu(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            items: [
+        ),
+        popup: CommonPopupMenu(
+          separateLastItem: true,
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          items: [
+            if (_isTab)
               PopupMenuItemData(
                 icon: Icons.speed_rounded,
-                label: appLocalizations.testAllDelay,
-                onPressed: () => unawaited(_pingAllGroups()),
+                label: appLocalizations.testCurrentGroup,
+                onPressed: () => unawaited(_pingGroups(currentOnly: true)),
               ),
+            PopupMenuItemData(
+              icon: Icons.network_check_rounded,
+              label: appLocalizations.testAllDelay,
+              onPressed: () => unawaited(_pingGroups()),
+            ),
+            if (ref.watch(globalModeEnabledProvider))
               PopupMenuItemData(
-                icon: Icons.tune,
-                label: appLocalizations.settings,
+                icon: Icons.alt_route_rounded,
+                label: appLocalizations.action_mode,
+                onPressed: _chooseMode,
+              ),
+            if (_hasProviders)
+              PopupMenuItemData(
+                icon: Icons.poll_outlined,
+                label: appLocalizations.providers,
                 onPressed: () => unawaited(
-                  showSheet(
-                    context: context,
-                    props: const SheetProps(
-                      isScrollControlled: true,
-                    ),
-                    builder: (_, type) => AdaptiveSheetScaffold(
-                      type: type,
-                      body: const ProxiesSetting(),
-                      title: appLocalizations.settings,
-                    ),
+                  showExtend(
+                    context,
+                    props: const ExtendProps(maxWidth: 400),
+                    builder: (_, type) => ProvidersView(type: type),
                   ),
                 ),
               ),
-              if (_hasProviders)
-                PopupMenuItemData(
-                  icon: Icons.poll_outlined,
-                  label: appLocalizations.providers,
-                  onPressed: () => unawaited(
-                    showExtend(
-                      context,
-                      builder: (_, type) => const ProvidersView(),
-                    ),
-                  ),
+            PopupMenuItemData(
+              icon: Icons.tune,
+              label: appLocalizations.settings,
+              onPressed: () => unawaited(showExtend(
+                context,
+                props: const ExtendProps(maxWidth: 400),
+                builder: (_, type) => AdaptiveSheetScaffold(
+                  type: type,
+                  body: const ProxiesSetting(),
+                  title: appLocalizations.settings,
                 ),
-            ],
-          ),
-        )
-      ];
+              )),
+            ),
+          ],
+        ),
+      );
 
   @override
   void initState() {
@@ -191,7 +254,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
                               context.colorScheme.surfaceContainerHigh,
                           foregroundColor: context.colorScheme.onSurfaceVariant,
                         ),
-                        onPressed: _isTestingAll ? null : _pingAllGroups,
+                        onPressed: _isTestingGroups ? null : _pingGroups,
                         icon: const Icon(Icons.speed_rounded),
                         label: Text(appLocalizations.testAllDelay),
                       ),
@@ -201,8 +264,9 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
               ],
             ),
           ),
-          if (_isTestingAll) _buildLatencyProgress(),
-          const Expanded(child: ProxiesTabView(isAndroidTV: true)),
+          Expanded(
+              child: _withLatencyProgress(
+                  const ProxiesTabView(isAndroidTV: true))),
         ],
       );
     }
@@ -215,64 +279,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
       ProxiesType.tab => const ProxiesTabView(),
       ProxiesType.list => const ProxiesListView(),
     };
-    return Column(
-      children: [
-        if (_isTestingAll) _buildLatencyProgress(),
-        Expanded(child: content),
-      ],
-    );
+    return _withLatencyProgress(content);
   }
 
-  Widget _buildLatencyProgress() => LinearProgressIndicator(
+  Widget _withLatencyProgress(Widget content) => RefreshProgressOverlay(
+        active: _isTestingGroups,
         semanticsLabel: appLocalizations.testingProxyLatency,
+        child: content,
       );
-}
-
-class _ModeSelectorAction extends ConsumerWidget {
-  const _ModeSelectorAction();
-
-  String _modeLabel(BuildContext context, Mode mode) => switch (mode) {
-        Mode.rule => appLocalizations.rule,
-        Mode.global => appLocalizations.global,
-        Mode.direct => appLocalizations.direct,
-      };
-
-  IconData _modeIcon(Mode mode) => switch (mode) {
-        Mode.rule => Icons.rule,
-        Mode.global => Icons.public,
-        Mode.direct => Icons.flash_on,
-      };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(
-      patchClashConfigProvider.select((state) => state.mode),
-    );
-
-    return CommonPopupBox(
-      targetBuilder: (open, focusNode, statesController) =>
-          CommonHeaderIconButton(
-        mouseCursor: SystemMouseCursors.click,
-        focusNode: focusNode,
-        statesController: statesController,
-        tooltip: appLocalizations.action_mode,
-        onPressed: open,
-        icon: Icon(_modeIcon(mode)),
-      ),
-      popup: CommonPopupMenu(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        items: [
-          for (final item in Mode.values.where((m) => m != Mode.direct))
-            PopupMenuItemData(
-              icon: _modeIcon(item),
-              label: _modeLabel(context, item),
-              selected: item == mode,
-              onPressed: () {
-                globalState.appController.changeMode(item);
-              },
-            ),
-        ],
-      ),
-    );
-  }
 }
