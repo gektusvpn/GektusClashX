@@ -254,11 +254,14 @@ class CommonPopupMenu {
     required this.items,
     this.minWidth = 200,
     this.vibrant = false,
+    this.separateLastItem = false,
     this.mouseCursor,
   });
   final List<PopupMenuItemData> items;
   final double minWidth;
   final bool vibrant;
+  final bool separateLastItem;
+  bool get _grouped => separateLastItem && items.length > 1;
   final WidgetStateProperty<MouseCursor>? mouseCursor;
 
   double width(BuildContext context) {
@@ -298,12 +301,14 @@ class CommonPopupMenu {
   MenuStyle menuStyle(BuildContext context, {double? fixedWidth}) {
     final panelWidth = fixedWidth ?? width(context);
     return actionMenuStyle(context).copyWith(
-      backgroundColor: vibrant
-          ? WidgetStatePropertyAll(
-              Theme.of(context).colorScheme.tertiaryContainer)
-          : null,
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.all(4),
+      backgroundColor: _grouped
+          ? const WidgetStatePropertyAll(Colors.transparent)
+          : vibrant
+              ? WidgetStatePropertyAll(
+                  Theme.of(context).colorScheme.tertiaryContainer)
+              : null,
+      padding: WidgetStatePropertyAll(
+        _grouped ? EdgeInsets.zero : const EdgeInsets.all(4),
       ),
       visualDensity: VisualDensity.standard,
       minimumSize: WidgetStatePropertyAll(Size(panelWidth, 0)),
@@ -321,7 +326,7 @@ class CommonPopupMenu {
     final colors = Theme.of(context).colorScheme;
     final foreground = vibrant ? colors.onTertiaryContainer : colors.onSurface;
     final firstEnabled = items.indexWhere((item) => item.onPressed != null);
-    return [
+    final buttons = [
       for (var index = 0; index < items.length; index++)
         Listener(
           onPointerDown: onPointerInteraction,
@@ -380,9 +385,14 @@ class CommonPopupMenu {
                     borderRadius: (items[index].selected ?? false)
                         ? BorderRadius.circular(12)
                         : BorderRadius.vertical(
-                            top: Radius.circular(index == 0 ? 12 : 4),
-                            bottom: Radius.circular(
-                                index == items.length - 1 ? 12 : 4)),
+                            top: Radius.circular(index == 0 ||
+                                    (_grouped && index == items.length - 1)
+                                ? 12
+                                : 4),
+                            bottom: Radius.circular(index == items.length - 1 ||
+                                    (_grouped && index == items.length - 2)
+                                ? 12
+                                : 4)),
                   )),
                   textStyle: WidgetStatePropertyAll(
                       (items[index].selected ?? false)
@@ -397,6 +407,29 @@ class CommonPopupMenu {
             )),
           ),
         ),
+    ];
+    if (!_grouped) return buttons;
+    Widget group(List<Widget> children, {required bool last}) => Material(
+          color:
+              vibrant ? colors.tertiaryContainer : colors.surfaceContainerLow,
+          surfaceTintColor: Colors.transparent,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(last ? 4 : 16),
+            bottom: Radius.circular(last ? 16 : 4),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        );
+    return [
+      group(buttons.sublist(0, buttons.length - 1), last: false),
+      const SizedBox(height: 3),
+      group([buttons.last], last: true),
     ];
   }
 }
