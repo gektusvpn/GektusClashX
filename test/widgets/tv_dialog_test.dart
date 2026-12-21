@@ -53,38 +53,41 @@ void main() {
     launcher.dispose();
   });
 
-  testWidgets('TV setting uses one focus stop and OK toggles once',
-      (tester) async {
-    final first = FocusNode();
-    final next = FocusNode();
-    var changes = 0;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [isAndroidTVProvider.overrideWith((ref) async => true)],
-      child: MaterialApp(
-          home: Scaffold(
-              body: Column(children: [
-        ListItem.switchItem(
-          focusNode: first,
-          title: const Text('Setting'),
-          delegate: SwitchDelegate(value: false, onChanged: (_) => changes++),
-        ),
-        TextButton(
-            focusNode: next, onPressed: () {}, child: const Text('Next')),
-      ]))),
-    ));
-    await tester.pumpAndSettle();
-    first.requestFocus();
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-    expect(changes, 1);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(next.hasPrimaryFocus, isTrue);
-    await tester.pumpWidget(const SizedBox());
-    first.dispose();
-    next.dispose();
-  });
+  for (final tv in [false, true]) {
+    testWidgets('setting uses one focus stop and toggles once (TV: $tv)',
+        (tester) async {
+      final first = FocusNode();
+      final next = FocusNode();
+      var changes = 0;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [isAndroidTVProvider.overrideWith((ref) async => tv)],
+        child: MaterialApp(
+            home: Scaffold(
+                body: Column(children: [
+          ListItem.switchItem(
+            focusNode: first,
+            title: const Text('Setting'),
+            delegate: SwitchDelegate(value: false, onChanged: (_) => changes++),
+          ),
+          TextButton(
+              focusNode: next, onPressed: () {}, child: const Text('Next')),
+        ]))),
+      ));
+      await tester.pumpAndSettle();
+      first.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(
+          tv ? LogicalKeyboardKey.select : LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(changes, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(next.hasPrimaryFocus, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      first.dispose();
+      next.dispose();
+    });
+  }
 
   testWidgets('TV settings open in a centered dialog with content focus',
       (tester) async {

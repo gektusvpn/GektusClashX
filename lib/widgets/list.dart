@@ -390,11 +390,9 @@ class ListItem<T> extends ConsumerWidget {
     if (delegate is CheckboxDelegate) {
       final checkboxDelegate = delegate as CheckboxDelegate;
       return _buildListTile(
-        onTap: () {
-          if (checkboxDelegate.onChanged != null) {
-            checkboxDelegate.onChanged!(!checkboxDelegate.value);
-          }
-        },
+        onTap: checkboxDelegate.onChanged == null
+            ? null
+            : () => checkboxDelegate.onChanged!(!checkboxDelegate.value),
         trailing: control(CommonCheckBox(
           value: checkboxDelegate.value,
           onChanged: checkboxDelegate.onChanged,
@@ -403,26 +401,24 @@ class ListItem<T> extends ConsumerWidget {
     }
     if (delegate is SwitchDelegate) {
       final switchDelegate = delegate as SwitchDelegate;
-      return _buildListTile(
-        onTap: () {
-          if (switchDelegate.onChanged != null) {
-            switchDelegate.onChanged!(!switchDelegate.value);
-          }
-        },
-        trailing: control(Switch(
+      return MergeSemantics(
+          child: _buildListTile(
+        onTap: switchDelegate.onChanged == null
+            ? null
+            : () => switchDelegate.onChanged!(!switchDelegate.value),
+        trailing: ExcludeFocus(
+            child: Switch(
           value: switchDelegate.value,
           onChanged: switchDelegate.onChanged,
         )),
-      );
+      ));
     }
     if (delegate is RadioDelegate) {
       final radioDelegate = delegate as RadioDelegate<T>;
       return _buildListTile(
-        onTap: () {
-          if (radioDelegate.onChanged != null) {
-            radioDelegate.onChanged!(radioDelegate.value);
-          }
-        },
+        onTap: radioDelegate.onChanged == null
+            ? null
+            : () => radioDelegate.onChanged!(radioDelegate.value),
         leading: control(Radio<T>(
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           value: radioDelegate.value,

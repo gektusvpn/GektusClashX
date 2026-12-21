@@ -166,6 +166,9 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
 
   @override
   Widget build(BuildContext context) {
+    final expansionDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
     _syncDestinationFocusNodes(widget.navigationItems);
     _activeTVDestinationFocusNode = _destinationFocusNodes[
         widget.navigationItems[widget.currentIndex].label];
@@ -219,7 +222,7 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
         }
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: expansionDuration,
         curve: Curves.easeOutCubic,
         width: _expanded ? 280 : 80,
         decoration: BoxDecoration(
@@ -241,7 +244,7 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
         child: SafeArea(
           right: false,
           child: AnimatedPadding(
-            duration: const Duration(milliseconds: 220),
+            duration: expansionDuration,
             curve: Curves.easeOutCubic,
             padding: EdgeInsetsDirectional.fromSTEB(
               12,
@@ -341,7 +344,9 @@ class _TVNavigationContent extends StatelessWidget {
             Expanded(
                 child: AnimatedOpacity(
               opacity: expanded ? 1 : 0,
-              duration: const Duration(milliseconds: 140),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 140),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
