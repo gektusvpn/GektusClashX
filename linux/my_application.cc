@@ -43,6 +43,34 @@ static void set_window_icon(GtkWindow* window) {
   }
 }
 
+// window_manager 0.5.1 emits a windowless button release after a move or
+// resize. Flutter needs its source device to finish the pointer sequence.
+// The embedder connects its handler in fl_view_new(), so run before handlers.
+static gboolean supply_release_device(GSignalInvocationHint*, guint,
+                                      const GValue* values, gpointer data) {
+  auto* event = static_cast<GdkEvent*>(g_value_get_boxed(&values[1]));
+  if (!event || event->type != GDK_BUTTON_RELEASE || event->button.window ||
+      gdk_event_get_source_device(event)) {
+    return TRUE;
+  }
+  auto* widget = GTK_WIDGET(g_value_get_object(&values[0]));
+  if (!gtk_widget_is_ancestor(widget, GTK_WIDGET(data))) return TRUE;
+
+  auto* seat = gdk_display_get_default_seat(gtk_widget_get_display(widget));
+  auto* pointer = seat ? gdk_seat_get_pointer(seat) : nullptr;
+  if (pointer) {
+    gdk_event_set_device(event, pointer);
+    gdk_event_set_source_device(event, pointer);
+  }
+  return TRUE;
+}
+
+static void remove_release_hook(GtkWidget*, gpointer hook_id) {
+  g_signal_remove_emission_hook(
+      g_signal_lookup("button-release-event", GTK_TYPE_WIDGET),
+      GPOINTER_TO_SIZE(hook_id));
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -94,6 +122,11 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  const gulong hook_id = g_signal_add_emission_hook(
+      g_signal_lookup("button-release-event", GTK_TYPE_WIDGET), 0,
+      supply_release_device, view, nullptr);
+  g_signal_connect(view, "destroy", G_CALLBACK(remove_release_hook),
+                   GSIZE_TO_POINTER(hook_id));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   // Show widgets after the view has been added to the window to avoid
@@ -127,9 +160,7 @@ static gboolean my_application_local_command_line(GApplication* application, gch
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // Flutter's GTK embedder has known issues with Wayland input handling
-  // (gdk_device_get_source assertion failures causing freezes on text input).
-  // Force X11 via XWayland until Flutter resolves this upstream.
+  // Preserve the XWayland default for text input compatibility.
   if (!g_getenv("GDK_BACKEND")) {
     g_setenv("GDK_BACKEND", "x11", FALSE);
   }
