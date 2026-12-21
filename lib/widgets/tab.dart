@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:math';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -30,7 +30,7 @@ const double _kSegmentMinPadding = 10;
 
 const double _kTouchYDistanceThreshold = 50.0 * 50.0;
 
-const double _kContentPressedMinOpacity = 0.2;
+const double _kContentPressedMinOpacity = 0.8;
 
 const double _kFontSize = 13.0;
 
@@ -41,10 +41,11 @@ const FontWeight _kHighlightedFontWeight = FontWeight.w600;
 const Color _kDisabledContentColor = Color.fromARGB(115, 122, 122, 122);
 
 final SpringSimulation _kThumbSpringAnimationSimulation = SpringSimulation(
-  const SpringDescription(mass: 1, stiffness: 503.551, damping: 44.8799),
+  SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: .6),
   0,
   1,
   0,
+  snapToEnd: true,
 );
 
 void _moveThumb(BuildContext context, AnimationController controller) {
@@ -55,11 +56,7 @@ void _moveThumb(BuildContext context, AnimationController controller) {
   }
 }
 
-const Duration _kSpringAnimationDuration = Duration(milliseconds: 412);
-
-const Duration _kOpacityAnimationDuration = Duration(milliseconds: 470);
-
-const Duration _kHighlightAnimationDuration = Duration(milliseconds: 200);
+const _fastEffectsCurve = Cubic(.31, .94, .34, 1);
 
 class CommonTabBar<T extends Object> extends StatefulWidget {
   CommonTabBar({
@@ -93,14 +90,12 @@ class CommonTabBar<T extends Object> extends StatefulWidget {
 class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
     with TickerProviderStateMixin<CommonTabBar<T>> {
   late final AnimationController thumbController = AnimationController(
-    duration: _kSpringAnimationDuration,
     value: 0,
     vsync: this,
   );
   Animatable<Rect?>? thumbAnimatable;
 
   late final AnimationController thumbScaleController = AnimationController(
-    duration: _kSpringAnimationDuration,
     value: 0,
     vsync: this,
   );
@@ -304,7 +299,6 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
   Widget build(BuildContext context) {
     assert(widget.children.length >= 2);
     var children = <Widget>[];
-    var isPreviousSegmentHighlighted = false;
 
     var index = 0;
     int? highlightedIndex;
@@ -316,9 +310,9 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
 
       if (index != 0) {
         children.add(
-          _SegmentSeparator(
-            key: ValueKey<int>(index),
-            highlighted: isPreviousSegmentHighlighted || isHighlighted,
+          const Padding(
+            padding: _kSeparatorInset,
+            child: SizedBox(width: _kSeparatorWidth),
           ),
         );
       }
@@ -345,7 +339,9 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
           inMutuallyExclusiveGroup: true,
           selected: widget.groupValue == entry.key,
           child: MouseRegion(
-            cursor: kIsWeb ? SystemMouseCursors.click : MouseCursor.defer,
+            cursor: widget.disabledChildren.contains(entry.key)
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
             child: _Segment<T>(
               key: ValueKey<T>(entry.key),
               highlighted: isHighlighted,
@@ -360,7 +356,6 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
       );
 
       index += 1;
-      isPreviousSegmentHighlighted = isHighlighted;
     }
 
     assert((highlightedIndex == null) == (highlighted == null));
@@ -393,7 +388,9 @@ class _CommonTabBarState<T extends Object> extends State<CommonTabBar<T>>
             key: segmentedControlRenderWidgetKey,
             highlightedIndex: highlightedIndex,
             thumbColor: widget.thumbColor,
-            thumbScale: thumbScaleAnimation.value,
+            thumbScale: MediaQuery.disableAnimationsOf(context)
+                ? 1
+                : thumbScaleAnimation.value,
             state: this,
             children: children,
           ),
@@ -440,7 +437,6 @@ class _SegmentState<T> extends State<_Segment<T>>
   void initState() {
     super.initState();
     highlightPressScaleController = AnimationController(
-      duration: _kOpacityAnimationDuration,
       value: widget.shouldScaleContent ? 1 : 0,
       vsync: this,
     );
@@ -474,6 +470,9 @@ class _SegmentState<T> extends State<_Segment<T>>
 
   @override
   Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final effectsDuration =
+        reduced ? Duration.zero : const Duration(milliseconds: 150);
     final scaleAlignment = switch (widget.segmentLocation) {
       _SegmentLocation.leftmost => Alignment.centerLeft,
       _SegmentLocation.rightmost => Alignment.centerRight,
@@ -488,8 +487,8 @@ class _SegmentState<T> extends State<_Segment<T>>
           AnimatedOpacity(
             opacity:
                 widget.shouldFadeoutContent ? _kContentPressedMinOpacity : 1,
-            duration: _kOpacityAnimationDuration,
-            curve: Curves.ease,
+            duration: effectsDuration,
+            curve: _fastEffectsCurve,
             child: AnimatedDefaultTextStyle(
               style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
@@ -500,11 +499,13 @@ class _SegmentState<T> extends State<_Segment<T>>
                       color: widget.enabled ? null : _kDisabledContentColor,
                     ),
                   ),
-              duration: _kHighlightAnimationDuration,
-              curve: Curves.ease,
+              duration: effectsDuration,
+              curve: _fastEffectsCurve,
               child: ScaleTransition(
                 alignment: scaleAlignment,
-                scale: highlightPressScaleAnimation,
+                scale: reduced
+                    ? const AlwaysStoppedAnimation(1.0)
+                    : highlightPressScaleAnimation,
                 child: widget.child,
               ),
             ),
@@ -518,69 +519,6 @@ class _SegmentState<T> extends State<_Segment<T>>
       ),
     );
   }
-}
-
-class _SegmentSeparator extends StatefulWidget {
-  const _SegmentSeparator({
-    required ValueKey<int> key,
-    required this.highlighted,
-  }) : super(key: key);
-
-  final bool highlighted;
-
-  @override
-  _SegmentSeparatorState createState() => _SegmentSeparatorState();
-}
-
-class _SegmentSeparatorState extends State<_SegmentSeparator>
-    with TickerProviderStateMixin<_SegmentSeparator> {
-  late final AnimationController separatorOpacityController;
-
-  @override
-  void initState() {
-    super.initState();
-
-    separatorOpacityController = AnimationController(
-      duration: _kSpringAnimationDuration,
-      value: widget.highlighted ? 0 : 1,
-      vsync: this,
-    );
-  }
-
-  @override
-  void didUpdateWidget(_SegmentSeparator oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    assert(oldWidget.key == widget.key);
-
-    if (oldWidget.highlighted != widget.highlighted) {
-      separatorOpacityController.animateTo(
-        widget.highlighted ? 0 : 1,
-        duration: _kSpringAnimationDuration,
-        curve: Curves.ease,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    separatorOpacityController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: separatorOpacityController,
-        child: const SizedBox(width: _kSeparatorWidth),
-        builder: (context, child) => Padding(
-          padding: _kSeparatorInset,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Colors.transparent,
-            ),
-            child: child,
-          ),
-        ),
-      );
 }
 
 class _CommonTabBarRenderWidget<T extends Object>
