@@ -198,6 +198,23 @@ void main() {
     expect(locale(), isNull);
   });
 
+  test('palette accepts standalone options and ignores invalid colors', () {
+    const personal = ThemeProps();
+    expect(providerPalette(personal, 'not-a-color'), isNull);
+    expect(providerPalette(personal, 'pureBlack')?.pureBlack, isTrue);
+    expect(providerPalette(personal, 'expressive')?.schemeVariant,
+        DynamicSchemeVariant.expressive);
+    expect(providerPalette(personal, 'ff345678')?.primaryColor, 0xff345678);
+  });
+
+  test('system accent is distinct from a missing seed after a restart', () {
+    const config = Config(themeProps: ThemeProps(primaryColor: null));
+    final restored = Config.compatibleFromJson(jsonDecode(jsonEncode(config)));
+    expect(restored.themeProps.primaryColor, isNull);
+    expect(
+        ThemeProps.fromJson({}).primaryColor, const ThemeProps().primaryColor);
+  });
+
   testWidgets('profile warnings identify unusable subscriptions',
       (tester) async {
     globalState.config = Config(
@@ -306,6 +323,119 @@ void main() {
       await tester.pumpAndSettle();
       expect(view, findsNothing);
       expect(find.text(strings.application), findsOneWidget);
+    });
+  }
+
+  testWidgets('desktop palette centers full and partial rows in a sheet',
+      (tester) async {
+    await _mount(
+        tester, const Center(child: SizedBox(width: 400, child: ThemeView())),
+        width: 1000);
+    await tester.tap(find.text(AppLocalizations.current.personalPalette));
+    await tester.pumpAndSettle();
+    final palette = find
+        .ancestor(
+            of: find.byIcon(Icons.colorize_rounded),
+            matching: find.byType(Wrap))
+        .first;
+    final rows = <double, List<double>>{};
+    for (final child in tester.widget<Wrap>(palette).children) {
+      final center = tester.getCenter(find.byWidget(child));
+      (rows[center.dy] ??= []).add(center.dx);
+    }
+    expect(rows.length, greaterThan(1));
+    for (final row in rows.values) {
+      expect((row.first + row.last) / 2, closeTo(500, .01));
+    }
+  });
+
+  testWidgets('system swatch stays recognizable and cannot be removed',
+      (tester) async {
+    final container = await _mount(tester, const ThemeView());
+    await tester.tap(find.text(AppLocalizations.current.personalPalette));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.colorize_rounded));
+    await tester.pumpAndSettle();
+    expect(container.read(effectiveThemeProvider).primaryColor, isNull);
+    expect(find.byIcon(Icons.colorize_rounded), findsOneWidget);
+    expect(
+        tester
+            .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.delete_outline_rounded))
+            .onPressed,
+        isNull);
+  });
+
+  testWidgets('scheme picker previews every variant at narrow widths',
+      (tester) async {
+    globalState.appState =
+        globalState.appState.copyWith(viewSize: const Size(320, 900));
+    final container = await _mount(tester, const ThemeView(), width: 320);
+    final strings = AppLocalizations.current;
+    await tester.tap(find.text(strings.personalPalette));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(strings.colorSchemes));
+    await tester.tap(find.text(strings.colorSchemes));
+    await tester.pumpAndSettle();
+    final options = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(ListTile));
+    expect(options, findsNWidgets(DynamicSchemeVariant.values.length));
+    expect(
+        tester.widgetList<ListTile>(options).every((o) => o.trailing != null),
+        isTrue);
+    await tester.ensureVisible(options.last);
+    await tester.pumpAndSettle();
+    await tester.tap(options.last);
+    await tester.pumpAndSettle();
+    expect(container.read(effectiveThemeProvider).schemeVariant,
+        DynamicSchemeVariant.values.last);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'personal palette survives refresh and profile changes ($brightness)',
+        (tester) async {
+      final container =
+          await _mount(tester, const ThemeView(), brightness: brightness);
+      final strings = AppLocalizations.current;
+      ThemeProps effective() => container.read(effectiveThemeProvider);
+      expect(effective().primaryColor, 0xff123456);
+      expect(effective().pureBlack, isTrue);
+      expect(effective().schemeVariant, DynamicSchemeVariant.vibrant);
+      expect(find.text(strings.colorSchemes), findsNothing);
+      await tester.tap(find.text(strings.light));
+      await tester.pumpAndSettle();
+      expect(effective().themeMode, ThemeMode.light);
+      await tester.tap(find.text(strings.personalPalette));
+      await tester.pumpAndSettle();
+      expect(effective().primaryColor, 0xffabcdef);
+      expect(find.text(strings.colorSchemes), findsOneWidget);
+      await tester.tap(find.text(strings.pureBlackMode));
+      await tester.pumpAndSettle();
+      expect(effective().pureBlack, isTrue);
+      container.read(profilesProvider.notifier).updateProfile(
+          'provider',
+          (p) => p.copyWith(providerHeaders: {
+                ...p.providerHeaders,
+                'gektusclashx-hex': 'aa3344:neutral'
+              }));
+      await tester.pumpAndSettle();
+      final restored = Profile.fromJson(
+          jsonDecode(jsonEncode(container.read(currentProfileProvider))));
+      expect(restored.usePersonalPalette, isTrue);
+      expect(effective().primaryColor, 0xffabcdef);
+      await tester.tap(find.text(strings.personalPalette));
+      await tester.pumpAndSettle();
+      expect(effective().primaryColor, 0xffaa3344);
+      expect(effective().pureBlack, isFalse);
+      expect(effective().themeMode, ThemeMode.light);
+      container.read(currentProfileIdProvider.notifier).value = 'local';
+      await tester.pumpAndSettle();
+      expect(find.text(strings.personalPalette), findsNothing);
+      expect(effective().primaryColor, 0xffabcdef);
+      expect(effective().pureBlack, isTrue);
+      expect(tester.takeException(), isNull);
     });
   }
 

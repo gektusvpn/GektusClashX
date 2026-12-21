@@ -1,160 +1,154 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:math';
-import 'dart:ui' as ui;
-
-import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/enum/enum.dart';
-import 'package:gektusclashx/models/selector.dart';
-import 'package:gektusclashx/providers/config.dart';
-import 'package:gektusclashx/state.dart';
-import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/providers/providers.dart';
+import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
+import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:intl/intl.dart';
 
-class ThemeModeItem {
-  const ThemeModeItem({
-    required this.themeMode,
-    required this.iconData,
-    required this.label,
-  });
-  final ThemeMode themeMode;
-  final IconData iconData;
-  final String label;
-}
-
-class FontFamilyItem {
-  const FontFamilyItem({
-    required this.fontFamily,
-    required this.label,
-  });
-  final FontFamily fontFamily;
-  final String label;
-}
-
-class ThemeView extends StatelessWidget {
+class ThemeView extends ConsumerWidget {
   const ThemeView({super.key});
 
   @override
-  Widget build(BuildContext context) => const SingleChildScrollView(
-        child: Column(
-          spacing: 24,
-          children: [
-            _ThemeModeItem(),
-            _PrimaryColorItem(),
-            _PrueBlackItem(),
-            _TextScaleFactorItem(),
-            SizedBox(
-              height: 64,
-            ),
-          ],
-        ),
-      );
-}
-
-class ItemCard extends StatelessWidget {
-  const ItemCard({
-    super.key,
-    required this.info,
-    required this.child,
-    this.actions = const [],
-  });
-  final Widget child;
-  final Info info;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-        runSpacing: 16,
-        children: [
-          InfoHeader(
-            info: info,
-            actions: actions,
-          ),
-          child,
-        ],
-      );
-}
-
-class _ThemeModeItem extends ConsumerWidget {
-  const _ThemeModeItem();
-
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode =
-        ref.watch(themeSettingProvider.select((state) => state.themeMode));
-    final themeModeItems = <ThemeModeItem>[
-      ThemeModeItem(
-        iconData: Icons.auto_mode,
-        label: appLocalizations.auto,
-        themeMode: ThemeMode.system,
-      ),
-      ThemeModeItem(
-        iconData: Icons.light_mode,
-        label: appLocalizations.light,
-        themeMode: ThemeMode.light,
-      ),
-      ThemeModeItem(
-        iconData: Icons.dark_mode,
-        label: appLocalizations.dark,
-        themeMode: ThemeMode.dark,
-      ),
-    ];
-    return ItemCard(
-      info: Info(
-        label: appLocalizations.themeMode,
-        iconData: Icons.brightness_high,
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        height: 48,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: themeModeItems.length,
-          itemBuilder: (_, index) {
-            final themeModeItem = themeModeItems[index];
-            return CommonCard(
-              isSelected: themeModeItem.themeMode == themeMode,
-              onPressed: () {
-                ref.read(themeSettingProvider.notifier).updateState(
-                      (state) => state.copyWith(
-                        themeMode: themeModeItem.themeMode,
+    final profile = ref.watch(currentProfileProvider);
+    final managed = ref.watch(managedPaletteProvider);
+    final personal = profile?.usePersonalPalette ?? false;
+    final theme = ref.watch(effectiveThemeProvider);
+    final strings = appLocalizations;
+    final settings = ref.read(themeSettingProvider.notifier);
+    final scale = theme.textScale;
+    final percent = '${(scale.scale * 100).round()}%';
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            SettingsGroup(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Text(strings.themeMode,
+                          style: context.textTheme.titleMedium),
+                      SettingsChoices<ThemeMode>(
+                        value: theme.themeMode,
+                        labels: {
+                          ThemeMode.system: strings.auto,
+                          ThemeMode.light: strings.light,
+                          ThemeMode.dark: strings.dark,
+                        },
+                        icons: const {
+                          ThemeMode.system: Icons.brightness_auto_outlined,
+                          ThemeMode.light: Icons.light_mode_outlined,
+                          ThemeMode.dark: Icons.dark_mode_outlined,
+                        },
+                        onChanged: (mode) => settings
+                            .updateState((s) => s.copyWith(themeMode: mode)),
                       ),
-                    );
-              },
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    Flexible(
-                      child: Icon(
-                        themeModeItem.iconData,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(
-                      width: 6,
-                    ),
-                    Flexible(
-                      child: Text(
-                        themeModeItem.label,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
+                    ]),
               ),
-            );
-          },
-          separatorBuilder: (_, __) => const SizedBox(
-            width: 12,
-          ),
-        ),
-      ),
+            ]),
+            if (profile != null && managed != null)
+              ProfilePreferenceSwitch(
+                title: strings.personalPalette,
+                description: personal
+                    ? strings.personalPaletteDesc
+                    : strings.providerPaletteDesc,
+                value: personal,
+                onChanged: (on) => ref
+                    .read(profilesProvider.notifier)
+                    .updateProfile(
+                        profile.id, (p) => p.copyWith(usePersonalPalette: on)),
+              ),
+            SettingsReveal(
+                child: managed == null || personal
+                    ? const _PrimaryColorItem()
+                    : SettingsGroup(children: [
+                        ListTile(
+                          leading: const _PalettePreview(),
+                          title: Text(strings.themeColor),
+                          subtitle: Text([
+                            Intl.message('${theme.schemeVariant.name}Scheme'),
+                            if (theme.pureBlack) strings.pureBlackMode,
+                          ].join(' · ')),
+                        ),
+                      ])),
+            SettingsReveal(
+                child: SettingsGroup(children: [
+              SwitchListTile(
+                title: Text(strings.textScale),
+                value: scale.enable,
+                onChanged: (on) => settings
+                    .updateState((s) => s.copyWith.textScale(enable: on)),
+              ),
+              if (scale.enable)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(spacing: 12, children: [
+                    Expanded(
+                        child: SliderTheme(
+                      data: _SliderDefaultsM3(context),
+                      child: Slider(
+                        min: minTextScale,
+                        max: maxTextScale,
+                        value: scale.scale,
+                        semanticFormatterCallback: (value) =>
+                            '${(value * 100).round()}%',
+                        onChanged: (value) => settings.updateState(
+                            (s) => s.copyWith.textScale(scale: value)),
+                      ),
+                    )),
+                    Text(percent, style: context.textTheme.titleMedium),
+                  ]),
+                ),
+            ])),
+          ]),
+    );
+  }
+}
+
+class _PalettePreview extends StatelessWidget {
+  const _PalettePreview({this.system = false, this.scheme});
+  final ColorScheme? scheme;
+  final bool system;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = scheme ?? context.colorScheme;
+    return SizedBox.square(
+      dimension: 40,
+      child: ClipOval(
+          child: Stack(fit: StackFit.expand, children: [
+        Column(children: [
+          Expanded(
+              child: ColoredBox(
+                  color: colors.primary, child: const SizedBox.expand())),
+          Expanded(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                Expanded(child: ColoredBox(color: colors.secondaryContainer)),
+                Expanded(child: ColoredBox(color: colors.tertiaryContainer)),
+              ])),
+        ]),
+        if (system)
+          Center(
+              child: CircleAvatar(
+            radius: 12,
+            backgroundColor: colors.surface,
+            child:
+                Icon(Icons.colorize_rounded, color: colors.onSurface, size: 18),
+          )),
+      ])),
     );
   }
 }
@@ -167,17 +161,13 @@ class _PrimaryColorItem extends ConsumerStatefulWidget {
 }
 
 class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
-  int? _removablePrimaryColor;
-
-  int _calcColumns(double maxWidth) => max((maxWidth / 96).ceil(), 3);
-
   Future<void> _handleReset() async {
     final res = await globalState.showMessage(
       message: TextSpan(
         text: appLocalizations.resetTip,
       ),
     );
-    if (res != true) {
+    if (!mounted || res != true) {
       return;
     }
     ref.read(themeSettingProvider.notifier).updateState(
@@ -189,26 +179,23 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
         );
   }
 
-  Future<void> _handleDel() async {
-    if (_removablePrimaryColor == null) {
-      return;
-    }
+  Future<void> _handleDel(int color) async {
     final res = await globalState.showMessage(
       message: TextSpan(
         text: appLocalizations.deleteTip(
-          appLocalizations.colorSchemes,
+          '${appLocalizations.color.toLowerCase()} ${Color(color).hex}',
         ),
       ),
     );
-    if (res != true) {
+    if (!mounted || res != true) {
       return;
     }
     ref.read(themeSettingProvider.notifier).updateState(
       (state) {
         final newPrimaryColors = List<int>.from(state.primaryColors)
-          ..remove(_removablePrimaryColor);
+          ..remove(color);
         var newPrimaryColor = state.primaryColor;
-        if (state.primaryColor == _removablePrimaryColor) {
+        if (state.primaryColor == color) {
           if (newPrimaryColors.contains(defaultPrimaryColor)) {
             newPrimaryColor = defaultPrimaryColor;
           } else {
@@ -221,23 +208,20 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
         );
       },
     );
-    setState(() {
-      _removablePrimaryColor = null;
-    });
   }
 
   Future<void> _handleAdd() async {
     final res = await globalState.showCommonDialog<int>(
       child: const _PaletteDialog(),
     );
-    if (res == null) {
+    if (!mounted || res == null) {
       return;
     }
     final isExists = ref.read(
       themeSettingProvider.select((state) => state.primaryColors.contains(res)),
     );
-    if (isExists && mounted) {
-      context.showNotifier(
+    if (isExists) {
+      await context.showNotifier(
         appLocalizations.existsTip(
           appLocalizations.colorSchemes,
         ),
@@ -246,6 +230,7 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
     }
     ref.read(themeSettingProvider.notifier).updateState(
           (state) => state.copyWith(
+            primaryColor: res,
             primaryColors: List.from(
               state.primaryColors,
             )..add(res),
@@ -254,20 +239,25 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
   }
 
   Future<void> _handleChangeSchemeVariant() async {
-    final schemeVariant = ref.read(
-      themeSettingProvider.select(
-        (state) => state.schemeVariant,
-      ),
-    );
+    final theme = ref.read(themeSettingProvider);
+    final brightness = Theme.of(context).brightness;
+    final seed = theme.primaryColor == null
+        ? systemSeedColor(brightness)
+        : Color(theme.primaryColor!);
     final value = await globalState.showCommonDialog<DynamicSchemeVariant>(
       child: OptionsDialog<DynamicSchemeVariant>(
         title: appLocalizations.colorSchemes,
         options: DynamicSchemeVariant.values,
         textBuilder: (item) => Intl.message("${item.name}Scheme"),
-        value: schemeVariant,
+        value: theme.schemeVariant,
+        trailingBuilder: (variant) => _PalettePreview(
+            scheme: ColorScheme.fromSeed(
+                seedColor: seed,
+                brightness: brightness,
+                dynamicSchemeVariant: variant)),
       ),
     );
-    if (value == null) {
+    if (!mounted || value == null) {
       return;
     }
     ref.read(themeSettingProvider.notifier).updateState(
@@ -279,277 +269,125 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
 
   @override
   Widget build(BuildContext context) {
-    final vm4 = ref.watch(
-      themeSettingProvider.select(
-        (state) => VM4(
-          a: state.primaryColor,
-          b: state.primaryColors,
-          c: state.schemeVariant,
-          d: state.primaryColor == defaultPrimaryColor &&
-              intListEquality.equals(state.primaryColors, defaultPrimaryColors),
-        ),
+    final theme = ref.watch(themeSettingProvider);
+    final strings = appLocalizations;
+    final canReset = theme.primaryColor != defaultPrimaryColor ||
+        theme.schemeVariant != DynamicSchemeVariant.tonalSpot ||
+        !intListEquality.equals(theme.primaryColors, defaultPrimaryColors);
+    return SettingsGroup(children: [
+      ListTile(
+        title: Text(strings.colorSchemes),
+        subtitle: Text(Intl.message('${theme.schemeVariant.name}Scheme')),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _handleChangeSchemeVariant,
       ),
-    );
-    final primaryColor = vm4.a;
-    final primaryColors = [null, ...vm4.b];
-    final schemeVariant = vm4.c;
-    final isEquals = vm4.d;
-
-    return CommonPopScope(
-      canPop: _removablePrimaryColor == null,
-      onPop: () {
-        if (_removablePrimaryColor != null) {
-          setState(() {
-            _removablePrimaryColor = null;
-          });
-          return false;
-        }
-        return true;
-      },
-      child: ItemCard(
-        info: Info(
-          label: appLocalizations.themeColor,
-          iconData: Icons.palette,
-        ),
-        actions: genActions(
-          [
-            if (_removablePrimaryColor == null)
-              FilledButton(
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: _handleChangeSchemeVariant,
-                child: Text(Intl.message("${schemeVariant.name}Scheme")),
-              ),
-            if (_removablePrimaryColor != null)
-              FilledButton(
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _removablePrimaryColor = null;
-                  });
-                },
-                child: Text(appLocalizations.cancel),
-              ),
-            if (_removablePrimaryColor == null && !isEquals)
-              IconButton.filledTonal(
-                iconSize: 20,
-                padding: const EdgeInsets.all(4),
-                visualDensity: VisualDensity.compact,
-                onPressed: _handleReset,
-                icon: const Icon(Icons.replay),
-              )
-          ],
-          space: 8,
-        ),
-        child: Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: 16,
-          ),
-          child: LayoutBuilder(
-            builder: (_, constraints) {
-              final columns = _calcColumns(constraints.maxWidth);
-              final itemWidth =
-                  (constraints.maxWidth - (columns - 1) * 16) / columns;
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  for (final color in primaryColors)
-                    Container(
-                      clipBehavior: Clip.none,
-                      width: itemWidth,
-                      height: itemWidth,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          EffectGestureDetector(
-                            child: ColorSchemeBox(
-                              isSelected: color == primaryColor,
-                              primaryColor: color != null ? Color(color) : null,
-                              onPressed: () {
-                                setState(() {
-                                  _removablePrimaryColor = null;
-                                });
-                                ref
-                                    .read(themeSettingProvider.notifier)
-                                    .updateState(
-                                      (state) => state.copyWith(
-                                        primaryColor: color,
-                                      ),
-                                    );
-                              },
-                            ),
-                            onLongPress: () {
-                              setState(() {
-                                _removablePrimaryColor = color;
-                              });
-                            },
-                          ),
-                          if (_removablePrimaryColor != null &&
-                              _removablePrimaryColor == color)
-                            Container(
-                              color: Colors.white.opacity0,
-                              padding: const EdgeInsets.all(8),
-                              child: IconButton.filledTonal(
-                                onPressed: _handleDel,
-                                padding: const EdgeInsets.all(12),
-                                iconSize: 30,
-                                icon: Icon(
-                                  color: context.colorScheme.primary,
-                                  Icons.delete,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (_removablePrimaryColor == null)
-                    Container(
-                      width: itemWidth,
-                      height: itemWidth,
-                      padding: const EdgeInsets.all(
-                        4,
-                      ),
-                      child: IconButton.filledTonal(
-                        onPressed: _handleAdd,
-                        iconSize: 32,
-                        icon: Icon(
-                          color: context.colorScheme.primary,
-                          Icons.add,
-                        ),
-                      ),
-                    )
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PrueBlackItem extends ConsumerWidget {
-  const _PrueBlackItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prueBlack = ref.watch(
-      themeSettingProvider.select(
-        (state) => state.pureBlack,
-      ),
-    );
-    return ListItem.switchItem(
-      leading: const Icon(
-        Icons.contrast,
-      ),
-      horizontalTitleGap: 12,
-      title: Text(
-        appLocalizations.pureBlackMode,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: context.colorScheme.onSurfaceVariant,
-            ),
-      ),
-      delegate: SwitchDelegate(
-        value: prueBlack,
-        onChanged: (value) {
-          ref.read(themeSettingProvider.notifier).updateState(
-                (state) => state.copyWith(
-                  pureBlack: value,
-                ),
-              );
-        },
-      ),
-    );
-  }
-}
-
-class _TextScaleFactorItem extends ConsumerWidget {
-  const _TextScaleFactorItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final textScale = ref.watch(
-      themeSettingProvider.select(
-        (state) => state.textScale,
-      ),
-    );
-    final process = "${((textScale.scale * 100) as double).round()}%";
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: ListItem.switchItem(
-            leading: const Icon(
-              Icons.text_fields,
-            ),
-            horizontalTitleGap: 12,
-            title: Text(
-              appLocalizations.textScale,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: context.colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            delegate: SwitchDelegate(
-              value: textScale.enable,
-              onChanged: (value) {
-                ref.read(themeSettingProvider.notifier).updateState(
-                      (state) => state.copyWith.textScale(
-                        enable: value,
-                      ),
-                    );
-              },
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            mainAxisSize: MainAxisSize.max,
-            spacing: 32,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
             children: [
-              Expanded(
-                child: DisabledMask(
-                  status: !textScale.enable,
-                  child: ActivateBox(
-                    active: textScale.enable,
-                    child: SliderTheme(
-                      data: _SliderDefaultsM3(context),
-                      child: Slider(
-                        padding: EdgeInsets.zero,
-                        min: minTextScale,
-                        max: maxTextScale,
-                        value: textScale.scale,
-                        onChanged: (value) {
-                          ref.read(themeSettingProvider.notifier).updateState(
-                                (state) => state.copyWith.textScale(
-                                  scale: value,
-                                ),
-                              );
-                        },
-                      ),
+              Row(children: [
+                Expanded(
+                    child: Text(strings.themeColor,
+                        style: context.textTheme.titleMedium)),
+                IconButton(
+                    tooltip: strings.deleteSelectedColor,
+                    onPressed: theme.primaryColors.contains(theme.primaryColor)
+                        ? () => _handleDel(theme.primaryColor!)
+                        : null,
+                    icon: const Icon(Icons.delete_outline_rounded)),
+                if (canReset)
+                  IconButton(
+                      tooltip: strings.reset,
+                      onPressed: _handleReset,
+                      icon: const Icon(Icons.restart_alt_rounded)),
+              ]),
+              SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                      alignment: MediaQuery.sizeOf(context).width >= 600 &&
+                              !(ref.watch(isAndroidTVProvider).valueOrNull ??
+                                  false)
+                          ? WrapAlignment.center
+                          : WrapAlignment.start,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final color in [null, ...theme.primaryColors])
+                          _swatch(context, color, color == theme.primaryColor),
+                        IconButton.filledTonal(
+                          constraints: const BoxConstraints.tightFor(
+                              width: 52, height: 52),
+                          tooltip: strings.add,
+                          onPressed: _handleAdd,
+                          icon: const Icon(Icons.add_rounded),
+                        ),
+                      ])),
+            ]),
+      ),
+      SwitchListTile(
+        title: Text(strings.pureBlackMode),
+        value: theme.pureBlack,
+        onChanged: (on) => ref
+            .read(themeSettingProvider.notifier)
+            .updateState((s) => s.copyWith(pureBlack: on)),
+      ),
+    ]);
+  }
+
+  Widget _swatch(BuildContext context, int? value, bool selected) {
+    final seed = value == null ? null : Color(value);
+    final label = seed?.hex ?? appLocalizations.system;
+    return Tooltip(
+        message: label,
+        // Keep touch long-press available for the delete confirmation.
+        triggerMode: TooltipTriggerMode.manual,
+        excludeFromSemantics: true,
+        child: Semantics(
+          label: label,
+          button: true,
+          selected: selected,
+          child: Material(
+            color: selected
+                ? context.colorScheme.secondaryContainer
+                : Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => ref
+                  .read(themeSettingProvider.notifier)
+                  .updateState((s) => s.copyWith(primaryColor: value)),
+              onLongPress: value == null ? null : () => _handleDel(value),
+              onSecondaryTap: value == null ? null : () => _handleDel(value),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  PrimaryColorBox(
+                    primaryColor: seed,
+                    child: _PalettePreview(system: value == null),
+                  ),
+                  PositionedDirectional(
+                    bottom: -4,
+                    end: -4,
+                    child: AnimatedSwitcher(
+                      duration: settingsEffectsDuration(context),
+                      switchInCurve: settingsEffectsCurve,
+                      child: selected
+                          ? CircleAvatar(
+                              radius: 10,
+                              backgroundColor: context.colorScheme.primary,
+                              child: Icon(Icons.check_rounded,
+                                  size: 16,
+                                  color: context.colorScheme.onPrimary))
+                          : const SizedBox.square(dimension: 20),
                     ),
                   ),
-                ),
+                ]),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Text(
-                  process,
-                  style: context.textTheme.titleMedium,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
-    );
+        ));
   }
 }
 
@@ -561,7 +399,13 @@ class _PaletteDialog extends StatefulWidget {
 }
 
 class _PaletteDialogState extends State<_PaletteDialog> {
-  final _controller = ValueNotifier<ui.Color>(Colors.transparent);
+  final _controller = ValueNotifier<Color>(const Color(defaultPrimaryColor));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => CommonDialog(
@@ -597,14 +441,9 @@ class _PaletteDialogState extends State<_PaletteDialog> {
             ),
             ValueListenableBuilder(
               valueListenable: _controller,
-              builder: (_, color, __) => PrimaryColorBox(
-                primaryColor: color,
-                child: FilledButton(
-                  onPressed: () {},
-                  child: Text(
-                    _controller.value.hex,
-                  ),
-                ),
+              builder: (_, color, __) => Chip(
+                avatar: CircleAvatar(backgroundColor: color),
+                label: Text(color.hex),
               ),
             ),
           ],
