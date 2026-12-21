@@ -332,5 +332,10 @@ class Config with _$Config {
 }
 
 extension ConfigExt on Config {
+  // Startup and background isolates may not have a Riverpod container yet.
+  AppSettingProps get effectiveAppSetting =>
+      currentProfile?.subscriptionHeaders.managedSettings.applyTo(appSetting) ??
+      appSetting;
+
   Profile? get currentProfile => profiles.getProfile(currentProfileId);
 }

@@ -1,6 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show StateProvider;
 import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/plugins/tile.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/plugins/tile.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -149,6 +150,11 @@ class Profiles extends _$Profiles with AutoDisposeNotifierMixin {
   }
 }
 
+// At startup the persisted profile is the last known configuration.
+// Switching to a different profile must wait for the core to accept it.
+final confirmedSettingsProfileIdProvider =
+    StateProvider<String?>((ref) => globalState.config.currentProfileId);
+
 @riverpod
 class CurrentProfileId extends _$CurrentProfileId
     with AutoDisposeNotifierMixin {
@@ -157,6 +163,8 @@ class CurrentProfileId extends _$CurrentProfileId
 
   @override
   void onUpdate(String? value) {
+    // Capture the previous id before changing the persisted selection.
+    ref.read(confirmedSettingsProfileIdProvider);
     globalState.config = globalState.config.copyWith(
       currentProfileId: value,
     );

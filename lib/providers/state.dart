@@ -46,6 +46,51 @@ Config configState(Ref ref) {
   );
 }
 
+final runtimeConfigProvider =
+    StateProvider<({String id, Map<String, dynamic> config})?>((ref) => null);
+
+final visibleRuntimeConfigProvider = Provider<Map<String, dynamic>?>((ref) {
+  final profile = ref.watch(currentProfileProvider);
+  if (profile == null || !profile.showRuntimeConfig) return null;
+  final snapshot = ref.watch(runtimeConfigProvider);
+  return snapshot?.id == profile.id ? snapshot?.config : null;
+});
+
+// Keep serialization and preference edits on appSettingProvider. Only runtime
+// readers consume the effective flags of the confirmed active subscription.
+final managedSettingsProvider = Provider<SubscriptionSettings>((ref) {
+  final confirmed = ref.watch(confirmedSettingsProfileIdProvider);
+  final profile = ref.watch(currentProfileProvider);
+  if (profile == null || profile.id != confirmed) return const {};
+  return profile.subscriptionHeaders.managedSettings;
+});
+
+final effectiveAppSettingProvider = Provider<AppSettingProps>((ref) =>
+    ref.watch(managedSettingsProvider).applyTo(ref.watch(appSettingProvider)));
+
+final settingManagedProvider = Provider.family<bool, SubscriptionSetting>((ref,
+        key) =>
+    !ref.watch(appSettingProvider.select((s) => s.overrideProviderSettings)) &&
+    ref.watch(managedSettingsProvider).containsKey(key));
+
+final managedPaletteProvider = Provider<ThemeProps?>((ref) {
+  final headers = ref.watch(currentProfileProvider)?.subscriptionHeaders;
+  if (headers == null || headers.apply != SubscriptionApply.managed) {
+    return null;
+  }
+  return headers.palette(ref.watch(themeSettingProvider));
+});
+
+final effectiveThemeProvider = Provider<ThemeProps>((ref) {
+  final personal = ref.watch(
+      currentProfileProvider.select((p) => p?.usePersonalPalette ?? false));
+  if (!personal) {
+    final managed = ref.watch(managedPaletteProvider);
+    if (managed != null) return managed;
+  }
+  return ref.watch(themeSettingProvider);
+});
+
 // Keep provider defaults separate from the user's persisted global layout.
 // Only the active subscription's confirmed headers may affect its presentation.
 final locationsStyleProvider = Provider<ProxiesStyle>((ref) {
@@ -89,7 +134,7 @@ GroupsState currentGroupsState(Ref ref) {
 
 @riverpod
 NavigationItemsState navigationsState(Ref ref) {
-  final openLogs = ref.watch(appSettingProvider).openLogs;
+  final openLogs = ref.watch(effectiveAppSettingProvider).openLogs;
   final hasProxies = ref.watch(
       currentGroupsStateProvider.select((state) => state.value.isNotEmpty));
   return NavigationItemsState(
@@ -197,7 +242,7 @@ TrayState trayState(Ref ref) {
     patchClashConfigProvider,
   );
   final appSetting = ref.watch(
-    appSettingProvider,
+    effectiveAppSettingProvider,
   );
   final groups = ref
       .watch(

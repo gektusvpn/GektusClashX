@@ -61,7 +61,7 @@ Future<void> main(List<String> args) async {
     final version = await startupStage('system.version', () => system.version);
     await startupStage('core.preload', clashCore.preload);
     await startupStage('state.init', () => globalState.initApp(version));
-    silentLaunch = globalState.config.appSetting.silentLaunch;
+    silentLaunch = globalState.config.effectiveAppSetting.silentLaunch;
     startupLog(
         'config ready version=${globalState.packageInfo.version} silentLaunch=$silentLaunch');
     await startupStage(

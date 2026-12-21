@@ -6,7 +6,7 @@ part of '../config.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$appSettingHash() => r'bdfb909f056bf7aec165ceffd218254c33f91aaa';
+String _$appSettingHash() => r'7979064f060f97a36000d30cc26cb91ec699b78b';
 
 /// See also [AppSetting].
 @ProviderFor(AppSetting)
@@ -98,7 +98,7 @@ final profilesProvider =
 );
 
 typedef _$Profiles = AutoDisposeNotifier<List<Profile>>;
-String _$currentProfileIdHash() => r'6a11a2c9c98b102e8cc59bf73828dc20b0356901';
+String _$currentProfileIdHash() => r'94515a16a90d5fb62db274ec800d4717b7df40ac';
 
 /// See also [CurrentProfileId].
 @ProviderFor(CurrentProfileId)

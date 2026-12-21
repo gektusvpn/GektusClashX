@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
+import 'package:gektusclashx/providers/state.dart';
 import 'package:gektusclashx/providers/app.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   void initState() {
     super.initState();
     ref.listenManual(
-      appSettingProvider.select((state) => state.autoLaunch),
+      effectiveAppSettingProvider.select((state) => state.autoLaunch),
       (prev, next) {
         if (prev != next) {
           debouncer.call(

@@ -40,7 +40,7 @@ final currentGroupsStateProvider = AutoDisposeProvider<GroupsState>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CurrentGroupsStateRef = AutoDisposeProviderRef<GroupsState>;
-String _$navigationsStateHash() => r'802ae70cc8b7d7f5620b340911da89d74960bfbd';
+String _$navigationsStateHash() => r'14141324646c0b35fc205849f378ad80d4cd991b';
 
 /// See also [navigationsState].
 @ProviderFor(navigationsState)
@@ -59,7 +59,7 @@ final navigationsStateProvider =
 // ignore: unused_element
 typedef NavigationsStateRef = AutoDisposeProviderRef<NavigationItemsState>;
 String _$currentNavigationsStateHash() =>
-    r'cc8ff9a21d2c8bf0c0fb07cb5c5ff3b582f3887a';
+    r'4edc363e88816273b2d81cfc017aa0a809941164';
 
 /// See also [currentNavigationsState].
 @ProviderFor(currentNavigationsState)
@@ -126,7 +126,7 @@ final proxyStateProvider = AutoDisposeProvider<ProxyState>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef ProxyStateRef = AutoDisposeProviderRef<ProxyState>;
-String _$trayStateHash() => r'2d9dd23e9b51508d2bb8f1eb91c89c5f0da1aae2';
+String _$trayStateHash() => r'b9dc7c63aa12eca82599452850523087f1278b07';
 
 /// See also [trayState].
 @ProviderFor(trayState)

@@ -532,168 +532,27 @@ class AppController {
     _ref.read(localIpProvider.notifier).value = await utils.getLocalIpAddress();
   }
 
-  void applySubscriptionSettings(Set<String>? settings) {
-    try {
-      final currentSettings = _ref.read(appSettingProvider);
-      if (currentSettings.overrideProviderSettings) {
-        commonPrint.log(
-            "Override provider settings enabled - ignoring subscription settings");
-        return;
-      }
-
-      // If settings is null (header removed), reset to defaults (false)
-      final effectiveSettings = settings ?? {};
-
-      _ref
-          .read(appSettingProvider.notifier)
-          .updateState((state) => state.copyWith(
-                minimizeOnExit: effectiveSettings.contains('minimize'),
-                autoLaunch: effectiveSettings.contains('autorun'),
-                silentLaunch: effectiveSettings.contains('shadowstart'),
-                autoRun: effectiveSettings.contains('autostart'),
-                autoCheckUpdate: effectiveSettings.contains('autoupdate'),
-                openLogs: effectiveSettings.contains('openlogs'),
-                closeConnections:
-                    effectiveSettings.contains('closeconnections'),
-              ));
-    } catch (e) {
-      // Silently ignore subscription settings errors
-    }
-  }
-
-  Future<void> _applyAllHeaderSettings(Profile profile,
-      {required bool isNewProfile}) async {
-    final headers = profile.providerHeaders;
-    if (headers.isEmpty) return;
-
-    final customBehavior = headers['gektusclashx-custom'];
-
-    final shouldApply = switch (customBehavior) {
-      'add' => isNewProfile,
-      'update' => true,
-      _ => false,
-    };
-
-    if (!shouldApply) return;
-
-    // Await detection so the first import also uses the TV header allowlist.
+  // Only explicit one-time imports write personal defaults. Refreshing a
+  // subscription or selecting it later must never replay this operation.
+  Future<void> _applyImportDefaults(Profile profile) async {
+    final headers = profile.subscriptionHeaders;
+    if (headers.apply != SubscriptionApply.once) return;
     final isAndroidTV = await _ref.read(isAndroidTVProvider.future);
-    if (!isNewProfile && _ref.read(currentProfileIdProvider) != profile.id) {
-      return;
+    final settings = headers.settings;
+    if (settings.isNotEmpty) {
+      _ref.read(appSettingProvider.notifier).updateState(settings.applyTo);
     }
-    _applyProviderSettings(headers);
-    _applyThemeColor(headers);
-    // 'add' is a one-time preference. 'update' is derived per profile.
-    if (customBehavior == 'add' && profile.proxiesViewOverride == null) {
+    final palette = headers.palette(_ref.read(themeSettingProvider));
+    if (palette != null && !profile.usePersonalPalette) updateTheme(palette);
+    if (profile.activeLocationsView == null) {
       _applyCustomViewSettings(profile, isAndroidTV: isAndroidTV);
     }
   }
 
   @protected
-  Future<void> applyConfirmedProfileHeaders(Profile profile) =>
-      _applyAllHeaderSettings(profile, isNewProfile: false);
-
-  void _applyProviderSettings(Map<String, String> headers) {
-    try {
-      final currentSettings = _ref.read(appSettingProvider);
-      if (currentSettings.overrideProviderSettings) {
-        commonPrint.log(
-            "Override provider settings enabled - ignoring provider settings");
-        return;
-      }
-
-      final settingsHeader = headers['gektusclashx-settings'];
-      if (settingsHeader != null) {
-        final settings = settingsHeader
-            .split(',')
-            .map((s) => s.trim().toLowerCase())
-            .where((s) => s.isNotEmpty)
-            .toSet();
-        applySubscriptionSettings(settings);
-      }
-    } catch (e) {
-      commonPrint.log("Failed to apply provider settings: $e");
-    }
-  }
-
-  void _applyThemeColor(Map<String, String> headers) {
-    try {
-      final hexHeader = headers['gektusclashx-hex'];
-      if (hexHeader != null && hexHeader.isNotEmpty) {
-        _applyThemeColorFromHex(hexHeader);
-      }
-    } catch (e) {
-      commonPrint.log("Failed to apply theme color: $e");
-    }
-  }
-
-  void _applyThemeColorFromHex(String hexHeader) {
-    try {
-      final parts = hexHeader.split(':');
-      final hexString = parts[0].trim().replaceAll('#', '');
-      final variantName = parts.length > 1 ? parts[1].trim() : null;
-
-      // Check for pureblack flag in any position after color
-      bool enablePureBlack = false;
-      for (int i = 1; i < parts.length; i++) {
-        final part = parts[i].trim().toLowerCase();
-        if (part == 'pureblack') {
-          enablePureBlack = true;
-          break;
-        }
-      }
-
-      if (hexString.length != 6 && hexString.length != 8) {
-        commonPrint.log('Invalid hex color length: $hexString');
-        return;
-      }
-
-      final colorValue = int.parse(
-        hexString.length == 6 ? 'FF$hexString' : hexString,
-        radix: 16,
-      );
-
-      commonPrint.log(
-          'Applying theme from gektusclashx-hex: #${hexString.toUpperCase()}'
-          '${variantName != null ? ', variant=$variantName' : ''}'
-          '${enablePureBlack ? ', pureBlack=true' : ''}');
-
-      _ref.read(themeSettingProvider.notifier).updateState((state) {
-        final updatedColors = [...state.primaryColors];
-        if (!updatedColors.contains(colorValue)) {
-          updatedColors.add(colorValue);
-        }
-
-        DynamicSchemeVariant? newVariant;
-        if (variantName != null && variantName.toLowerCase() != 'pureblack') {
-          try {
-            newVariant = DynamicSchemeVariant.values.firstWhere(
-              (v) => v.name.toLowerCase() == variantName.toLowerCase(),
-            );
-            commonPrint.log('Using scheme variant: ${newVariant.name}');
-          } catch (e) {
-            commonPrint.log(
-                'Unknown variant: $variantName, using current: ${state.schemeVariant.name}');
-          }
-        }
-
-        commonPrint.log(
-            'Theme updated: primaryColor=#${colorValue.toRadixString(16).toUpperCase()}'
-            '${enablePureBlack ? ', pureBlack=true' : ''}');
-
-        return state.copyWith(
-          primaryColor: colorValue,
-          primaryColors: updatedColors,
-          schemeVariant: newVariant ?? state.schemeVariant,
-          pureBlack: enablePureBlack,
-        );
-      });
-
-      savePreferencesDebounce();
-
-      commonPrint.log('Theme applied successfully');
-    } catch (e) {
-      commonPrint.log('Failed to parse hex color from header: $hexHeader - $e');
+  void applyConfirmedProfileHeaders(Profile profile) {
+    if (_ref.read(currentProfileIdProvider) == profile.id) {
+      _ref.read(confirmedSettingsProfileIdProvider.notifier).state = profile.id;
     }
   }
 
@@ -748,6 +607,7 @@ class AppController {
         if (active && staged['operation'] != null) {
           if (_headless && !await beginBackgroundApply!()) return;
           await _setupClashConfig();
+          if (!_headless) await _refreshProfileState();
           return;
         }
         // Inactive subscriptions are only published on selection. Repeated
@@ -1380,20 +1240,10 @@ class AppController {
           if (_ref.read(currentProfileIdProvider) != approved.id) {
             throw const _ProfileCompatibilityCheckSuperseded();
           }
-          final original = journal['original'];
-          final originalHeaders =
-              original is Map ? original['providerHeaders'] : null;
-          if (originalHeaders is Map &&
-              originalHeaders.containsKey('gektusclashx-settings') &&
-              !approved.providerHeaders.containsKey('gektusclashx-settings')) {
-            applySubscriptionSettings(null);
-          }
-          final profile = _ref.read(profilesProvider).getProfile(approved.id)!;
           if (journal['new-import'] == true) {
-            await _applyAllHeaderSettings(profile, isNewProfile: true);
-          } else {
-            await applyConfirmedProfileHeaders(profile);
+            await _applyImportDefaults(approved);
           }
+          applyConfirmedProfileHeaders(approved);
           if (!await preferences.saveConfig(globalState.config)) {
             throw SubscriptionStateError(SubscriptionIssue.saveSettings);
           }
@@ -1422,7 +1272,7 @@ class AppController {
         throw StateError(message);
       }
       if (selected != null && stillSelected()) {
-        await applyConfirmedProfileHeaders(selected);
+        applyConfirmedProfileHeaders(selected);
       }
     }
     final committed = candidate;
@@ -1724,7 +1574,8 @@ class AppController {
       'group-name': group,
       'proxy-name': proxy,
       'revision': revision,
-      'close-connections': _ref.read(appSettingProvider).closeConnections,
+      'close-connections':
+          _ref.read(effectiveAppSettingProvider).closeConnections,
     };
     final reply = await resolveProxySwitch(
       send: () => clashCore.proxySwitch(request),
@@ -1827,7 +1678,7 @@ class AppController {
       await system.back();
       return;
     }
-    if (_ref.read(appSettingProvider).minimizeOnExit) {
+    if (_ref.read(effectiveAppSettingProvider).minimizeOnExit) {
       if (system.isDesktop) {
         savePreferencesDebounce();
       }
@@ -1995,7 +1846,7 @@ class AppController {
 
   Future<void> autoCheckUpdate() async {
     await _initializeAutoCheckUpdate();
-    if (!_ref.read(appSettingProvider).autoCheckUpdate) return;
+    if (!_ref.read(effectiveAppSettingProvider).autoCheckUpdate) return;
     try {
       await checkAppUpdate();
     } catch (error) {
@@ -2013,12 +1864,11 @@ class AppController {
     if (prefs.getBool(initializationKey) == true) return;
 
     final settings = _ref.read(appSettingProvider);
-    final providerManagesSettings = globalState
-            .config.currentProfile?.providerHeaders
-            .containsKey('gektusclashx-settings') ??
-        false;
+    final headers = globalState.config.currentProfile?.subscriptionHeaders;
+    final importedDefault = headers?.apply == SubscriptionApply.once &&
+        headers!.settings.containsKey(SubscriptionSetting.autoCheckUpdate);
 
-    if (!providerManagesSettings &&
+    if (!importedDefault &&
         !settings.overrideProviderSettings &&
         !settings.autoCheckUpdate) {
       _ref.read(appSettingProvider.notifier).updateState(
@@ -2374,7 +2224,7 @@ class AppController {
   Future<void> init() async {
     if (Platform.isWindows) {
       await window?.applyStartupVisibility(
-          silentLaunch: _ref.read(appSettingProvider).silentLaunch);
+          silentLaunch: _ref.read(effectiveAppSettingProvider).silentLaunch);
     } else {
       FlutterError.onError = (details) {
         commonPrint.log(details.stack.toString());
@@ -2429,12 +2279,12 @@ class AppController {
       await startupStage('status.init', _initStatus);
     }
     autoLaunch?.updateStatus(
-      _ref.read(appSettingProvider).autoLaunch,
+      _ref.read(effectiveAppSettingProvider).autoLaunch,
     );
     unawaited(autoUpdateProfiles(onStartup: true));
     unawaited(autoCheckUpdate());
     if (!Platform.isMacOS && !Platform.isWindows) {
-      if (!_ref.read(appSettingProvider).silentLaunch) {
+      if (!_ref.read(effectiveAppSettingProvider).silentLaunch) {
         window?.show();
       } else {
         window?.hide();
@@ -2445,7 +2295,7 @@ class AppController {
     if (coreUnavailable) {
       unawaited(showDesktopStartFailure(
         (status: ListenerStatus.unavailable, port: null),
-        connectOnRetry: _ref.read(appSettingProvider).autoRun,
+        connectOnRetry: _ref.read(effectiveAppSettingProvider).autoRun,
       ));
     }
   }
@@ -2464,7 +2314,7 @@ class AppController {
     }
     final status = globalState.isStart == true
         ? true
-        : _ref.read(appSettingProvider).autoRun;
+        : _ref.read(effectiveAppSettingProvider).autoRun;
 
     await updateStatus(status, startup: true);
     if (!status) {
@@ -2623,7 +2473,7 @@ class AppController {
     await _queueConfigSetup(() async {
       if (_ref.read(currentProfileIdProvider) != null) {
         final profile = await download.profile.saveFile(download.bytes);
-        await _applyAllHeaderSettings(profile, isNewProfile: true);
+        await _applyImportDefaults(profile);
         if (profile.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
             'true') {
           _showHwidNotSupportedNotice();
@@ -2837,6 +2687,9 @@ class AppController {
   }
 
   void updateAutoLaunch() {
+    if (_ref.read(settingManagedProvider(SubscriptionSetting.autoLaunch))) {
+      return;
+    }
     _ref.read(appSettingProvider.notifier).updateState(
           (state) => state.copyWith(
             autoLaunch: !state.autoLaunch,
