@@ -1,7 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/widgets/fade_box.dart';
-import 'package:flutter/material.dart';
 
 import 'text.dart';
 
@@ -83,6 +83,7 @@ class CommonCard extends StatelessWidget {
     bool? isSelected,
     this.isPending = false,
     this.menuOpen = false,
+    this.expressiveSelection = false,
     this.type = CommonCardType.plain,
     this.onPressed,
     this.mouseCursor,
@@ -98,6 +99,7 @@ class CommonCard extends StatelessWidget {
   final bool isSelected;
   final bool isPending;
   final bool menuOpen;
+  final bool expressiveSelection;
   final void Function()? onPressed;
   final Widget? selectWidget;
   final Widget child;
@@ -130,15 +132,8 @@ class CommonCard extends StatelessWidget {
     }
 
     if (selectWidget != null && isSelected) {
-      final children = <Widget>[];
-      children.add(childWidget);
-      children.add(
-        Positioned.fill(
-          child: selectWidget!,
-        ),
-      );
       childWidget = Stack(
-        children: children,
+        children: [childWidget, Positioned.fill(child: selectWidget!)],
       );
     }
 
@@ -158,9 +153,14 @@ class CommonCard extends StatelessWidget {
           : WidgetStatePropertyAll(
               onPressed != null ? mouseCursor : SystemMouseCursors.basic),
       elevation: const WidgetStatePropertyAll(0),
-      shape: WidgetStatePropertyAll(
-        RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius)),
-      ),
+      animationDuration:
+          MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
+      shape: WidgetStateProperty.resolveWith((states) {
+        final pressed =
+            expressiveSelection && states.contains(WidgetState.pressed);
+        return RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(pressed ? 8 : radius));
+      }),
       iconColor:
           WidgetStatePropertyAll(isSelected ? foreground : colors.primary),
       iconSize: const WidgetStatePropertyAll(20),
@@ -185,6 +185,7 @@ class CommonCard extends StatelessWidget {
         }
         if (filled) return BorderSide.none;
         return BorderSide(
+            width: isSelected && expressiveSelection ? 2 : 1,
             color: isSelected ? colors.primary : colors.outlineVariant);
       }),
     );

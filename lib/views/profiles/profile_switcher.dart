@@ -3,22 +3,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/common/traffic_format.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/widgets/profile_avatar.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:intl/intl.dart';
 
 import 'add_profile.dart';
+import 'profile_row.dart';
 import 'profiles.dart';
 
 enum _ProfileSwitcherAction { manage, add }
 
-String _profileName(Profile? profile) {
+String _profileName(Profile? profile, String fallback) {
   final label = profile?.label?.trim();
-  return label != null && label.isNotEmpty ? label : profile?.serviceName ?? '';
+  if (label != null && label.isNotEmpty) return label;
+  final service = profile?.serviceName?.trim();
+  return service != null && service.isNotEmpty ? service : fallback;
 }
 
 class ProfileSwitcherButton extends ConsumerStatefulWidget {
@@ -72,6 +74,7 @@ class _ProfileSwitcherButtonState extends ConsumerState<ProfileSwitcherButton> {
           context,
           CommonScaffold(
             title: AppLocalizations.of(context).profiles,
+            disableBackground: true,
             body: const ProfilesView(),
           ),
         );
@@ -83,6 +86,9 @@ class _ProfileSwitcherButtonState extends ConsumerState<ProfileSwitcherButton> {
   Future<void> _openSheet() async {
     final action = await showModalBottomSheet<_ProfileSwitcherAction>(
       context: context,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -106,10 +112,12 @@ class _ProfileSwitcherButtonState extends ConsumerState<ProfileSwitcherButton> {
 
   Widget _trigger(
       BuildContext context, Profile? profile, VoidCallback onPressed) {
-    final name = _profileName(profile);
     final colors = context.colorScheme;
+    final action = AppLocalizations.of(context).selectProfile;
+    final name = _profileName(profile, action);
     return Tooltip(
-      message: name.isEmpty ? AppLocalizations.of(context).selectProfile : name,
+      message: name,
+      excludeFromSemantics: true,
       child: FilledButton.tonal(
         focusNode: _focusNode,
         onPressed: onPressed,
@@ -130,7 +138,9 @@ class _ProfileSwitcherButtonState extends ConsumerState<ProfileSwitcherButton> {
           children: [
             ProfileAvatar(profile: profile, size: 28),
             const SizedBox(width: 4),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                semanticLabel: name == action ? action : '$action, $name'),
           ],
         ),
       ),
@@ -244,13 +254,12 @@ class _ProfileSwitcherContent extends ConsumerWidget {
                   children: [
                     for (final (index, profile) in profiles.indexed) ...[
                       if (index > 0) const SizedBox(height: 2),
-                      _ProfileRow(
+                      ProfileRow(
                         key: ValueKey(profile.id),
                         profile: profile,
                         selected: profile.id == current,
-                        first: index == 0,
-                        last: index == profiles.length - 1,
-                        mouseCursor: mouseCursor,
+                        name: _profileName(profile, strings.profile),
+                        groupRadius: settingsRowRadius(index, profiles.length),
                         surfaceColor: isMobile
                             ? colors.surfaceContainerHigh
                             : colors.surfaceContainer,
@@ -288,114 +297,6 @@ class _ProfileSwitcherContent extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({
-    super.key,
-    required this.profile,
-    required this.selected,
-    required this.first,
-    required this.last,
-    required this.onTap,
-    required this.surfaceColor,
-    this.mouseCursor,
-  });
-
-  final Profile profile;
-  final bool selected;
-  final bool first;
-  final bool last;
-  final VoidCallback onTap;
-  final Color surfaceColor;
-  final MouseCursor? mouseCursor;
-
-  String? _status(BuildContext context) {
-    final info = profile.subscriptionInfo;
-    if (info == null) return null;
-    final strings = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toString();
-    if (info.total > 0) {
-      final used =
-          formatTrafficBytes(info.upload + info.download, locale, strings);
-      final total = formatTrafficBytes(info.total, locale, strings);
-      return '${used.amount} ${used.unit} / ${total.amount} ${total.unit}';
-    }
-    if (info.expire <= 0) return null;
-    final expiration = DateTime.fromMillisecondsSinceEpoch(info.expire * 1000);
-    if (!expiration.isAfter(DateTime.now())) {
-      return strings.subscriptionExpiredStatus;
-    }
-    return strings.subscriptionUntil(
-      DateFormat.yMMMd(locale).format(expiration),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final name = _profileName(profile);
-    final status = _status(context);
-    final foreground =
-        selected ? colors.onSecondaryContainer : colors.onSurface;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        clipBehavior: Clip.antiAlias,
-        color: selected ? colors.secondaryContainer : surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(first ? 20 : 4),
-            bottom: Radius.circular(last ? 20 : 4),
-          ),
-        ),
-        child: InkWell(
-          mouseCursor: mouseCursor,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
-            child: Row(
-              children: [
-                ProfileAvatar(profile: profile, isSelected: selected),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name.isEmpty
-                            ? AppLocalizations.of(context).profile
-                            : name,
-                        style: context.textTheme.labelLarge
-                            ?.copyWith(color: foreground),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (status != null)
-                        Text(
-                          status,
-                          style: context.textTheme.bodySmall?.copyWith(
-                            color:
-                                selected ? foreground : colors.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 12),
-                  Icon(Icons.check_rounded, color: foreground),
-                ],
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

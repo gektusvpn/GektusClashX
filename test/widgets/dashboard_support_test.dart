@@ -310,12 +310,13 @@ void main() {
     testWidgets(
         'profile switcher selects and opens management (mobile: $mobile)',
         (tester) async {
-      const second = Profile(
+      final second = Profile(
         id: 'second',
         label: '🇸🇪 Second profile',
-        autoUpdateDuration: Duration(hours: 1),
+        autoUpdateDuration: const Duration(hours: 1),
+        lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 51)),
         subscriptionInfo:
-            SubscriptionInfo(download: 28542239, total: 1073741824),
+            const SubscriptionInfo(download: 28542239, total: 1073741824),
       );
       final container = await _pumpHeader(
         tester,
@@ -340,7 +341,11 @@ void main() {
       expect(find.text(profiles), findsOneWidget);
       expect(find.text(addProfile), findsOneWidget);
       expect(find.text(mobile ? '27,22 МБ / 1 ГБ' : '27.22 MB / 1 GB'),
-          findsOneWidget);
+          findsNothing);
+      expect(
+          find.text(second.lastUpdateDate!.lastUpdateTimeDesc), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
       final manageButton = find.byTooltip(manage);
       final manageTarget =
           find.ancestor(of: manageButton, matching: find.byType(IconButton));
@@ -423,6 +428,15 @@ void main() {
       await tester.tap(manageButton);
       await tester.pumpAndSettle();
       expect(find.byType(ProfilesView), findsOneWidget);
+      expect(
+          tester
+              .widget<CommonScaffold>(find
+                  .ancestor(
+                      of: find.byType(ProfilesView),
+                      matching: find.byType(CommonScaffold))
+                  .first)
+              .disableBackground,
+          isTrue);
       expect(find.byType(BackButtonIcon), findsOneWidget);
       expect(find.byIcon(Icons.sync), findsOneWidget);
       expect(find.byIcon(Icons.sort), findsOneWidget);
