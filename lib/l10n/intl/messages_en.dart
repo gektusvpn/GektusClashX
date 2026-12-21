@@ -55,33 +55,35 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m13(label) => "${label} must be between 1024 and 49151";
 
-  static String m14(count) =>
+  static String m14(name) => "Actions for profile ${name}";
+
+  static String m15(count) =>
       "${Intl.plural(count, one: '${count} entry', other: '${count} entries')}";
 
-  static String m15(group) => "Test latency for ${group}";
+  static String m16(group) => "Test latency for ${group}";
 
-  static String m16(milliseconds) => "${milliseconds} ms";
+  static String m17(milliseconds) => "${milliseconds} ms";
 
-  static String m17(count) => "${count} items have been selected";
+  static String m18(count) => "${count} items have been selected";
 
-  static String m18(days) => "${days} d left";
+  static String m19(days) => "${days} d left";
 
-  static String m19(days) => "Your subscription expires in ${days} day(s)";
+  static String m20(days) => "Your subscription expires in ${days} day(s)";
 
-  static String m20(date) => "Traffic resets ${date}";
+  static String m21(date) => "Traffic resets ${date}";
 
-  static String m21(total) => "of ${total}";
+  static String m22(total) => "of ${total}";
 
-  static String m22(date) => "Until ${date}";
+  static String m23(date) => "Until ${date}";
 
-  static String m23(label) => "${label} must be a url";
+  static String m24(label) => "${label} must be a url";
 
-  static String m24(days, time) => "${days}d ${time}";
+  static String m25(days, time) => "${days}d ${time}";
 
-  static String m25(port) =>
+  static String m26(port) =>
       "Could not open local port ${port}. Check whether another app is using it.";
 
-  static String m26(count) =>
+  static String m27(count) =>
       "${Intl.plural(count, one: '${count} year ago', other: '${count} years ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -782,6 +784,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "preview": MessageLookupByLibrary.simpleMessage("Preview"),
     "privacyPolicy": MessageLookupByLibrary.simpleMessage("Privacy policy"),
     "profile": MessageLookupByLibrary.simpleMessage("Profile"),
+    "profileActions": m14,
     "profileAutoUpdateIntervalInvalidValidationDesc":
         MessageLookupByLibrary.simpleMessage(
           "Please input a valid interval time format",
@@ -839,7 +842,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profiles": MessageLookupByLibrary.simpleMessage("Profiles"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Profiles sort"),
     "project": MessageLookupByLibrary.simpleMessage("Project"),
-    "providerEntries": m14,
+    "providerEntries": m15,
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
       "Your VPN provider sets the layout.",
     ),
@@ -847,7 +850,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("Proxies"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Proxies setting"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Proxy group"),
-    "proxyGroupDelay": m15,
+    "proxyGroupDelay": m16,
     "proxyGroupReadOnly": MessageLookupByLibrary.simpleMessage(
       "Managed by the group",
     ),
@@ -856,7 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("Timeout"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("TO"),
-    "proxyLatencyValue": m16,
+    "proxyLatencyValue": m17,
     "proxyLayoutReset": MessageLookupByLibrary.simpleMessage("Reset layout"),
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("Proxy nameserver"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage(
@@ -984,7 +987,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("Select Profile"),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m17,
+    "selectedCountTitle": m18,
     "sendToTv": MessageLookupByLibrary.simpleMessage("Send to TV"),
     "sendToTvTitle": MessageLookupByLibrary.simpleMessage("Send to TV"),
     "sentSuccessfullyMessage": MessageLookupByLibrary.simpleMessage(
@@ -1034,7 +1037,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Submit"),
     "subscription": MessageLookupByLibrary.simpleMessage("Subscription"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Active"),
-    "subscriptionDaysLeft": m18,
+    "subscriptionDaysLeft": m19,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
       "Expires today",
     ),
@@ -1047,7 +1050,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Expired",
     ),
-    "subscriptionExpiresInDays": m19,
+    "subscriptionExpiresInDays": m20,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Subscription expires soon",
     ),
@@ -1067,18 +1070,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "Subscription link",
     ),
-    "subscriptionRefillOn": m20,
+    "subscriptionRefillOn": m21,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Traffic resets today",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "Traffic resets tomorrow",
     ),
-    "subscriptionTrafficLimit": m21,
+    "subscriptionTrafficLimit": m22,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Lifetime Subscription",
     ),
-    "subscriptionUntil": m22,
+    "subscriptionUntil": m23,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("Validity"),
     "successTitle": MessageLookupByLibrary.simpleMessage("Success"),
     "support": MessageLookupByLibrary.simpleMessage("Support"),
@@ -1132,6 +1135,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tools": MessageLookupByLibrary.simpleMessage("Settings"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy Port"),
     "traffic": MessageLookupByLibrary.simpleMessage("Traffic"),
+    "trafficExhausted": MessageLookupByLibrary.simpleMessage(
+      "Data limit reached",
+    ),
     "trafficUnlimited": MessageLookupByLibrary.simpleMessage(
       "Unlimited Traffic",
     ),
@@ -1180,13 +1186,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Load a profile from a link",
     ),
-    "urlTip": m23,
+    "urlTip": m24,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "value": MessageLookupByLibrary.simpleMessage("Value"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Vibrant"),
     "view": MessageLookupByLibrary.simpleMessage("View"),
-    "vpnConnectionTimeWithDays": m24,
+    "vpnConnectionTimeWithDays": m25,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Modify VPN related settings",
     ),
@@ -1199,7 +1205,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage(
       "Could not start VPN",
     ),
-    "vpnStartPort": m25,
+    "vpnStartPort": m26,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "Could not start the TUN adapter. Check app permissions and TUN settings.",
     ),
@@ -1226,7 +1232,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("Write"),
     "years": MessageLookupByLibrary.simpleMessage("Years"),
-    "yearsAgo": m26,
+    "yearsAgo": m27,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage(
       "Open zashboard in the app",
     ),

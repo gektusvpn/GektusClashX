@@ -489,6 +489,15 @@
   "clearDataTip": "Это удалит все данные приложения и перезапустит его. Вы уверены?",
   "zoom": "Масштаб",
   "textScale": "Масштабирование текста",
+  "trafficExhausted": "Трафик закончился",
+  "profileActions": "Действия с профилем «{name}»",
+  "@profileActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "internet": "Интернет",
   "systemApp": "Системное приложение",
   "noNetworkApp": "Приложение без сети",

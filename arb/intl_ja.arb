@@ -461,6 +461,15 @@
   "clearDataTip": "これによりすべてのアプリデータが削除され、アプリケーションが再起動されます。よろしいですか？",
   "zoom": "ズーム",
   "textScale": "テキストスケーリング",
+  "trafficExhausted": "データ上限に達しました",
+  "profileActions": "プロファイル「{name}」の操作",
+  "@profileActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "internet": "インターネット",
   "systemApp": "システムアプリ",
   "noNetworkApp": "ネットワークなしアプリ",

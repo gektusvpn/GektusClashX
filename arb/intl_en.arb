@@ -494,6 +494,15 @@
   "clearData": "Clear Data",
   "clearDataTip": "This will delete all app data and restart the application. Are you sure?",
   "textScale": "Text Scaling",
+  "trafficExhausted": "Data limit reached",
+  "profileActions": "Actions for profile {name}",
+  "@profileActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "internet": "Internet",
   "systemApp": "System APP",
   "noNetworkApp": "No network APP",

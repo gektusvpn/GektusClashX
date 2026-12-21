@@ -54,33 +54,35 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m13(label) => "${label} должен быть числом от 1024 до 49151";
 
-  static String m14(count) =>
+  static String m14(name) => "Действия с профилем «${name}»";
+
+  static String m15(count) =>
       "${Intl.plural(count, one: '${count} запись', few: '${count} записи', other: '${count} записей')}";
 
-  static String m15(group) => "Проверить задержку в группе «${group}»";
+  static String m16(group) => "Проверить задержку в группе «${group}»";
 
-  static String m16(milliseconds) => "${milliseconds} мс";
+  static String m17(milliseconds) => "${milliseconds} мс";
 
-  static String m17(count) => "Выбрано ${count} элементов";
+  static String m18(count) => "Выбрано ${count} элементов";
 
-  static String m18(days) => "Осталось ${days} дн.";
+  static String m19(days) => "Осталось ${days} дн.";
 
-  static String m19(days) => "Ваша подписка истекает через ${days} дн.";
+  static String m20(days) => "Ваша подписка истекает через ${days} дн.";
 
-  static String m20(date) => "Сброс трафика ${date}";
+  static String m21(date) => "Сброс трафика ${date}";
 
-  static String m21(total) => "из ${total}";
+  static String m22(total) => "из ${total}";
 
-  static String m22(date) => "до ${date}";
+  static String m23(date) => "до ${date}";
 
-  static String m23(label) => "${label} должен быть URL";
+  static String m24(label) => "${label} должен быть URL";
 
-  static String m24(days, time) => "${days} д. ${time}";
+  static String m25(days, time) => "${days} д. ${time}";
 
-  static String m25(port) =>
+  static String m26(port) =>
       "Не удалось открыть локальный порт ${port}. Проверьте, не использует ли его другое приложение.";
 
-  static String m26(count) =>
+  static String m27(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', other: '${count} лет назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -821,6 +823,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Политика конфиденциальности",
     ),
     "profile": MessageLookupByLibrary.simpleMessage("Профиль"),
+    "profileActions": m14,
     "profileAutoUpdateIntervalInvalidValidationDesc":
         MessageLookupByLibrary.simpleMessage(
           "Пожалуйста, введите действительный формат интервала времени",
@@ -878,7 +881,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profiles": MessageLookupByLibrary.simpleMessage("Профили"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Сортировка профилей"),
     "project": MessageLookupByLibrary.simpleMessage("Проект"),
-    "providerEntries": m14,
+    "providerEntries": m15,
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
       "Вид задаёт VPN-провайдер.",
     ),
@@ -886,7 +889,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("Прокси"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Настройка прокси"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Группа прокси"),
-    "proxyGroupDelay": m15,
+    "proxyGroupDelay": m16,
     "proxyGroupReadOnly": MessageLookupByLibrary.simpleMessage(
       "Выбор задаёт группа",
     ),
@@ -895,7 +898,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("Таймаут"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("т/а"),
-    "proxyLatencyValue": m16,
+    "proxyLatencyValue": m17,
     "proxyLayoutReset": MessageLookupByLibrary.simpleMessage("Сбросить вид"),
     "proxyNameserver": MessageLookupByLibrary.simpleMessage(
       "Прокси-сервер имен",
@@ -1033,7 +1036,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("Выбрать профиль"),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m17,
+    "selectedCountTitle": m18,
     "sendToTv": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sendToTvTitle": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sentSuccessfullyMessage": MessageLookupByLibrary.simpleMessage(
@@ -1085,7 +1088,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Отправить"),
     "subscription": MessageLookupByLibrary.simpleMessage("Подписка"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Активна"),
-    "subscriptionDaysLeft": m18,
+    "subscriptionDaysLeft": m19,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
       "Истекает сегодня",
     ),
@@ -1098,7 +1101,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Истекла",
     ),
-    "subscriptionExpiresInDays": m19,
+    "subscriptionExpiresInDays": m20,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Подписка скоро истекает",
     ),
@@ -1118,18 +1121,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "Ссылка на подписку",
     ),
-    "subscriptionRefillOn": m20,
+    "subscriptionRefillOn": m21,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика сегодня",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика завтра",
     ),
-    "subscriptionTrafficLimit": m21,
+    "subscriptionTrafficLimit": m22,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Бессрочная подписка",
     ),
-    "subscriptionUntil": m22,
+    "subscriptionUntil": m23,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage(
       "Срок действия",
     ),
@@ -1195,6 +1198,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tools": MessageLookupByLibrary.simpleMessage("Настройки"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy-порт"),
     "traffic": MessageLookupByLibrary.simpleMessage("Трафик"),
+    "trafficExhausted": MessageLookupByLibrary.simpleMessage(
+      "Трафик закончился",
+    ),
     "trafficUnlimited": MessageLookupByLibrary.simpleMessage(
       "Безлимитный трафик",
     ),
@@ -1247,7 +1253,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Загрузить профиль по ссылке",
     ),
-    "urlTip": m23,
+    "urlTip": m24,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -1255,7 +1261,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Значение"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Яркие"),
     "view": MessageLookupByLibrary.simpleMessage("Просмотр"),
-    "vpnConnectionTimeWithDays": m24,
+    "vpnConnectionTimeWithDays": m25,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Изменение настроек, связанных с VPN",
     ),
@@ -1268,7 +1274,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось включить VPN",
     ),
-    "vpnStartPort": m25,
+    "vpnStartPort": m26,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "Не удалось запустить адаптер TUN. Проверьте права приложения и настройки TUN.",
     ),
@@ -1297,7 +1303,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("Написать"),
     "years": MessageLookupByLibrary.simpleMessage("Лет"),
-    "yearsAgo": m26,
+    "yearsAgo": m27,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage(
       "Открывать zashboard в приложении",
     ),

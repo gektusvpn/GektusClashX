@@ -3874,6 +3874,26 @@ class AppLocalizations {
     return Intl.message('Text Scaling', name: 'textScale', desc: '', args: []);
   }
 
+  /// `Data limit reached`
+  String get trafficExhausted {
+    return Intl.message(
+      'Data limit reached',
+      name: 'trafficExhausted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Actions for profile {name}`
+  String profileActions(String name) {
+    return Intl.message(
+      'Actions for profile $name',
+      name: 'profileActions',
+      desc: '',
+      args: [name],
+    );
+  }
+
   /// `Internet`
   String get internet {
     return Intl.message('Internet', name: 'internet', desc: '', args: []);

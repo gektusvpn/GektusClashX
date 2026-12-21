@@ -461,6 +461,15 @@
   "clearDataTip": "这将删除所有应用数据并重新启动应用程序。您确定吗？",
   "zoom": "缩放",
   "textScale": "文本缩放",
+  "trafficExhausted": "流量已用尽",
+  "profileActions": "配置「{name}」的操作",
+  "@profileActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "internet": "互联网",
   "systemApp": "系统应用",
   "noNetworkApp": "无网络应用",
