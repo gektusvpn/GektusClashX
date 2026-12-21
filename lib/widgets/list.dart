@@ -353,15 +353,20 @@ class ListItem<T> extends ConsumerWidget {
       final optionsDelegate = delegate as OptionsDelegate<T>;
       return _buildListTile(
         onTap: () async {
-          final value = await globalState.showCommonDialog<T>(
-            child: OptionsDialog<T>(
+          // A null option (e.g. the system language) is distinct from dismissal.
+          final options = optionsDelegate.options;
+          final index = await globalState.showCommonDialog<int>(
+            child: OptionsDialog<int>(
               title: optionsDelegate.title,
-              options: optionsDelegate.options,
-              textBuilder: optionsDelegate.textBuilder,
-              value: optionsDelegate.value,
+              options: List.generate(options.length, (index) => index),
+              textBuilder: (index) =>
+                  optionsDelegate.textBuilder(options[index]),
+              value: options.indexOf(optionsDelegate.value),
             ),
           );
-          optionsDelegate.onChanged(value);
+          if (index != null && context.mounted) {
+            optionsDelegate.onChanged(options[index]);
+          }
         },
       );
     }

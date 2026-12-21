@@ -1,15 +1,14 @@
-import 'package:gektusclashx/common/app_localizations.dart';
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/common.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/dialog.dart';
 import 'package:gektusclashx/widgets/null_status.dart';
-import 'package:flutter/material.dart';
 
-import 'card.dart';
 import 'effect.dart';
 import 'float_layout.dart';
 import 'list.dart';
+import 'settings_group.dart';
 
 class OptionsDialog<T> extends StatelessWidget {
   const OptionsDialog({
@@ -17,45 +16,65 @@ class OptionsDialog<T> extends StatelessWidget {
     required this.title,
     required this.options,
     required this.textBuilder,
+    this.subtitleBuilder,
+    this.trailingBuilder,
     required this.value,
   });
   final String title;
   final List<T> options;
   final T value;
   final String Function(T value) textBuilder;
+  final Widget? Function(T value)? subtitleBuilder;
+  final Widget Function(T value)? trailingBuilder;
 
   @override
-  Widget build(BuildContext context) => CommonDialog(
-        title: title,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 16,
-        ),
-        child: Wrap(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 400),
+      title: Text(title,
+          style: MediaQuery.textScalerOf(context).scale(16) > 20
+              ? theme.textTheme.titleMedium
+              : null),
+      contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+      content: RadioGroup<T>(
+        groupValue: value,
+        onChanged: (option) => Navigator.of(context).pop(option),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
           children: [
             for (final option in options)
-              Builder(
-                builder: (context) {
-                  if (value == option) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      Scrollable.ensureVisible(context);
-                    });
-                  }
-                  return ListItem.radio(
-                    delegate: RadioDelegate(
-                      value: option,
-                      groupValue: value,
-                      onChanged: (value) {
-                        Navigator.of(context).pop(value);
-                      },
-                    ),
-                    title: Text(textBuilder(option)),
-                  );
-                },
+              Material(
+                color: option == value
+                    ? colors.secondaryContainer
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: RadioListTile<T>(
+                  value: option,
+                  autofocus: option == value,
+                  selected: option == value,
+                  activeColor: colors.onSecondaryContainer,
+                  title: Text(textBuilder(option)),
+                  subtitle: subtitleBuilder?.call(option),
+                  secondary: trailingBuilder?.call(option),
+                  contentPadding:
+                      const EdgeInsetsDirectional.only(start: 4, end: 12),
+                  horizontalTitleGap: 4,
+                  minTileHeight: 48,
+                  minVerticalPadding: 10,
+                ),
               ),
           ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class CommonCheckBox extends StatelessWidget {
@@ -253,9 +272,8 @@ class ListInputPage extends StatelessWidget {
   Widget build(BuildContext context) => FloatLayout(
         floatingWidget: FloatWrapper(
           child: FloatingActionButton(
-            onPressed: () async {
-              _handleAddOrEdit();
-            },
+            tooltip: appLocalizations.add,
+            onPressed: () => _handleAddOrEdit(),
             child: const Icon(Icons.add),
           ),
         ),
@@ -263,9 +281,11 @@ class ListInputPage extends StatelessWidget {
             ? NullStatus(label: appLocalizations.noData)
             : ReorderableListView.builder(
                 padding: const EdgeInsets.only(
+                  top: 16,
                   bottom: 16 + 64,
                 ),
                 buildDefaultDragHandles: false,
+                proxyDecorator: proxyDecorator,
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final e = items[index];
@@ -273,27 +293,21 @@ class ListInputPage extends StatelessWidget {
                     key: ValueKey(e),
                     ReorderableDelayedDragStartListener(
                       index: index,
-                      child: CommonCard(
-                        child: ListItem(
-                          leading: leadingBuilder != null
-                              ? leadingBuilder!(e)
-                              : null,
-                          title: titleBuilder(e),
-                          subtitle: subtitleBuilder != null
-                              ? subtitleBuilder!(e)
-                              : null,
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () {
-                              _handleDelete(e);
-                            },
-                          ),
+                      child: ListItem(
+                        onTap: () => _handleAddOrEdit(e),
+                        leading: leadingBuilder?.call(e),
+                        title: titleBuilder(e),
+                        subtitle: subtitleBuilder?.call(e),
+                        trailing: IconButton(
+                          tooltip: appLocalizations.delete,
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: () {
+                            _handleDelete(e);
+                          },
                         ),
-                        onPressed: () {
-                          _handleAddOrEdit(e);
-                        },
                       ),
                     ),
+                    radius: settingsRowRadius(index, items.length),
                   );
                 },
                 onReorder: (oldIndex, newIndex) {
@@ -396,9 +410,8 @@ class MapInputPage extends StatelessWidget {
   Widget build(BuildContext context) => FloatLayout(
         floatingWidget: FloatWrapper(
           child: FloatingActionButton(
-            onPressed: () async {
-              _handleAddOrEdit();
-            },
+            tooltip: appLocalizations.add,
+            onPressed: () => _handleAddOrEdit(),
             child: const Icon(Icons.add),
           ),
         ),
@@ -406,6 +419,7 @@ class MapInputPage extends StatelessWidget {
             ? NullStatus(label: appLocalizations.noData)
             : ReorderableListView.builder(
                 padding: const EdgeInsets.only(
+                  top: 16,
                   bottom: 16 + 64,
                 ),
                 proxyDecorator: proxyDecorator,
@@ -417,27 +431,21 @@ class MapInputPage extends StatelessWidget {
                     key: ValueKey(e.key),
                     ReorderableDelayedDragStartListener(
                       index: index,
-                      child: CommonCard(
-                        child: ListItem(
-                          leading: leadingBuilder != null
-                              ? leadingBuilder!(e)
-                              : null,
-                          title: titleBuilder(e),
-                          subtitle: subtitleBuilder != null
-                              ? subtitleBuilder!(e)
-                              : null,
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () {
-                              _handleDelete(e);
-                            },
-                          ),
+                      child: ListItem(
+                        onTap: () => _handleAddOrEdit(e),
+                        leading: leadingBuilder?.call(e),
+                        title: titleBuilder(e),
+                        subtitle: subtitleBuilder?.call(e),
+                        trailing: IconButton(
+                          tooltip: appLocalizations.delete,
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: () {
+                            _handleDelete(e);
+                          },
                         ),
-                        onPressed: () {
-                          _handleAddOrEdit(e);
-                        },
                       ),
                     ),
+                    radius: settingsRowRadius(index, items.length),
                   );
                 },
                 onReorder: (oldIndex, newIndex) {
@@ -573,17 +581,17 @@ class _AddDialogState extends State<AddDialog> {
 }
 
 class _InputItem extends StatelessWidget {
-  const _InputItem(this.child, {super.key});
+  const _InputItem(this.child, {super.key, required this.radius});
   final Widget child;
+  final BorderRadius radius;
 
   @override
-  Widget build(BuildContext context) => Material(
-        elevation: 0,
-        key: key,
-        color: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          margin: const EdgeInsets.symmetric(vertical: 8),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+        child: Material(
+          color: context.colorScheme.surfaceContainerHigh,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
           child: child,
         ),
       );

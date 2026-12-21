@@ -28,6 +28,10 @@ class CommonDialog extends ConsumerWidget {
     final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
 
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: ((size.width - 280) / 2).clamp(16, 40),
+        vertical: 24,
+      ),
       title: Text(title),
       actions: actions,
       contentPadding: padding,
