@@ -55,7 +55,7 @@ class ApplicationState extends ConsumerState<Application> {
     );
     final colorScheme = brightness == Brightness.dark
         ? generatedColorScheme.toPureBlack(
-            ref.read(themeSettingProvider).pureBlack,
+            ref.read(effectiveThemeProvider).pureBlack,
           )
         : generatedColorScheme;
     final base = ThemeData(
@@ -226,7 +226,7 @@ class ApplicationState extends ConsumerState<Application> {
             builder: (_, ref, child) {
               final locale =
                   ref.watch(appSettingProvider.select((state) => state.locale));
-              final themeProps = ref.watch(themeSettingProvider);
+              final themeProps = ref.watch(effectiveThemeProvider);
               final isAndroidTV =
                   ref.watch(isAndroidTVProvider).valueOrNull ?? false;
               return MaterialApp(

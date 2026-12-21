@@ -709,6 +709,10 @@ VM2? layoutChange(Ref ref) {
   );
 }
 
+Color systemSeedColor(Brightness brightness) =>
+    globalState.corePalette?.toColorScheme(brightness: brightness).primary ??
+    globalState.accentColor;
+
 @riverpod
 ColorScheme genColorScheme(
   Ref ref,
@@ -717,7 +721,7 @@ ColorScheme genColorScheme(
   bool ignoreConfig = false,
 }) {
   final vm2 = ref.watch(
-    themeSettingProvider.select(
+    effectiveThemeProvider.select(
       (state) => VM2(
         a: state.primaryColor,
         b: state.schemeVariant,
@@ -725,14 +729,8 @@ ColorScheme genColorScheme(
     ),
   );
   if (color == null && (ignoreConfig == true || vm2.a == null)) {
-    // if (globalState.corePalette != null) {
-    //   return globalState.corePalette!.toColorScheme(brightness: brightness);
-    // }
     return ColorScheme.fromSeed(
-      seedColor: globalState.corePalette
-              ?.toColorScheme(brightness: brightness)
-              .primary ??
-          globalState.accentColor,
+      seedColor: systemSeedColor(brightness),
       brightness: brightness,
       dynamicSchemeVariant: vm2.b,
     );
