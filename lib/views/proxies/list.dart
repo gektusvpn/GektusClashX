@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/motion.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/app.dart';
@@ -17,8 +20,6 @@ import 'card.dart';
 import 'common.dart';
 
 typedef GroupNameProxiesMap = Map<String, List<Proxy>>;
-
-const _proxyGroupExpansionDuration = Duration(milliseconds: 360);
 
 class ProxiesListView extends StatefulWidget {
   const ProxiesListView({super.key});
@@ -225,7 +226,7 @@ class _ProxiesListViewState extends State<ProxiesListView> {
       );
 }
 
-class ProxyGroupCard extends StatefulWidget {
+class ProxyGroupCard extends ConsumerStatefulWidget {
   const ProxyGroupCard({
     super.key,
     required this.group,
@@ -239,48 +240,43 @@ class ProxyGroupCard extends StatefulWidget {
   final bool isLast;
 
   @override
-  State<ProxyGroupCard> createState() => _ProxyGroupCardState();
+  ConsumerState<ProxyGroupCard> createState() => _ProxyGroupCardState();
 }
 
-class _ProxyGroupCardState extends State<ProxyGroupCard>
-    with AutomaticKeepAliveClientMixin {
-  final _expansibleController = ExpansibleController();
-
+class _ProxyGroupCardState extends ConsumerState<ProxyGroupCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _expansion;
   bool _isTesting = false;
-
-  String get icon => widget.group.icon;
 
   String get groupName => widget.group.name;
 
   @override
+  void initState() {
+    super.initState();
+    _expansion = AnimationController(
+        vsync: this,
+        value: ref.read(unfoldSetProvider).contains(groupName) ? 1 : 0);
+  }
+
+  @override
   void dispose() {
-    _expansibleController.dispose();
+    _expansion.dispose();
     super.dispose();
   }
 
-  void _toggleExpansion(Set<String> currentUnfoldSet) {
-    final appController = globalState.appController;
-    final unfoldSet = Set<String>.from(currentUnfoldSet);
-
-    if (_expansibleController.isExpanded) {
-      _expansibleController.collapse();
-      unfoldSet.remove(groupName);
+  void _setExpanded(bool expand) {
+    final groups = {...ref.read(unfoldSetProvider)};
+    if (expand) {
+      groups.add(groupName);
     } else {
-      _expansibleController.expand();
-      unfoldSet.add(groupName);
+      groups.remove(groupName);
     }
-    appController.updateCurrentUnfoldSet(unfoldSet);
+    globalState.appController.updateCurrentUnfoldSet(groups);
   }
 
   Future<void> _delayTest() async {
     if (_isTesting) return;
-    if (!_expansibleController.isExpanded) {
-      _expansibleController.expand();
-      final unfoldSet = ProviderScope.containerOf(context, listen: false)
-          .read(unfoldSetProvider);
-      globalState.appController
-          .updateCurrentUnfoldSet({...unfoldSet, groupName});
-    }
+    if (!ref.read(unfoldSetProvider).contains(groupName)) _setExpanded(true);
     setState(() => _isTesting = true);
     try {
       await delayTest(widget.group.all, widget.group.testUrl);
@@ -308,7 +304,7 @@ class _ProxyGroupCardState extends State<ProxyGroupCard>
             if (index != -1) {
               return iconMapEntryList[index].value;
             }
-            return this.icon;
+            return widget.group.icon;
           }));
           return switch (iconStyle) {
             ProxiesIconStyle.icon => Container(
@@ -329,225 +325,219 @@ class _ProxyGroupCardState extends State<ProxyGroupCard>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final colorScheme = context.colorScheme;
-    return Consumer(
+    final expanded = unfoldSetProvider.select((set) => set.contains(groupName));
+    final shouldExpand = ref.watch(expanded);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = fastEffectsDuration(context);
+    ref.listen(expanded, (_, open) {
+      final target = open ? 1.0 : 0.0;
+      if (reduceMotion) {
+        _expansion.value = target;
+      } else {
+        unawaited(_expansion.animateWith(SpringSimulation(
+            defaultSpatialSpring, _expansion.value, target, _expansion.velocity,
+            snapToEnd: true)));
+      }
+    });
+    if (reduceMotion && _expansion.isAnimating) {
+      _expansion.value = shouldExpand ? 1 : 0;
+    }
+    final corners = BorderRadius.only(
+      topLeft: Radius.circular(widget.isFirst ? 24 : 6),
+      topRight: Radius.circular(widget.isFirst ? 24 : 6),
+      bottomLeft: Radius.circular(
+        shouldExpand ? 6 : (widget.isLast ? 24 : 6),
+      ),
+      bottomRight: Radius.circular(
+        shouldExpand ? 6 : (widget.isLast ? 24 : 6),
+      ),
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final stackHeader =
+        largeText && MediaQuery.sizeOf(context).width < maxMobileWidth;
+    final title = EmojiText(
+      groupName,
+      maxLines: largeText ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.textTheme.titleMedium,
+    );
+    final selectedProxy = Consumer(
       builder: (_, ref, __) {
-        final unfoldSet = ref.watch(unfoldSetProvider);
-        final shouldExpand = unfoldSet.contains(groupName);
-        final duration = MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : _proxyGroupExpansionDuration;
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          if (shouldExpand && !_expansibleController.isExpanded) {
-            _expansibleController.expand();
-          } else if (!shouldExpand && _expansibleController.isExpanded) {
-            _expansibleController.collapse();
-          }
-        });
-
-        return RepaintBoundary(
-          // No per-group FocusTraversalGroup: wrapping each card in its own
-          // traversal group made every group a membrane the D-pad had to step
-          // out of and back into, costing an extra press to cross between groups.
-          // The whole list shares the outer group (ProxiesListView), so
-          // directional nav flows straight through; ExcludeFocus still keeps a
-          // folded group's hidden proxies out of the traversal.
-          child: Expansible(
-            controller: _expansibleController,
-            animationStyle: AnimationStyle(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            ),
-            headerBuilder: (context, animation) {
-              final corners = BorderRadius.only(
-                topLeft: Radius.circular(widget.isFirst ? 24 : 6),
-                topRight: Radius.circular(widget.isFirst ? 24 : 6),
-                bottomLeft: Radius.circular(
-                  shouldExpand ? 6 : (widget.isLast ? 24 : 6),
-                ),
-                bottomRight: Radius.circular(
-                  shouldExpand ? 6 : (widget.isLast ? 24 : 6),
-                ),
-              );
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: widget.isLast && !shouldExpand ? 0 : 2,
-                ),
-                child: Material(
-                  color: colorScheme.surfaceContainerLow.opacity80,
-                  shape: RoundedRectangleBorder(borderRadius: corners),
-                  animationDuration: duration,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    mouseCursor: SystemMouseCursors.click,
-                    borderRadius: corners,
-                    hoverColor: colorScheme.onSurface.withValues(alpha: 0.08),
-                    onTap: () => _toggleExpansion(unfoldSet),
-                    // The chevron exposes this action to keyboard and switch access.
-                    canRequestFocus: false,
-                    excludeFromSemantics: true,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 16,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Row(
-                              children: [
-                                _buildIcon(),
-                                Flexible(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      EmojiText(
-                                        groupName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: context.textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Flexible(
-                                        flex: 1,
-                                        child: Consumer(
-                                          builder: (_, ref, __) {
-                                            final proxyName = ref
-                                                .watch(
-                                                    getSelectedProxyNameProvider(
-                                                        groupName))
-                                                .getSafeValue("");
-                                            if (proxyName.isEmpty) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return EmojiText(
-                                              overflow: TextOverflow.ellipsis,
-                                              proxyName,
-                                              style: context.textTheme
-                                                  .labelMedium?.toLight,
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              // Ping the whole group straight from the header —
-                              // available while collapsed too (previously expand-only),
-                              // which also gives the TV D-pad a focus target on a
-                              // folded group.
-                              //
-                              // Both header buttons share the exact same box so their
-                              // top/bottom edges line up. With a D-pad, a vertical press
-                              // then can't land on the horizontal sibling (which had a
-                              // taller filled-tonal box), so up/down moves straight to
-                              // the next/previous group in one press; left/right switches
-                              // between ping and expand within the group.
-                              IconButton(
-                                tooltip: _isTesting
-                                    ? appLocalizations.testingProxyLatency
-                                    : appLocalizations.testAllDelay,
-                                onPressed: _isTesting ? null : _delayTest,
-                                mouseCursor: WidgetStateMouseCursor.clickable,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 40,
-                                  height: 40,
-                                ),
-                                style: IconButton.styleFrom(
-                                  foregroundColor: colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.72),
-                                ),
-                                icon: _isTesting
-                                    ? ExpressiveLoadingIndicator(
-                                        color: colorScheme.onSurface,
-                                        semanticsLabel: appLocalizations
-                                            .testingProxyLatency,
-                                        placeholder:
-                                            const Icon(Icons.speed_rounded),
-                                      )
-                                    : const Icon(Icons.speed_rounded),
-                              ),
-                              const SizedBox(width: 6),
-                              Semantics(
-                                expanded: shouldExpand,
-                                child: IconButton.filledTonal(
-                                  mouseCursor: SystemMouseCursors.click,
-                                  tooltip: shouldExpand
-                                      ? appLocalizations.collapseProxyGroup
-                                      : appLocalizations.expandProxyGroup,
-                                  onPressed: () => _toggleExpansion(unfoldSet),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 40,
-                                    height: 40,
-                                  ),
-                                  icon: RotationTransition(
-                                    turns: Tween<double>(begin: 0, end: 0.5)
-                                        .animate(
-                                      animation,
-                                    ),
-                                    child: const Icon(Icons.expand_more),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-            bodyBuilder: (context, animation) => ExcludeFocus(
-              // A collapsed group keeps its proxy cards mounted — SizeTransition
-              // only clips them to zero height — and every card is a focusable
-              // OutlinedButton. On Android TV the D-pad would otherwise dive into
-              // these invisible cards, so the highlight jitters and looks like it
-              // skips whole groups. Drop the folded body from focus traversal.
-              excluding: !shouldExpand,
-              child: RepaintBoundary(
-                child: FadeTransition(
-                  opacity: animation,
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: widget.isLast ? 0 : 2),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow.opacity80,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(6),
-                        topRight: const Radius.circular(6),
-                        bottomLeft: Radius.circular(widget.isLast ? 24 : 6),
-                        bottomRight: Radius.circular(widget.isLast ? 24 : 6),
-                      ),
-                    ),
-                    child: Column(children: widget.proxies),
-                  ),
-                ),
-              ),
-            ),
-            expansibleBuilder: (context, header, body, animation) =>
-                Column(children: [header, body]),
-          ),
+        final proxyName =
+            ref.watch(getSelectedProxyNameProvider(groupName)).getSafeValue("");
+        if (proxyName.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final computed = widget.group.type.isComputedSelected;
+        final pinned = computed &&
+            (ref.watch(getProxyNameProvider(groupName))?.isNotEmpty ?? false);
+        final status =
+            pinned ? appLocalizations.proxyPinned : appLocalizations.auto;
+        return EmojiText(
+          overflow: TextOverflow.ellipsis,
+          computed && !shouldExpand ? '$status · $proxyName' : proxyName,
+          maxLines: stackHeader ? 2 : 1,
+          style: context.textTheme.labelMedium?.toLight,
         );
       },
     );
-  }
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        // Equal targets keep directional focus aligned across groups.
+        Tooltip(
+            message: _isTesting
+                ? appLocalizations.testingProxyLatency
+                : appLocalizations.testProxyLatency,
+            excludeFromSemantics: true,
+            child: MergeSemantics(
+                child: Semantics(
+                    label: appLocalizations.proxyGroupDelay(groupName),
+                    child: IconButton(
+                      onPressed: _isTesting ? null : _delayTest,
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      style: IconButton.styleFrom(
+                        foregroundColor: colorScheme.onSurfaceVariant,
+                      ),
+                      icon: _isTesting
+                          ? ExpressiveLoadingIndicator(
+                              color: colorScheme.onSurface,
+                              semanticsLabel:
+                                  appLocalizations.testingProxyLatency,
+                              placeholder: const Icon(Icons.speed_rounded),
+                            )
+                          : const Icon(Icons.speed_rounded),
+                    )))),
+        MergeSemantics(
+            child: Semantics(
+          expanded: shouldExpand,
+          label: groupName,
+          child: IconButton(
+            style: IconButton.styleFrom(
+              animationDuration: duration,
+              backgroundColor: shouldExpand
+                  ? colorScheme.secondaryContainer
+                  : Colors.transparent,
+              foregroundColor: shouldExpand
+                  ? colorScheme.onSecondaryContainer
+                  : colorScheme.onSurfaceVariant,
+            ),
+            mouseCursor: SystemMouseCursors.click,
+            tooltip: shouldExpand
+                ? appLocalizations.collapseProxyGroup
+                : appLocalizations.expandProxyGroup,
+            onPressed: () => _setExpanded(!shouldExpand),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(
+              width: 40,
+              height: 40,
+            ),
+            icon: RotationTransition(
+              turns: Tween<double>(begin: 0, end: 0.5).animate(
+                _expansion,
+              ),
+              child: const Icon(Icons.expand_more),
+            ),
+          ),
+        )),
+      ],
+    );
+    final labels = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [title, const SizedBox(height: 4), selectedProxy],
+    );
+    final header = Padding(
+      padding: EdgeInsets.only(
+        bottom: widget.isLast && !shouldExpand ? 0 : 2,
+      ),
+      child: Material(
+        color: colorScheme.surfaceContainerLow.opacity80,
+        shape: RoundedRectangleBorder(borderRadius: corners),
+        animationDuration: duration,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: corners,
+          hoverColor: colorScheme.onSurface.withValues(alpha: 0.08),
+          onTap: () => _setExpanded(!shouldExpand),
+          // The chevron exposes this action to keyboard and switch access.
+          canRequestFocus: false,
+          excludeFromSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: 10,
+              horizontal: 16,
+            ),
+            child: stackHeader
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      labels,
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [_buildIcon(), actions],
+                      ),
+                    ],
+                  )
+                : Row(children: [
+                    _buildIcon(),
+                    Expanded(child: labels),
+                    actions,
+                  ]),
+          ),
+        ),
+      ),
+    );
 
-  @override
-  bool get wantKeepAlive => true;
+    // Keep the action targets stable while the body opens. A clipped group
+    // must also leave focus traversal and the accessibility tree.
+    return Column(children: [
+      header,
+      AnimatedBuilder(
+        animation: _expansion,
+        builder: (context, child) => _expansion.value == 0 && !shouldExpand
+            ? const SizedBox.shrink()
+            : ClipRect(
+                child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: _expansion.value,
+                    child: child)),
+        child: ExcludeSemantics(
+          excluding: !shouldExpand,
+          child: ExcludeFocus(
+            excluding: !shouldExpand,
+            child: AnimatedOpacity(
+              duration: duration,
+              curve: fastEffectsCurve,
+              opacity: shouldExpand ? 1 : 0,
+              child: Container(
+                margin: EdgeInsets.only(bottom: widget.isLast ? 0 : 2),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow.opacity80,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(6),
+                    topRight: const Radius.circular(6),
+                    bottomLeft: Radius.circular(widget.isLast ? 24 : 6),
+                    bottomRight: Radius.circular(widget.isLast ? 24 : 6),
+                  ),
+                ),
+                child: Column(children: widget.proxies),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
 }
