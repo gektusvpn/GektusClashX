@@ -1,75 +1,31 @@
-import 'dart:convert';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/models/profile.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class ServiceInfoWidget extends ConsumerWidget {
   const ServiceInfoWidget({super.key});
-
-  String? _decodeBase64IfNeeded(String? value) {
-    if (value == null || value.isEmpty) return value;
-
-    try {
-      final decoded = utf8.decode(base64.decode(value));
-      return decoded;
-    } catch (e) {
-      return value;
-    }
-  }
 
   Widget _buildLogo(BuildContext context, String? logoUrl) {
     const logoSize = 44.0;
     const borderRadius = 8.0;
 
-    if (logoUrl == null || logoUrl.isEmpty) {
-      return Icon(
-        Icons.contact_mail,
-        size: logoSize,
-        color: context.colorScheme.primary,
-      );
-    }
-
-    final isSvg = logoUrl.toLowerCase().endsWith('.svg');
-
-    Widget logoWidget;
-    if (isSvg) {
-      logoWidget = SvgPicture.network(
-        logoUrl,
-        width: logoSize,
-        height: logoSize,
-        placeholderBuilder: (context) => Icon(
-          Icons.contact_mail,
-          size: logoSize,
-          color: context.colorScheme.primary,
-        ),
-      );
-    } else {
-      logoWidget = CachedNetworkImage(
-        imageUrl: logoUrl,
-        width: logoSize,
-        height: logoSize,
-        fit: BoxFit.cover,
-        placeholder: (context, url) => Icon(
-          Icons.contact_mail,
-          size: logoSize,
-          color: context.colorScheme.primary,
-        ),
-        errorWidget: (context, url, error) => Icon(
-          Icons.contact_mail,
-          size: logoSize,
-          color: context.colorScheme.primary,
-        ),
-      );
-    }
-
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
-      child: logoWidget,
+      child: SizedBox.square(
+        dimension: logoSize,
+        child: ServiceLogoImage(
+          url: logoUrl,
+          fallback: Icon(
+            Icons.contact_mail,
+            size: logoSize,
+            color: context.colorScheme.primary,
+          ),
+        ),
+      ),
     );
   }
 
@@ -82,10 +38,9 @@ class ServiceInfoWidget extends ConsumerWidget {
     }
 
     final headers = profile.providerHeaders;
-    final serviceName =
-        _decodeBase64IfNeeded(headers['gektusclashx-servicename']);
+    final serviceName = profile.serviceName;
     final supportUrl = headers['support-url'];
-    final logoUrl = _decodeBase64IfNeeded(headers['gektusclashx-servicelogo']);
+    final logoUrl = profile.subscriptionHeaders.serviceLogoUrl;
 
     if (serviceName == null || serviceName.isEmpty) {
       return const SizedBox.shrink();

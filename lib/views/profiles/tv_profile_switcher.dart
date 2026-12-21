@@ -308,9 +308,7 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logoUrl = decodeServiceLogoUrl(
-      profile.providerHeaders['gektusclashx-servicelogo'],
-    );
+    final logoUrl = profile.subscriptionHeaders.serviceLogoUrl;
     return TVFocusEffect(
       enabled: true,
       borderRadius: BorderRadius.circular(16),

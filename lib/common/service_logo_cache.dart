@@ -1,24 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 const _maxServiceLogoBytes = 5 * 1024 * 1024;
-
-String? decodeServiceLogoUrl(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
-  var text = value.trim();
-  if (text.startsWith('base64:')) text = text.substring(7).trim();
-  if (text.isEmpty) return null;
-  try {
-    final normalized = base64.normalize(text);
-    final decoded = utf8.decode(base64.decode(normalized)).trim();
-    return decoded.isEmpty ? null : decoded;
-  } catch (_) {
-    return value.trim();
-  }
-}
 
 class ServiceLogoCache {
   ServiceLogoCache._();

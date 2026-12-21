@@ -67,10 +67,7 @@ Future<void> main(List<String> args) async {
     await startupStage(
         'logo.cache',
         () => serviceLogoCache.preload(
-              decodeServiceLogoUrl(
-                globalState.config.currentProfile
-                    ?.providerHeaders['gektusclashx-servicelogo'],
-              ),
+              globalState.config.currentProfile?.subscriptionHeaders.serviceLogoUrl,
             ));
     await android?.init();
     await startupStage('window.init', () async {

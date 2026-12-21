@@ -123,9 +123,10 @@ class HeroConnect extends ConsumerWidget {
 
     final headers = profile.providerHeaders;
     final serviceName = profile.serviceName ?? appName;
-    final logoUrl = decodeServiceLogoUrl(headers['gektusclashx-servicelogo']);
-    final logoShape = switch (
-        headers['gektusclashx-servicelogo-shape']?.trim().toLowerCase()) {
+    final metadata = profile.subscriptionHeaders;
+    final logoUrl = metadata.serviceLogoUrl;
+    final branding = metadata.branding;
+    final logoShape = switch (branding.shape) {
       'circle' => _ServiceLogoShape.circle,
       'rounded' => _ServiceLogoShape.rounded,
       'slanted' => _ServiceLogoShape.slanted,
@@ -143,8 +144,8 @@ class HeroConnect extends ConsumerWidget {
         showAnnounce ? decodeProviderText(headers['announce']) : null;
     final sub = profile.subscriptionInfo;
     final hasSub = sub != null && (sub.total > 0 || sub.expire > 0);
-    final buyPlanUrl = headers['gektusclashx-buyplan'];
-    final buyTrafficUrl = headers['gektusclashx-buytraffic'];
+    final buyPlanUrl = metadata.buyPlanUrl;
+    final buyTrafficUrl = metadata.buyTrafficUrl;
     final newsUrl = headers['gektusclashx-news-url']?.trim();
     final hasNews = newsUrl != null && newsUrl.isNotEmpty;
     final newsTag = headers['gektusclashx-news-tag'];
