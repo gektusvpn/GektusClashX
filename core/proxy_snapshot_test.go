@@ -175,13 +175,17 @@ func TestProxySnapshotWireEscaping(t *testing.T) {
 		var decoded struct {
 			ID   string `json:"id"`
 			Data struct {
-				Token      string          `json:"snapshot"`
-				Unmodified bool            `json:"notModified"`
-				Proxies    json.RawMessage `json:"proxies"`
+				Token      string            `json:"snapshot"`
+				Unmodified bool              `json:"notModified"`
+				Proxies    json.RawMessage   `json:"proxies"`
+				Probes     map[string]uint64 `json:"probes"`
 			} `json:"data"`
 		}
 		if err := json.Unmarshal(wire, &decoded); err != nil {
 			t.Fatal(err)
+		}
+		if len(decoded.Data.Probes) != 5 || decoded.Data.Probes["warmFailed"] != reply.Probes.WarmFailed {
+			t.Fatal("aggregate diagnostics missing from snapshot")
 		}
 		if decoded.ID != id || decoded.Data.Token != reply.Snapshot ||
 			decoded.Data.Unmodified != reply.Unmodified || !bytes.Equal(decoded.Data.Proxies, reply.proxies) {

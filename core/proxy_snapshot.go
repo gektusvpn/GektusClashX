@@ -4,11 +4,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+
+	"github.com/metacubex/mihomo/adapter"
 )
 
 type proxySnapshotReply struct {
-	Snapshot   string `json:"snapshot"`
-	Unmodified bool   `json:"notModified,omitempty"`
+	Snapshot   string              `json:"snapshot"`
+	Unmodified bool                `json:"notModified,omitempty"`
+	Probes     adapter.ProbeTotals `json:"probes"`
 	proxies    []byte
 }
 
@@ -28,10 +31,14 @@ func readProxySnapshot(previous string) (proxySnapshotReply, error) {
 		return proxySnapshotReply{}, err
 	}
 	token := proxySnapshotToken(revision, proxies)
+	// Diagnostics travel with normal refreshes, outside the cache validator.
+	reply := proxySnapshotReply{Snapshot: token, Probes: adapter.URLTestTotals()}
 	if token == previous {
-		return proxySnapshotReply{Snapshot: token, Unmodified: true}, nil
+		reply.Unmodified = true
+	} else {
+		reply.proxies = proxies
 	}
-	return proxySnapshotReply{Snapshot: token, proxies: proxies}, nil
+	return reply, nil
 }
 
 func proxySnapshotToken(revision string, data []byte) string {
