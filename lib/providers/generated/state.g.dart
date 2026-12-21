@@ -1123,7 +1123,7 @@ final globalModeEnabledProvider = AutoDisposeProvider<bool>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef GlobalModeEnabledRef = AutoDisposeProviderRef<bool>;
-String _$hasAnnounceDataHash() => r'518399bf6581fbf003d0fe26afbe9db97e6c0322';
+String _$hasAnnounceDataHash() => r'9a4d59becf0195e2a65ed966907ffd800d27507a';
 
 /// See also [hasAnnounceData].
 @ProviderFor(hasAnnounceData)
@@ -1141,7 +1141,7 @@ final hasAnnounceDataProvider = AutoDisposeProvider<bool>.internal(
 // ignore: unused_element
 typedef HasAnnounceDataRef = AutoDisposeProviderRef<bool>;
 String _$hasServiceInfoDataHash() =>
-    r'c7371f42b52ac21b7c69eac4721089d9fb3fd53a';
+    r'4d4d0bef627939a61025fab645a1fb4099b47aca';
 
 /// See also [hasServiceInfoData].
 @ProviderFor(hasServiceInfoData)
@@ -1158,23 +1158,6 @@ final hasServiceInfoDataProvider = AutoDisposeProvider<bool>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef HasServiceInfoDataRef = AutoDisposeProviderRef<bool>;
-String _$hasServerInfoDataHash() => r'fb1139aba81ebd26018859b8dd7c470d0a3bb502';
-
-/// See also [hasServerInfoData].
-@ProviderFor(hasServerInfoData)
-final hasServerInfoDataProvider = AutoDisposeProvider<bool>.internal(
-  hasServerInfoData,
-  name: r'hasServerInfoDataProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$hasServerInfoDataHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
-
-@Deprecated('Will be removed in 3.0. Use Ref instead')
-// ignore: unused_element
-typedef HasServerInfoDataRef = AutoDisposeProviderRef<bool>;
 String _$backgroundUrlHash() => r'57d70e71711fcdf83a302d1e36d1178b4de0e174';
 
 /// See also [backgroundUrl].

@@ -24,6 +24,7 @@ import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
+import 'announce_widget.dart';
 import 'tv_dashboard.dart';
 
 const _smallButtonHeight = 40.0;
@@ -132,16 +133,11 @@ class HeroConnect extends ConsumerWidget {
       'slanted' => _ServiceLogoShape.slanted,
       _ => _ServiceLogoShape.squircle,
     };
-    final logoInRow =
-        headers['gektusclashx-servicelogo-direction']?.trim().toLowerCase() ==
-            'row';
-    final slantedName =
-        headers['gektusclashx-servicename-style']?.trim().toLowerCase() ==
-            'slanted';
-    final showAnnounce =
-        headers['gektusclashx-announce-show']?.trim().toLowerCase() != 'false';
-    final announce =
-        showAnnounce ? decodeProviderText(headers['announce']) : null;
+    final logoInRow = branding.row;
+    final slantedName = branding.slantedName;
+    final announce = ref.watch(announcementProvider);
+    final announcement =
+        announce == null ? null : AnnouncementCard(data: announce);
     final sub = profile.subscriptionInfo;
     final hasSub = sub != null && (sub.total > 0 || sub.expire > 0);
     final buyPlanUrl = metadata.buyPlanUrl;
@@ -216,9 +212,7 @@ class HeroConnect extends ConsumerWidget {
                   isAndroidTV: true,
                   drawerAtLeft: drawerAtLeft,
                 ),
-        announcement: announce != null && announce.isNotEmpty
-            ? _AnnounceBanner(text: announce)
-            : null,
+        announcement: announcement,
         update: ValueListenableBuilder<AppUpdateState?>(
           valueListenable: globalState.appController.appUpdateState,
           builder: (context, updateState, _) => updateState == null
@@ -245,9 +239,6 @@ class HeroConnect extends ConsumerWidget {
       isWide: isWide,
       isExpanded: expanded,
     );
-    final announcement = announce != null && announce.isNotEmpty
-        ? _AnnounceBanner(text: announce)
-        : null;
     final subscription = hasSub
         ? _SubscriptionCard(
             sub: sub,
@@ -1917,34 +1908,6 @@ class _OnboardingLogo extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _AnnounceBanner extends StatelessWidget {
-  const _AnnounceBanner({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: colorScheme.secondaryContainer,
-      ),
-      // EmojiText (not Text): renders flag/emoji runs with the Twemoji font so
-      // they show up — plain Text drops country flags entirely on Windows.
-      child: EmojiText(
-        text,
-        style: context.textTheme.bodyMedium?.copyWith(
-          color: colorScheme.onSecondaryContainer,
-          height: 1.4,
-        ),
-      ),
-    );
-  }
 }
 
 class _ServiceLink {

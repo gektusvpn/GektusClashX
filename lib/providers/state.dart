@@ -1,6 +1,7 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gektusclashx/common/announcement.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/proxies_style.dart';
 import 'package:gektusclashx/common/proxy_latency.dart';
@@ -552,25 +553,19 @@ bool globalModeEnabled(Ref ref) {
   return profile?.subscriptionHeaders.globalMode ?? true;
 }
 
+final announcementProvider = Provider.autoDispose<Announcement?>((ref) {
+  final headers =
+      ref.watch(currentProfileProvider.select((p) => p?.providerHeaders));
+  return headers == null ? null : Announcement.fromHeaders(headers);
+});
+
 @riverpod
-bool hasAnnounceData(Ref ref) {
-  final profile = ref.watch(currentProfileProvider);
-  final value = profile?.providerHeaders['announce'];
-  return value != null && value.isNotEmpty;
-}
+bool hasAnnounceData(Ref ref) => ref.watch(announcementProvider) != null;
 
 @riverpod
 bool hasServiceInfoData(Ref ref) {
   final profile = ref.watch(currentProfileProvider);
-  final value = profile?.providerHeaders['gektusclashx-servicename'];
-  return value != null && value.isNotEmpty;
-}
-
-@riverpod
-bool hasServerInfoData(Ref ref) {
-  final profile = ref.watch(currentProfileProvider);
-  final value = profile?.providerHeaders['gektusclashx-serverinfo'];
-  return value != null && value.isNotEmpty;
+  return profile?.serviceName != null;
 }
 
 // `gektusclashx-background` is "<url>" or "<url>,<opacity 1-100>" (opacity = how visible
