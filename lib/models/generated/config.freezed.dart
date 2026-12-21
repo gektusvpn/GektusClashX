@@ -1730,7 +1730,10 @@ mixin _$ProxiesStyle {
   ProxiesLayout get layout => throw _privateConstructorUsedError;
   @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
   ProxiesIconStyle get iconStyle => throw _privateConstructorUsedError;
-  ProxyCardType get cardType => throw _privateConstructorUsedError;
+  ProxyCardType get cardType =>
+      throw _privateConstructorUsedError; // Restore the original multi-line format after details have been hidden.
+  @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+  ProxyCardType? get cardTypeWithDetails => throw _privateConstructorUsedError;
   Map<String, String> get iconMap => throw _privateConstructorUsedError;
 
   /// Serializes this ProxiesStyle to a JSON map.
@@ -1756,6 +1759,8 @@ abstract class $ProxiesStyleCopyWith<$Res> {
       @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
       ProxiesIconStyle iconStyle,
       ProxyCardType cardType,
+      @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+      ProxyCardType? cardTypeWithDetails,
       Map<String, String> iconMap});
 }
 
@@ -1779,6 +1784,7 @@ class _$ProxiesStyleCopyWithImpl<$Res, $Val extends ProxiesStyle>
     Object? layout = null,
     Object? iconStyle = null,
     Object? cardType = null,
+    Object? cardTypeWithDetails = freezed,
     Object? iconMap = null,
   }) {
     return _then(_value.copyWith(
@@ -1802,6 +1808,10 @@ class _$ProxiesStyleCopyWithImpl<$Res, $Val extends ProxiesStyle>
           ? _value.cardType
           : cardType // ignore: cast_nullable_to_non_nullable
               as ProxyCardType,
+      cardTypeWithDetails: freezed == cardTypeWithDetails
+          ? _value.cardTypeWithDetails
+          : cardTypeWithDetails // ignore: cast_nullable_to_non_nullable
+              as ProxyCardType?,
       iconMap: null == iconMap
           ? _value.iconMap
           : iconMap // ignore: cast_nullable_to_non_nullable
@@ -1825,6 +1835,8 @@ abstract class _$$ProxiesStyleImplCopyWith<$Res>
       @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
       ProxiesIconStyle iconStyle,
       ProxyCardType cardType,
+      @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+      ProxyCardType? cardTypeWithDetails,
       Map<String, String> iconMap});
 }
 
@@ -1846,6 +1858,7 @@ class __$$ProxiesStyleImplCopyWithImpl<$Res>
     Object? layout = null,
     Object? iconStyle = null,
     Object? cardType = null,
+    Object? cardTypeWithDetails = freezed,
     Object? iconMap = null,
   }) {
     return _then(_$ProxiesStyleImpl(
@@ -1869,6 +1882,10 @@ class __$$ProxiesStyleImplCopyWithImpl<$Res>
           ? _value.cardType
           : cardType // ignore: cast_nullable_to_non_nullable
               as ProxyCardType,
+      cardTypeWithDetails: freezed == cardTypeWithDetails
+          ? _value.cardTypeWithDetails
+          : cardTypeWithDetails // ignore: cast_nullable_to_non_nullable
+              as ProxyCardType?,
       iconMap: null == iconMap
           ? _value._iconMap
           : iconMap // ignore: cast_nullable_to_non_nullable
@@ -1887,6 +1904,8 @@ class _$ProxiesStyleImpl implements _ProxiesStyle {
       @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
       this.iconStyle = ProxiesIconStyle.icon,
       this.cardType = ProxyCardType.expand,
+      @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+      this.cardTypeWithDetails,
       final Map<String, String> iconMap = const {}})
       : _iconMap = iconMap;
 
@@ -1908,6 +1927,10 @@ class _$ProxiesStyleImpl implements _ProxiesStyle {
   @override
   @JsonKey()
   final ProxyCardType cardType;
+// Restore the original multi-line format after details have been hidden.
+  @override
+  @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+  final ProxyCardType? cardTypeWithDetails;
   final Map<String, String> _iconMap;
   @override
   @JsonKey()
@@ -1919,7 +1942,7 @@ class _$ProxiesStyleImpl implements _ProxiesStyle {
 
   @override
   String toString() {
-    return 'ProxiesStyle(type: $type, sortType: $sortType, layout: $layout, iconStyle: $iconStyle, cardType: $cardType, iconMap: $iconMap)';
+    return 'ProxiesStyle(type: $type, sortType: $sortType, layout: $layout, iconStyle: $iconStyle, cardType: $cardType, cardTypeWithDetails: $cardTypeWithDetails, iconMap: $iconMap)';
   }
 
   @override
@@ -1935,13 +1958,22 @@ class _$ProxiesStyleImpl implements _ProxiesStyle {
                 other.iconStyle == iconStyle) &&
             (identical(other.cardType, cardType) ||
                 other.cardType == cardType) &&
+            (identical(other.cardTypeWithDetails, cardTypeWithDetails) ||
+                other.cardTypeWithDetails == cardTypeWithDetails) &&
             const DeepCollectionEquality().equals(other._iconMap, _iconMap));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType, type, sortType, layout,
-      iconStyle, cardType, const DeepCollectionEquality().hash(_iconMap));
+  int get hashCode => Object.hash(
+      runtimeType,
+      type,
+      sortType,
+      layout,
+      iconStyle,
+      cardType,
+      cardTypeWithDetails,
+      const DeepCollectionEquality().hash(_iconMap));
 
   /// Create a copy of ProxiesStyle
   /// with the given fields replaced by the non-null parameter values.
@@ -1967,6 +1999,8 @@ abstract class _ProxiesStyle implements ProxiesStyle {
       @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
       final ProxiesIconStyle iconStyle,
       final ProxyCardType cardType,
+      @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+      final ProxyCardType? cardTypeWithDetails,
       final Map<String, String> iconMap}) = _$ProxiesStyleImpl;
 
   factory _ProxiesStyle.fromJson(Map<String, dynamic> json) =
@@ -1982,7 +2016,11 @@ abstract class _ProxiesStyle implements ProxiesStyle {
   @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
   ProxiesIconStyle get iconStyle;
   @override
-  ProxyCardType get cardType;
+  ProxyCardType
+      get cardType; // Restore the original multi-line format after details have been hidden.
+  @override
+  @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+  ProxyCardType? get cardTypeWithDetails;
   @override
   Map<String, String> get iconMap;
 

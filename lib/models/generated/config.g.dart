@@ -228,6 +228,9 @@ _$ProxiesStyleImpl _$$ProxiesStyleImplFromJson(Map<String, dynamic> json) =>
           ProxiesIconStyle.icon,
       cardType: $enumDecodeNullable(_$ProxyCardTypeEnumMap, json['cardType']) ??
           ProxyCardType.expand,
+      cardTypeWithDetails: $enumDecodeNullable(
+          _$ProxyCardTypeEnumMap, json['cardTypeWithDetails'],
+          unknownValue: ProxyCardType.min),
       iconMap: (json['iconMap'] as Map<String, dynamic>?)?.map(
             (k, e) => MapEntry(k, e as String),
           ) ??
@@ -241,6 +244,9 @@ Map<String, dynamic> _$$ProxiesStyleImplToJson(_$ProxiesStyleImpl instance) =>
       'layout': _$ProxiesLayoutEnumMap[instance.layout]!,
       'iconStyle': _$ProxiesIconStyleEnumMap[instance.iconStyle]!,
       'cardType': _$ProxyCardTypeEnumMap[instance.cardType]!,
+      if (_$ProxyCardTypeEnumMap[instance.cardTypeWithDetails]
+          case final value?)
+        'cardTypeWithDetails': value,
       'iconMap': instance.iconMap,
     };
 

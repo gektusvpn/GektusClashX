@@ -6,6 +6,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 
 class ProxiesSetting extends ConsumerWidget {
@@ -15,23 +16,24 @@ class ProxiesSetting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(currentProfileProvider);
     final style = ref.watch(locationsStyleProvider);
-    final custom = profile?.proxiesViewOverride != null;
+    final custom = profile?.activeLocationsView != null;
+    final hasPersonal = profile?.proxiesViewOverride != null;
     final managed = profile?.managedLocationsView != null;
+    final readOnly = managed && !custom;
     final strings = appLocalizations;
-    final colors = context.colorScheme;
+    final showIcons = style.iconStyle == ProxiesIconStyle.icon;
 
-    void saveForProfile(ProxiesStyle? value) {
-      if (profile == null) return;
-      ref.read(profilesProvider.notifier).updateProfile(
-          profile.id,
-          (current) => current.copyWith(
-              proxiesViewOverride: value?.copyWith(iconMap: const {})));
+    void updateProfile(Profile Function(Profile) update) {
+      if (profile != null) {
+        ref.read(profilesProvider.notifier).updateProfile(profile.id, update);
+      }
     }
 
     void change(ProxiesStyle value) {
-      if (value == style) return;
-      if (managed || custom) {
-        saveForProfile(value);
+      if (readOnly || value == style) return;
+      if (custom) {
+        updateProfile((p) =>
+            p.copyWith(proxiesViewOverride: value.copyWith(iconMap: const {})));
       } else {
         ref
             .read(proxiesStyleSettingProvider.notifier)
@@ -41,98 +43,150 @@ class ProxiesSetting extends ConsumerWidget {
 
     Widget choices<T>(String label, T current, Map<T, String> options,
             ProxiesStyle Function(T) update) =>
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Semantics(
-              header: true,
-              child: Text(label, style: context.textTheme.titleMedium)),
-          const SizedBox(height: 4),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final option in options.entries)
-              ChoiceChip(
-                label: Text(option.value),
-                selected: option.key == current,
-                showCheckmark: true,
-                onSelected: (selected) {
-                  if (selected) change(update(option.key));
-                },
-              ),
-          ]),
-          const SizedBox(height: 16),
-        ]);
+        readOnly
+            ? ListTile(title: Text(label), subtitle: Text(options[current]!))
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                          header: true,
+                          child: Text(label,
+                              style: context.textTheme.titleMedium)),
+                      const SizedBox(height: 8),
+                      ChipTheme(
+                          data: ChipTheme.of(context).copyWith(
+                            side: BorderSide.none,
+                            backgroundColor:
+                                context.colorScheme.surfaceContainerHighest,
+                            selectedColor:
+                                context.colorScheme.secondaryContainer,
+                            labelStyle: context.textTheme.labelLarge?.copyWith(
+                              color: context.colorScheme.onSurface,
+                            ),
+                          ),
+                          child: SettingsChoices<T>(
+                            value: current,
+                            labels: options,
+                            onChanged: (option) => change(update(option)),
+                          )),
+                    ]));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (managed || custom) ...[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(strings.customLocationsView),
-            subtitle: Text(strings.customLocationsViewDesc),
+        if (managed || hasPersonal) ...[
+          ProfilePreferenceSwitch(
+            title: strings.customLocationsView,
+            description: custom
+                ? strings.customLocationsViewDesc
+                : managed
+                    ? strings.providerLayoutDesc
+                    : strings.proxySharedLayout,
             value: custom,
-            onChanged: (on) => saveForProfile(on ? style : null),
+            onChanged: (on) => updateProfile((p) => p.copyWith(
+                  useProxiesViewOverride: on,
+                  proxiesViewOverride: p.proxiesViewOverride ??
+                      style.copyWith(iconMap: const {}),
+                )),
           ),
-          const SizedBox(height: 16),
-        ],
-        choices(
-            strings.style,
-            style.type,
-            {
-              ProxiesType.list: strings.list,
-              ProxiesType.tab: strings.tab,
-            },
-            (value) => style.copyWith(type: value)),
-        choices(
-            strings.sort,
-            style.sortType,
-            {
-              ProxiesSortType.none: strings.defaultText,
-              ProxiesSortType.delay: strings.delay,
-              ProxiesSortType.name: strings.name,
-            },
-            (value) => style.copyWith(sortType: value)),
-        choices(
-            strings.layout,
-            style.layout,
-            {
-              ProxiesLayout.loose: strings.loose,
-              ProxiesLayout.standard: strings.standard,
-              ProxiesLayout.tight: strings.tight,
-            },
-            (value) => style.copyWith(layout: value)),
-        choices(
-            strings.size,
-            style.cardType,
-            {
-              ProxyCardType.expand: strings.expand,
-              ProxyCardType.shrink: strings.shrink,
-              ProxyCardType.min: strings.min,
-              ProxyCardType.oneline: strings.oneline,
-            },
-            (value) => style.copyWith(cardType: value)),
-        if (style.type == ProxiesType.list) ...[
+        ] else
+          Text(strings.proxySharedLayout,
+              style: context.textTheme.bodyMedium
+                  ?.copyWith(color: context.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 16),
+        SettingsReveal(
+            child: SettingsGroup(children: [
           choices(
-              strings.iconStyle,
-              style.iconStyle,
+              strings.locationGroupView,
+              style.type,
               {
-                ProxiesIconStyle.none: strings.noIcon,
-                ProxiesIconStyle.icon: strings.showGroupIcons,
+                ProxiesType.list: strings.list,
+                ProxiesType.tab: strings.locationTabs,
               },
-              (value) => style.copyWith(iconStyle: value)),
-          if (style.iconStyle == ProxiesIconStyle.icon)
-            Material(
-              color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: const Icon(Icons.style_outlined),
-                title: Text(strings.groupIcons),
-                subtitle: Text(strings.groupIconsDesc),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => unawaited(showExtend(context,
-                    builder: (_, type) => const _IconConfigView())),
+              (value) => style.copyWith(type: value)),
+          choices(
+              strings.sort,
+              style.sortType,
+              {
+                ProxiesSortType.none: strings.defaultText,
+                ProxiesSortType.delay: strings.delay,
+                ProxiesSortType.name: strings.name,
+              },
+              (value) => style.copyWith(sortType: value)),
+          choices(
+              strings.locationDensity,
+              style.layout,
+              {
+                ProxiesLayout.loose: strings.loose,
+                ProxiesLayout.standard: strings.standard,
+                ProxiesLayout.tight: strings.tight,
+              },
+              (value) => style.copyWith(layout: value)),
+          SwitchListTile(
+            title: Text(strings.showProxyDetails),
+            subtitle: Text(strings.showProxyDetailsDesc),
+            value: style.cardType != ProxyCardType.oneline,
+            onChanged: readOnly
+                ? null
+                : (show) {
+                    final previous = style.cardTypeWithDetails;
+                    change(style.copyWith(
+                      cardType: show
+                          ? (previous == null ||
+                                  previous == ProxyCardType.oneline
+                              ? ProxyCardType.min
+                              : previous)
+                          : ProxyCardType.oneline,
+                      cardTypeWithDetails: show ? null : style.cardType,
+                    ));
+                  },
+          ),
+        ])),
+        SettingsReveal(
+            child: style.type == ProxiesType.list
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: SettingsGroup(children: [
+                      SwitchListTile(
+                        key: const ValueKey('group-icons-switch'),
+                        title: Text(strings.showGroupIcons),
+                        value: showIcons,
+                        onChanged: readOnly
+                            ? null
+                            : (enabled) => change(style.copyWith(
+                                iconStyle: enabled
+                                    ? ProxiesIconStyle.icon
+                                    : ProxiesIconStyle.none)),
+                      ),
+                    ]))
+                : const SizedBox.shrink()),
+        if (style.type == ProxiesType.list && showIcons)
+          Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: SettingsGroup(children: [
+                ListTile(
+                  leading: const Icon(Icons.style_outlined),
+                  title: Text(strings.groupIcons),
+                  subtitle: Text(strings.groupIconsDesc),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => unawaited(showExtend(context,
+                      builder: (_, type) => const _IconConfigView())),
+                ),
+              ])),
+        if (custom)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => updateProfile((p) => p.copyWith(
+                    proxiesViewOverride: null, useProxiesViewOverride: false)),
+                child: Text(strings.proxyLayoutReset),
               ),
             ),
-        ]
+          ),
       ]),
     );
   }

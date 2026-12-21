@@ -439,6 +439,22 @@ void main() {
     });
   }
 
+  for (final view in [const ThemeView(), const ProxiesSetting()]) {
+    testWidgets('large text in a narrow ${view.runtimeType} wraps the choices',
+        (tester) async {
+      await _mount(
+          tester,
+          MediaQuery(
+            data: const MediaQueryData(
+                size: Size(320, 900), textScaler: TextScaler.linear(1.6)),
+            child: view,
+          ),
+          width: 320);
+      expect(find.byType(ChoiceChip), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('configuration requires opt-in and a matching applied profile',
       (tester) async {
     final container = await _mount(tester, const ToolsView(), width: 1100);
@@ -510,4 +526,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'providers use a segmented list per kind and correct plural forms',
+      (tester) async {
+    final source = ExternalProvider(
+        name: 'alpha',
+        type: 'Proxy',
+        count: 21,
+        vehicleType: 'HTTP',
+        updateAt: DateTime.now().subtract(const Duration(minutes: 51)));
+    globalState.appState = globalState.appState.copyWith(providers: [
+      source,
+      source.copyWith(name: 'beta', type: 'Rule', count: 2),
+      source.copyWith(name: 'gamma', type: 'Rule', count: 5)
+    ]);
+    await _mount(tester, const ProvidersView());
+    final rows = find.byType(ProviderItem);
+    BorderRadius rowShape(int index) => tester
+        .element(rows.at(index))
+        .findAncestorWidgetOfExactType<Material>()!
+        .borderRadius! as BorderRadius;
+    expect(rowShape(0).topLeft, rowShape(0).bottomLeft);
+    expect(rowShape(1).bottomLeft, rowShape(2).topLeft);
+    expect(rowShape(1).bottomLeft.x, lessThan(rowShape(1).topLeft.x));
+    expect(find.text('51 минуту назад'), findsNWidgets(3));
+    expect(find.byIcon(Icons.schedule_rounded), findsNWidgets(3));
+    expect(find.textContaining('·'), findsNothing);
+    expect(find.byTooltip('21 запись'), findsOneWidget);
+    expect(find.byTooltip('2 записи'), findsOneWidget);
+    expect(find.byTooltip('5 записей'), findsOneWidget);
+    expect(find.text('Источники прокси'), findsOneWidget);
+    expect(find.text('Источники правил'), findsOneWidget);
+    final name = find
+        .descendant(
+            of: find.byType(ProviderItem).first,
+            matching: find.byType(RichText))
+        .first;
+    expect(tester.getCenter(find.text('21')).dy,
+        closeTo(tester.getCenter(name).dy, 1));
+    expect(
+        tester.getBottomLeft(find.text('21')).dy,
+        lessThanOrEqualTo(
+            tester.getTopLeft(find.text('51 минуту назад').first).dy));
+    expect(tester.getSemantics(find.text('21')).label, contains('21 запись'));
+  });
 }

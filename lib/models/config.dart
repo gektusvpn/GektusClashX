@@ -207,6 +207,9 @@ class ProxiesStyle with _$ProxiesStyle {
     @Default(ProxiesIconStyle.icon)
     ProxiesIconStyle iconStyle,
     @Default(ProxyCardType.expand) ProxyCardType cardType,
+    // Restore the original multi-line format after details have been hidden.
+    @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
+    ProxyCardType? cardTypeWithDetails,
     @Default({}) Map<String, String> iconMap,
   }) = _ProxiesStyle;
 
