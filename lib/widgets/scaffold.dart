@@ -416,10 +416,7 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
     return appBar;
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    final backgroundUrl =
-        widget.disableBackground ? null : ref.watch(backgroundUrlProvider);
-    final isTransparent = backgroundUrl != null;
+  PreferredSizeWidget _buildAppBar({required bool isTransparent}) {
     final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
 
     return PreferredSize(
@@ -455,6 +452,8 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
                     valueListenable: _appBarState,
                     builder: (_, state, __) => _buildAppBarWrap(
                       AppBar(
+                        // Don't interpolate the old solid bar over a new wallpaper.
+                        key: ValueKey(isTransparent),
                         toolbarHeight: isAndroidTV ? 72 : null,
                         actionsPadding: isAndroidTV
                             ? const EdgeInsetsDirectional.only(end: 32)
@@ -478,7 +477,7 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
                         surfaceTintColor: widget.enableAppBarScrolledUnderEffect
                             ? Colors.transparent
                             : null,
-                        animateColor: true,
+                        animateColor: !MediaQuery.disableAnimationsOf(context),
                         centerTitle: widget.centerTitle ?? false,
                         titleSpacing: widget.titleSpacing,
                         automaticallyImplyLeading: isAndroidTV
@@ -512,15 +511,20 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
       return const SizedBox.shrink();
     }
 
+    final fade = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
     return Positioned.fill(
-      child: CachedNetworkImage(
-        imageUrl: backgroundUrl,
-        fit: BoxFit.cover,
-        placeholder: (context, url) => const SizedBox.shrink(),
-        errorWidget: (context, url, error) => const SizedBox.shrink(),
-        fadeInDuration: const Duration(milliseconds: 300),
-        fadeOutDuration: const Duration(milliseconds: 300),
-      ),
+      child: Offstage(
+          offstage: widget.disableBackground,
+          child: CachedNetworkImage(
+            imageUrl: backgroundUrl,
+            fit: BoxFit.cover,
+            placeholder: (context, url) => const SizedBox.shrink(),
+            errorWidget: (context, url, error) => const SizedBox.shrink(),
+            fadeInDuration: fade,
+            fadeOutDuration: fade,
+          )),
     );
   }
 
@@ -563,8 +567,15 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
           widget.title != null ||
           widget.titleContent != null,
     );
+    // Keep the home wallpaper decoded behind the opaque settings destination.
+    // Standalone sheets and settings routes never request a provider image.
     final backgroundUrl =
-        widget.disableBackground ? null : ref.watch(backgroundUrlProvider);
+        widget.disableBackground && widget.appBarStateId == null
+            ? null
+            : ref.watch(backgroundUrlProvider);
+    final showWallpaper = !widget.disableBackground &&
+        backgroundUrl != null &&
+        backgroundUrl.isNotEmpty;
     final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
     final tvContentPadding = isAndroidTV
         ? EdgeInsets.only(
@@ -648,12 +659,13 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
           );
 
     final scaffold = Scaffold(
-      appBar: widget.showAppBar ? _buildAppBar() : null,
+      appBar:
+          widget.showAppBar ? _buildAppBar(isTransparent: showWallpaper) : null,
       body: scaffoldBody,
       extendBody: widget.extendBody,
       resizeToAvoidBottomInset: true,
       backgroundColor:
-          backgroundUrl != null ? Colors.transparent : widget.backgroundColor,
+          showWallpaper ? Colors.transparent : widget.backgroundColor,
       floatingActionButton: Padding(
         padding: isAndroidTV
             ? const EdgeInsets.only(right: 32, bottom: 8)
@@ -673,20 +685,18 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
       bottomNavigationBar: widget.bottomNavigationBar,
     );
 
-    final scaffoldWithBackground = backgroundUrl != null
-        ? Stack(
-            children: [
-              _buildBackground(backgroundUrl),
-              _buildOverlay(
-                context,
-                widget.disableBackground
-                    ? null
-                    : ref.watch(backgroundOpacityProvider),
-              ),
-              scaffold,
-            ],
-          )
-        : scaffold;
+    // Keep the page subtree mounted when a destination hides the wallpaper.
+    final scaffoldWithBackground = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (backgroundUrl != null) ...[
+          _buildBackground(backgroundUrl),
+          if (showWallpaper)
+            _buildOverlay(context, ref.watch(backgroundOpacityProvider)),
+        ],
+        scaffold,
+      ],
+    );
 
     if (_sideNavigationBar == null) return scaffoldWithBackground;
 

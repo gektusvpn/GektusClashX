@@ -325,6 +325,43 @@ void main() {
   });
 
   for (final width in [400.0, 900.0]) {
+    testWidgets('settings preserves the page fade with wallpaper at $width dp',
+        (tester) async {
+      final container =
+          await _pumpHome(tester, Size(width, 900), withBackground: true);
+      expect(container.read(backgroundUrlProvider), isNotNull);
+      final page = find.byType(PageView);
+      final state = tester.state(page);
+      final fade =
+          find.ancestor(of: page, matching: find.byType(FadeTransition)).first;
+      for (final label in [
+        PageLabel.tools,
+        PageLabel.proxies,
+        PageLabel.tools,
+        PageLabel.dashboard
+      ]) {
+        container.read(currentPageLabelProvider.notifier).value = label;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 45));
+        final bar = find
+            .descendant(
+                of: find.byKey(globalState.homeScaffoldKey),
+                matching: find.byType(AppBar))
+            .first;
+        final material =
+            find.descendant(of: bar, matching: find.byType(Material)).first;
+        final surface = tester.widget<Material>(material);
+        expect(surface.color?.a, label == PageLabel.tools ? 1.0 : 0.0);
+        expect(tester.state(page), same(state));
+        expect(tester.widget<FadeTransition>(fade).opacity.value,
+            inExclusiveRange(0, 1));
+        await tester.pumpAndSettle();
+        expect(tester.widget<FadeTransition>(fade).opacity.value, 1);
+        expect(find.text('Settings content'),
+            label == PageLabel.tools ? findsOneWidget : findsNothing);
+      }
+    });
+
     testWidgets('main sections fade in place at ${width.toInt()} dp',
         (tester) async {
       final container = await _pumpHome(tester, Size(width, 900));
@@ -347,6 +384,11 @@ void main() {
       await tester.pump();
       expect(find.text('Settings content'), findsOneWidget);
       expect(find.text('Locations content'), findsNothing);
+      expect(
+          tester
+              .widget<CommonScaffold>(find.byKey(globalState.homeScaffoldKey))
+              .disableBackground,
+          isTrue);
       expect(opacity(), lessThan(1));
       await tester.pumpAndSettle();
       expect(opacity(), 1);

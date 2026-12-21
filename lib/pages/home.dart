@@ -110,6 +110,7 @@ class HomePage extends StatelessWidget {
                 ? const EdgeInsetsDirectional.only(end: 12)
                 : null,
             appBarStateId: pageLabel,
+            disableBackground: pageLabel == PageLabel.tools,
             sideNavigationBar: sideNavigationBar,
             body: child!,
             bottomNavigationBar: bottomNavigationBar,
