@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -17,7 +16,6 @@ import 'clash/core.dart';
 import 'clash/lib.dart';
 import 'common/common.dart';
 import 'common/startup_diagnostics.dart';
-import 'models/core.dart' as core_models show Action;
 import 'models/models.dart';
 import 'pages/editor_window.dart';
 
@@ -144,7 +142,8 @@ class _MainTileListener with TileListener {
   @override
   void onChangeMode(String mode) {
     if (globalState.isAppControllerReady) return;
-    unawaited(_handleChangeMode(mode));
+    // Wait for the profile to be installed so the core can confirm the mode.
+    globalState.pendingTileMode = Mode.values.asNameMap()[mode];
   }
 }
 
@@ -214,48 +213,5 @@ Future<void> _handleStop() async {
     await globalState.handleStop();
   } catch (e) {
     commonPrint.log("Tile onStop error: $e");
-  }
-}
-
-Future<void> _handleChangeMode(String mode) async {
-  try {
-    final modeEnum = Mode.values.byName(mode);
-    final patched = globalState.config.patchClashConfig.copyWith(
-      mode: modeEnum,
-    );
-    globalState.config = globalState.config.copyWith(
-      patchClashConfig: patched,
-    );
-    await preferences.saveConfig(globalState.config);
-
-    final updateParamsMap = UpdateParams(
-      tun: patched.tun.getRealTun(globalState.config.networkProps.routeMode),
-      allowLan: patched.allowLan,
-      findProcessMode: patched.findProcessMode,
-      mode: modeEnum,
-      logLevel: patched.logLevel,
-      ipv6: patched.ipv6,
-      tcpConcurrent: patched.tcpConcurrent,
-      externalController: patched.externalController,
-      unifiedDelay: patched.unifiedDelay,
-      mixedPort: patched.mixedPort,
-    ).toJson();
-
-    final effective = globalState.effectiveExternalController.value;
-    if (effective.isNotEmpty) {
-      updateParamsMap['external-controller'] = effective;
-    }
-
-    final actionJson = json.encode(
-      core_models.Action(
-        id: "${ActionMethod.updateConfig.name}#${utils.id}",
-        method: ActionMethod.updateConfig,
-        data: json.encode(updateParamsMap),
-      ),
-    );
-    unawaited(clashLib?.sendMessage(actionJson));
-    unawaited(tile?.updateMode(mode));
-  } catch (e) {
-    commonPrint.log("Tile onChangeMode error: $e");
   }
 }

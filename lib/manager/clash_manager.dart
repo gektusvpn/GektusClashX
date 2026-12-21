@@ -40,7 +40,7 @@ class _ClashContainerState extends ConsumerState<ClashManager>
       }
     });
     ref.listenManual(updateParamsProvider, (prev, next) {
-      if (prev != next) {
+      if (prev?.copyWith(mode: next.mode) != next) {
         globalState.appController.updateClashConfigDebounce();
       }
     });

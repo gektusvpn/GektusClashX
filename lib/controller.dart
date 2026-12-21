@@ -16,10 +16,12 @@ import 'package:gektusclashx/common/proxies_style.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/proxy_switch.dart';
 import 'package:gektusclashx/plugins/app.dart';
+import 'package:gektusclashx/plugins/tile.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/services/subscription_notification_service.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/dialog.dart';
+import 'package:gektusclashx/widgets/text.dart';
 
 import 'package:path/path.dart' hide windows;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2267,6 +2269,9 @@ class AppController {
     }
     await _handlePreference();
     _ref.read(initProvider.notifier).value = true;
+    final pendingMode = globalState.pendingTileMode;
+    globalState.pendingTileMode = null;
+    if (pendingMode != null) unawaited(changeTileMode(pendingMode));
     if (coreUnavailable) {
       unawaited(showDesktopStartFailure(
         (status: ListenerStatus.unavailable, port: null),
@@ -2651,14 +2656,140 @@ class AppController {
         );
   }
 
-  void changeMode(Mode mode) {
-    _ref.read(patchClashConfigProvider.notifier).updateState(
-          (state) => state.copyWith(mode: mode),
-        );
-    if (mode == Mode.global) {
-      updateCurrentGroupName(GroupName.GLOBAL.name);
+  Future<void> changeTileMode(Mode mode) async {
+    if (!_ref.read(initProvider)) {
+      globalState.pendingTileMode = mode;
+      return;
     }
-    addCheckIpNumDebounce();
+    await changeMode(mode);
+    if (context.mounted) {
+      await tile?.updateMode(_ref.read(patchClashConfigProvider).mode.name);
+    }
+  }
+
+  Future<String?> _chooseGlobalLocation() async {
+    await updateGroups();
+    if (!context.mounted) return null;
+    final global = _ref.read(groupsProvider).getGroup(GroupName.GLOBAL.name);
+    final options = global?.all.where((p) => p.name != 'REJECT').toList();
+    if (options == null || options.isEmpty) {
+      globalState.showNotifier(appLocalizations.routingModeFailed);
+      return null;
+    }
+    return globalState.showCommonDialog<String>(
+      child: Builder(
+          builder: (context) => CommonDialog(
+                title: appLocalizations.chooseGlobalLocation,
+                overrideScroll: true,
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(appLocalizations.cancel)),
+                ],
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (context, index) {
+                    final name = options[index].name;
+                    return ListTile(
+                      title: EmojiText(
+                          name == 'DIRECT'
+                              ? '${appLocalizations.direct} (DIRECT)'
+                              : name,
+                          style: Theme.of(context).textTheme.bodyLarge),
+                      onTap: () => Navigator.pop(context, name),
+                    );
+                  },
+                ),
+              )),
+    );
+  }
+
+  String? _promptedGlobalProfile;
+  int _modeIntent = 0;
+
+  Future<void> changeMode(Mode mode) async {
+    final profile = _ref.read(currentProfileIdProvider);
+    final intent = ++_modeIntent;
+    bool current() =>
+        context.mounted &&
+        intent == _modeIntent &&
+        _ref.read(currentProfileIdProvider) == profile;
+    if (mode == Mode.global && !_ref.read(globalModeEnabledProvider)) return;
+    if (profile == null) {
+      if (mode == Mode.rule) {
+        _ref
+            .read(patchClashConfigProvider.notifier)
+            .updateState((state) => state.copyWith(mode: mode));
+      }
+      return;
+    }
+    var choose = false;
+    try {
+      await _queueConfigSetup(() async {
+        if (!current()) return;
+        final request = <String, Object?>{
+          'profile-id': profile,
+          'routing-mode': mode.name,
+          'close-connections':
+              _ref.read(effectiveAppSettingProvider).closeConnections,
+        };
+        final result = await clashCore.proxySwitch(request);
+        // A lost response is ambiguous. Read back the mode without replaying
+        // the mutation or closing another batch of connections.
+        final reply =
+            result ?? await clashCore.proxySwitch({...request, 'query': true});
+        if (!context.mounted ||
+            _ref.read(currentProfileIdProvider) != profile) {
+          return;
+        }
+        if (reply?.status == 'choose') {
+          _promptedGlobalProfile = profile;
+          choose = true;
+          return;
+        }
+        if (reply == null ||
+            (!reply.accepted && reply.status != 'state') ||
+            reply.routingMode != mode.name) {
+          if (current()) {
+            globalState.showNotifier(appLocalizations.routingModeFailed);
+          }
+          return;
+        }
+        _ref
+            .read(patchClashConfigProvider.notifier)
+            .updateState((state) => state.copyWith(mode: mode));
+        if (mode == Mode.global) updateCurrentGroupName(GroupName.GLOBAL.name);
+        if (reply.closeFailed > 0) {
+          globalState.showNotifier(appLocalizations.routingModeCloseFailed);
+        }
+        addCheckIpNumDebounce();
+        final lib = clashLib;
+        if (lib != null && reply.snapshotKey.isNotEmpty) {
+          await _queueColdStartWrite(() async {
+            if (!await lib.saveRoutingMode(
+                profile, reply.snapshotKey, mode.name)) {
+              commonPrint.log('Could not save mode for autonomous start');
+            }
+          });
+        }
+        await updateGroups();
+      });
+      // Never hold the profile publication queue while waiting for input.
+      if (!choose || !current()) return;
+      final selected = await _chooseGlobalLocation();
+      if (selected == null || !current()) return;
+      await changeProxy(GroupName.GLOBAL.name, selected);
+      if (current() &&
+          getSelectedProxyName(GroupName.GLOBAL.name) == selected) {
+        await changeMode(mode);
+      }
+    } catch (error) {
+      commonPrint.log('Mode switch failed: ${diagnosticError(error)}');
+      if (current()) {
+        globalState.showNotifier(appLocalizations.routingModeFailed);
+      }
+    }
   }
 
   void updateAutoLaunch() {
@@ -2688,18 +2819,12 @@ class AppController {
   }
 
   void updateMode() {
-    _ref.read(patchClashConfigProvider.notifier).updateState(
-      (state) {
-        final index = Mode.values.indexWhere((item) => item == state.mode);
-        if (index == -1) {
-          return null;
-        }
-        final nextIndex = index + 1 > Mode.values.length - 1 ? 0 : index + 1;
-        return state.copyWith(
-          mode: Mode.values[nextIndex],
-        );
-      },
-    );
+    final modes = Mode.values
+        .where((mode) =>
+            mode != Mode.global || _ref.read(globalModeEnabledProvider))
+        .toList();
+    final index = modes.indexOf(_ref.read(patchClashConfigProvider).mode);
+    unawaited(changeMode(modes[(index + 1) % modes.length]));
   }
 
   Future<void> handleAddOrUpdate(WidgetRef ref, [Rule? rule]) async {

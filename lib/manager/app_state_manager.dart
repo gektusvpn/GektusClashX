@@ -90,7 +90,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
           return;
         }
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          globalState.appController.changeMode(Mode.rule);
+          unawaited(globalState.appController.changeMode(Mode.rule));
         });
       },
       fireImmediately: true,

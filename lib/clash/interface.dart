@@ -231,7 +231,9 @@ abstract class ClashHandlerInterface with ClashInterface {
   @override
   Future<String> updateConfig(UpdateParams updateParams) => invoke<String>(
         method: ActionMethod.updateConfig,
-        data: json.encode(updateParams),
+        // Routing has its own acknowledged command. A delayed settings update
+        // must never replay the mode from an older UI snapshot.
+        data: json.encode(updateParams.toJson()..remove('mode')),
         timeout: const Duration(minutes: 2),
         // Empty string means success to callers; the default-on-timeout is "",
         // which would mask a 2-minute hang as a successful apply. Return a

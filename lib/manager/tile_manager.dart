@@ -1,7 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/plugins/tile.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:flutter/material.dart';
 
 class TileManager extends StatefulWidget {
   const TileManager({
@@ -38,12 +40,10 @@ class _TileContainerState extends State<TileManager> with TileListener {
   @override
   void onChangeMode(String mode) {
     if (!globalState.isAppControllerReady) return;
-    try {
-      final modeEnum = Mode.values.byName(mode);
-      globalState.appController.changeMode(modeEnum);
-      // Reflect back to widget — updateClashConfigDebounce will push to core.
-      tile?.updateMode(mode);
-    } catch (_) {}
+    final requested = Mode.values.asNameMap()[mode];
+    if (requested != null) {
+      unawaited(globalState.appController.changeTileMode(requested));
+    }
     super.onChangeMode(mode);
   }
 

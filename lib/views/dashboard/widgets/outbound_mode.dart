@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
@@ -60,7 +62,8 @@ class OutboundMode extends StatelessWidget {
                                 if (value == null) {
                                   return;
                                 }
-                                globalState.appController.changeMode(value);
+                                await globalState.appController
+                                    .changeMode(value);
                               },
                             ),
                             title: Text(
@@ -147,7 +150,7 @@ class OutboundModeV2 extends StatelessWidget {
                   if (value == null) {
                     return;
                   }
-                  globalState.appController.changeMode(value);
+                  unawaited(globalState.appController.changeMode(value));
                 },
                 thumbColor: thumbColor,
               ),

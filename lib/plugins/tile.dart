@@ -86,7 +86,7 @@ class Tile {
   }
 
   /// Tell the native side whether the Global-mode button should be shown
-  /// in the home-screen widget. Driven by the `gektusclashx-globalmode`
+  /// in the home-screen widget. Driven by the `gektusclashx-global-mode`
   /// subscription header.
   Future<void> updateGlobalModeEnabled(bool enabled) async {
     try {
