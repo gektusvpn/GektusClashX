@@ -17,6 +17,7 @@ import 'package:gektusclashx/views/access.dart';
 import 'package:gektusclashx/views/application_setting.dart';
 import 'package:gektusclashx/views/config/config.dart';
 import 'package:gektusclashx/views/hotkey.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' show dirname, join;
@@ -63,7 +64,8 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
         trailing: const _SettingsChevron(),
         onTap: () => unawaited(BaseNavigator.push<void>(
           context,
-          CommonScaffold(title: title, body: navigationItem.view),
+          CommonScaffold(
+              disableBackground: true, title: title, body: navigationItem.view),
         )),
       );
     }
@@ -72,7 +74,11 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
       title: Text(title),
       subtitle: subtitle,
       trailing: const _SettingsChevron(),
-      delegate: OpenDelegate(title: title, widget: navigationItem.view),
+      delegate: OpenDelegate(
+        title: title,
+        widget: navigationItem.view,
+        maxWidth: navigationItem.label == PageLabel.resources ? 400 : null,
+      ),
     );
   }
 
@@ -103,8 +109,8 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
         .toList();
     final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
 
-    final content = ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    final content = SettingsList(
+      maxWidth: double.infinity,
       children: [
         _SettingsSection(
           title: appLocale.app,
@@ -167,74 +173,36 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
 }
 
 class _SettingsSection extends ConsumerWidget {
-  const _SettingsSection({this.title, required this.children});
+  const _SettingsSection({required this.title, required this.children});
 
-  final String? title;
+  final String title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const outerRadius = Radius.circular(24);
-    const innerRadius = Radius.circular(6);
-    final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text(
-                title!,
-                style: context.textTheme.labelLarge?.copyWith(
-                  color: context.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          for (var index = 0; index < children.length; index++) ...[
-            Builder(
-              builder: (context) {
-                final borderRadius = isAndroidTV
-                    ? BorderRadius.circular(16)
-                    : BorderRadius.only(
-                        topLeft: index == 0 ? outerRadius : innerRadius,
-                        topRight: index == 0 ? outerRadius : innerRadius,
-                        bottomLeft: index == children.length - 1
-                            ? outerRadius
-                            : innerRadius,
-                        bottomRight: index == children.length - 1
-                            ? outerRadius
-                            : innerRadius,
-                      );
-                return TVFocusEffect(
-                  enabled: isAndroidTV,
-                  scrollAlignment: 0.5,
-                  borderRadius: borderRadius,
-                  child: Material(
-                    color: isAndroidTV
-                        ? context.colorScheme.surfaceContainerLow
-                            .withValues(alpha: 0.94)
-                        : context.colorScheme.surfaceContainerHigh
-                            .withValues(alpha: 0.88),
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: borderRadius,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTileTheme.merge(
-                      minTileHeight: isAndroidTV ? 64 : 72,
-                      titleAlignment: ListTileTitleAlignment.center,
-                      child: children[index],
+    final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+    final tvRadius = BorderRadius.circular(16);
+    return SettingsSection(
+      title: title,
+      child: ListTileTheme.merge(
+        minTileHeight: isTV ? 64 : 72,
+        titleAlignment: ListTileTitleAlignment.center,
+        child: isTV
+            ? Column(spacing: 4, children: [
+                for (final child in children)
+                  TVFocusEffect(
+                    enabled: true,
+                    scrollAlignment: 0.5,
+                    borderRadius: tvRadius,
+                    child: Material(
+                      color: context.colorScheme.surfaceContainerLow,
+                      shape: RoundedSuperellipseBorder(borderRadius: tvRadius),
+                      clipBehavior: Clip.antiAlias,
+                      child: child,
                     ),
                   ),
-                );
-              },
-            ),
-            if (index != children.length - 1)
-              SizedBox(height: isAndroidTV ? 4 : 2),
-          ],
-        ],
+              ])
+            : SettingsGroup(children: children),
       ),
     );
   }
@@ -703,7 +671,7 @@ class _CoreStatusItemState extends State<_CoreStatusItem> {
             ),
           ),
           const SizedBox(width: 6),
-          Text(_statusText(appLocale)),
+          Flexible(child: Text(_statusText(appLocale))),
         ],
       ),
       trailing: Icon(
