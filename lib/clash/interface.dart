@@ -123,7 +123,8 @@ abstract class ClashHandlerInterface with ClashInterface {
           return;
       }
     } catch (e) {
-      commonPrint.log("${result.id} error $e");
+      commonPrint.log(
+          "core reply method=${result.method.name} error=${e.runtimeType}");
       // Type mismatch (e.g. the remote sent a bool for a Completer<String>):
       // completing with the wrong type threw above and left the completer
       // pending until the 30s safeFuture timeout — a "random" 30s freeze of

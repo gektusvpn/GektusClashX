@@ -66,6 +66,8 @@ class AppController {
   int? lastProfileModified;
   final BuildContext context;
   final WidgetRef _ref;
+  bool get detailedLogsEnabled =>
+      _ref.read(effectiveAppSettingProvider).openLogs;
   final appUpdateState = ValueNotifier<AppUpdateState?>(null);
   CancelToken? _androidAppUpdateCancelToken;
   int _appUpdateGeneration = 0;
@@ -2073,13 +2075,15 @@ class AppController {
         throw _CoreUnavailable();
       }
     }
+    commonPrint
+        .log('core attach reused=$isInit detailedLogs=$detailedLogsEnabled');
     // Re-assert the log subscription on every attach. startLog() lives inside
     // clashCore.init(), which is skipped above when the core is already
     // initialised — e.g. after a headless tile/always-on cold-start the core is
     // isInit==true with no log subscriber, so Logs would stay empty until a full
     // process kill. startLog/stopLog are idempotent (resubscribe), so re-issuing
     // on every launch/attach is safe and fixes empty Logs without re-init.
-    if (globalState.config.appSetting.openLogs) {
+    if (detailedLogsEnabled) {
       clashCore.startLog();
     } else {
       clashCore.stopLog();

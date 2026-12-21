@@ -67,7 +67,7 @@ class ClashCore {
 
   Future<bool> init() async {
     await initGeo();
-    if (globalState.config.appSetting.openLogs) {
+    if (globalState.detailedLogsEnabled) {
       clashCore.startLog();
     } else {
       clashCore.stopLog();

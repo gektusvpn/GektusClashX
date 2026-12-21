@@ -4,7 +4,6 @@ import 'package:gektusclashx/common/file_logger.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/app.dart';
-import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/providers/state.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +46,7 @@ class _ClashContainerState extends ConsumerState<ClashManager>
     });
 
     ref.listenManual(
-      appSettingProvider.select((state) => state.openLogs),
+      effectiveAppSettingProvider.select((state) => state.openLogs),
       (prev, next) {
         if (next) {
           clashCore.startLog();
@@ -81,6 +80,8 @@ class _ClashContainerState extends ConsumerState<ClashManager>
 
   @override
   void onLog(Log log) {
+    // A message can be in flight when the user disables detailed logging.
+    if (!ref.read(effectiveAppSettingProvider).openLogs) return;
     ref.read(logsProvider.notifier).addLog(log);
 
     // Write core logs to file

@@ -87,11 +87,11 @@ class ClashService extends ClashHandlerInterface {
                 ),
               );
             } catch (e) {
-              commonPrint.log('socket parse error: $e');
+              commonPrint.log('socket parse error: ${e.runtimeType}');
             }
           },
           onError: (Object e) {
-            commonPrint.log('socket error: $e');
+            commonPrint.log('socket error: ${e.runtimeType}');
             _onCoreLost('socket error');
           },
           // EOF on the IPC socket means the core process died. An intentional
@@ -100,7 +100,7 @@ class ClashService extends ClashHandlerInterface {
         );
       }
     }, (error, stack) {
-      commonPrint.log(error.toString());
+      commonPrint.log('IPC server error: ${error.runtimeType}');
       // A failed ServerSocket.bind here never completes serverCompleter, so
       // preload()/reStart()/destroy() would await it forever (app stuck at
       // launch). Surface the failure to those awaiters so they degrade instead.
@@ -162,10 +162,14 @@ class ClashService extends ClashHandlerInterface {
       );
       process = started;
       _stdoutSubscription = started.stdout.listen((_) {});
-      _stderrSubscription = started.stderr.listen((e) {
-        final error = utf8.decode(e);
-        if (error.isNotEmpty) {
-          commonPrint.log(error);
+      // Native stderr can contain complete endpoints and configuration.
+      var reportedStderr = false;
+      _stderrSubscription = started.stderr.listen((bytes) {
+        if (globalState.isInit && globalState.detailedLogsEnabled) {
+          commonPrint.log(utf8.decode(bytes, allowMalformed: true));
+        } else if (!reportedStderr) {
+          reportedStderr = true;
+          commonPrint.log('core stderr received (detailed logs disabled)');
         }
       });
       _watchProcess(started);
@@ -187,7 +191,7 @@ class ClashService extends ClashHandlerInterface {
     } catch (e) {
       // bind failed: there is no server to close, but still clean up the socket
       // file and resolve instead of hanging on serverCompleter forever.
-      commonPrint.log('destroy: server unavailable: $e');
+      commonPrint.log('destroy: server unavailable: ${e.runtimeType}');
     }
     await _deleteSocketFile();
     return true;
@@ -204,8 +208,8 @@ class ClashService extends ClashHandlerInterface {
       // Writing to a dead socket used to throw into an unawaited future and
       // strand this call until its 30s safeFuture timeout. Fail it fast with the
       // typed default; the crash handler respawns the core.
-      commonPrint.log('sendMessage error: $e');
-      _failPendingCompleter(message, '$e');
+      commonPrint.log('sendMessage error: ${e.runtimeType}');
+      _failPendingCompleter(message, e.runtimeType.toString());
     }
   }
 
@@ -262,7 +266,7 @@ class ClashService extends ClashHandlerInterface {
         await reStart();
       }
     } catch (e) {
-      commonPrint.log('core crash restart error: $e');
+      commonPrint.log('core crash restart error: ${e.runtimeType}');
     } finally {
       _recovering = false;
     }
@@ -283,7 +287,7 @@ class ClashService extends ClashHandlerInterface {
         }
       }
     } catch (e) {
-      commonPrint.log('_failPendingCompleter parse error: $e');
+      commonPrint.log('_failPendingCompleter parse error: ${e.runtimeType}');
     }
   }
 
@@ -350,7 +354,7 @@ class ClashService extends ClashHandlerInterface {
     } catch (e) {
       // bind failed: resolve so main.dart's `await preload()` unblocks instead
       // of hanging the launch.
-      commonPrint.log('preload: server unavailable: $e');
+      commonPrint.log('preload: server unavailable: ${e.runtimeType}');
       return false;
     }
     return true;

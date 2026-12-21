@@ -147,7 +147,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         clashLib?.reconnectIfNeeded();
         // Re-subscribe the log stream: the log subscriber lives in :remote and is gone
         // after a recycle, and nothing else re-issues it on resume. Gated on openLogs.
-        if (globalState.config.appSetting.openLogs) {
+        if (ref.read(effectiveAppSettingProvider).openLogs) {
           clashCore.startLog();
         } else {
           clashCore.stopLog();

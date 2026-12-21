@@ -110,6 +110,15 @@ class GlobalState {
   /// app is ready, and the UI's TileManager once it is.
   bool get isAppControllerReady => _appController != null;
 
+  // During a switch, stderr must follow the same confirmed logging preference
+  // as the core log stream. Early startup has no controller yet.
+  bool get detailedLogsEnabled {
+    final controller = _appController;
+    if (controller == null) return config.effectiveAppSetting.openLogs;
+    return controller.context.mounted && controller.detailedLogsEnabled;
+  }
+  Mode? pendingTileMode;
+
   set appController(AppController appController) {
     _appController = appController;
     isInit = true;

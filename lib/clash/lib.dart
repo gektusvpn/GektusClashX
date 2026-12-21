@@ -49,7 +49,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
         unawaited(setUiActive(true));
       }
     } catch (e) {
-      commonPrint.log('ClashLib init failed: $e');
+      commonPrint.log('ClashLib init failed: ${e.runtimeType}');
       if (!_initCompleter.isCompleted) _initCompleter.complete(false);
     } finally {
       _initInFlight = false;
@@ -87,7 +87,8 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
       return;
     }
     if (_initCompleter.isCompleted) _initCompleter = Completer<bool>();
-    unawaited(_init());
+    commonPrint.log('core service rebind reason=recovery');
+    await _init();
   }
 
   Future<dynamic> _onMethodCall(MethodCall call) async {
@@ -98,11 +99,11 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
         try {
           handleResult(ActionResult.fromJson(json.decode(raw)));
         } catch (e) {
-          commonPrint.log('event parse err: $e raw=$raw');
+          commonPrint.log('event parse err: ${e.runtimeType}');
         }
         return null;
       case 'crash':
-        commonPrint.log('service crash: ${call.arguments}');
+        commonPrint.log('core service disconnected');
         unawaited(_handleCrashRestart());
         return null;
       case 'vpnPackageChanged':
@@ -180,12 +181,12 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
       try {
         handleResult(ActionResult.fromJson(json.decode(res)));
       } catch (e) {
-        commonPrint.log('invokeAction parse err: $e');
-        _failPendingCompleter(message, res);
+        commonPrint.log('invokeAction parse err: ${e.runtimeType}');
+        _failPendingCompleter(message, 'invalid response');
       }
     } catch (e) {
-      commonPrint.log('sendMessage channel error: $e');
-      _failPendingCompleter(message, '$e');
+      commonPrint.log('sendMessage channel error: ${e.runtimeType}');
+      _failPendingCompleter(message, e.runtimeType.toString());
     }
   }
 
@@ -207,7 +208,8 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
         }
       }
     } catch (e) {
-      commonPrint.log('_failPendingCompleter parse error: $e reason=$reason');
+      commonPrint.log(
+          '_failPendingCompleter parse error: ${e.runtimeType} reason=$reason');
     }
   }
 
@@ -221,7 +223,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
               .timeout(const Duration(seconds: 10))) ??
           '';
     } catch (e) {
-      commonPrint.log('getAndroidVpnOptions error: $e');
+      commonPrint.log('getAndroidVpnOptions error: ${e.runtimeType}');
       return '';
     }
   }
@@ -234,7 +236,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           .timeout(const Duration(seconds: 10));
       return true;
     } catch (e) {
-      commonPrint.log('updateDns error: $e');
+      commonPrint.log('updateDns error: ${e.runtimeType}');
       return false;
     }
   }
@@ -261,7 +263,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
               .timeout(const Duration(seconds: 10))) ??
           '';
     } catch (e) {
-      commonPrint.log('getCurrentProfileName error: $e');
+      commonPrint.log('getCurrentProfileName error: ${e.runtimeType}');
       return '';
     }
   }
@@ -283,7 +285,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     try {
       options = jsonDecode(optionsRaw);
     } on FormatException catch (error) {
-      commonPrint.log('startVpn options: $error');
+      commonPrint.log('startVpn options: ${error.runtimeType}');
       return 0;
     }
     if (options is! Map<String, dynamic>) {
@@ -320,7 +322,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           .invokeMethod<bool>('hasAppRoutingChange', jsonEncode(options))
           .timeout(const Duration(seconds: 10));
     } catch (error) {
-      commonPrint.log('hasAppRoutingChange: $error');
+      commonPrint.log('hasAppRoutingChange: ${error.runtimeType}');
       return null;
     }
   }
@@ -334,7 +336,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           )
           .timeout(const Duration(seconds: 15));
     } catch (error) {
-      commonPrint.log('updateSavedAccessControl: $error');
+      commonPrint.log('updateSavedAccessControl: ${error.runtimeType}');
     }
   }
 
@@ -348,7 +350,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           .invokeMethod('stop')
           .timeout(const Duration(seconds: 20), onTimeout: () => null);
     } catch (e) {
-      commonPrint.log('stopVpn error: $e');
+      commonPrint.log('stopVpn error: ${e.runtimeType}');
     }
     return true;
   }
@@ -388,7 +390,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
               }))
           .timeout(const Duration(seconds: 10));
     } catch (e) {
-      commonPrint.log('updateNotificationParams error: $e');
+      commonPrint.log('updateNotificationParams error: ${e.runtimeType}');
     }
   }
 
@@ -400,7 +402,7 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
           .invokeMethod('setCrashlytics', enable)
           .timeout(const Duration(seconds: 10));
     } catch (e) {
-      commonPrint.log('setCrashlytics error: $e');
+      commonPrint.log('setCrashlytics error: ${e.runtimeType}');
     }
   }
 
