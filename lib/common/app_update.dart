@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+enum AppUpdateCheckResult { available, noUpdate, superseded }
+
 enum AppUpdatePhase {
   available,
   downloading,

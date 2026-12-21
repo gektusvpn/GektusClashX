@@ -5,203 +5,245 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/controller.dart' show CoreRestartReason;
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 
-class AboutView extends StatelessWidget {
+class AboutView extends StatefulWidget {
   const AboutView({super.key});
 
-  List<Widget> _buildUpdatesSection(BuildContext context) => generateSection(
-        separated: false,
+  @override
+  State<AboutView> createState() => _AboutViewState();
+}
+
+class _AboutViewState extends State<AboutView> {
+  // A separately updated core can differ from the one bundled with the app.
+  late final _coreVersion = clashCore.getCoreVersion().then((version) =>
+      version.isNotEmpty ? version : globalState.coreVersion ?? '');
+  late final _coreRelease = _checkCoreUpdate();
+
+  Future<Map<String, dynamic>?> _checkCoreUpdate() async {
+    if (!system.isDesktop) return null;
+    final version = await _coreVersion;
+    if (version.isEmpty || !mounted) return null;
+    try {
+      return await request.checkForCoreUpdate(version);
+    } catch (_) {
+      // The optional row only appears after a successful update lookup.
+      return null;
+    }
+  }
+
+  Widget _buildUpdatesSection() => SettingsSection(
         title: appLocalizations.aboutUpdates,
-        items: [
-          const UpdateChannelItem(),
-          const CheckAppUpdateItem(),
-          if (system.isDesktop) const _CoreUpdateItem(),
-        ],
+        child: FutureBuilder<Map<String, dynamic>?>(
+          future: _coreRelease,
+          builder: (context, snapshot) => SettingsGroup(children: [
+            const UpdateChannelItem(),
+            const CheckAppUpdateItem(),
+            if (snapshot.data case final release?) _CoreUpdateItem(release),
+          ]),
+        ),
       );
 
-  List<Widget> _buildLinksSection(BuildContext context) => generateSection(
-        separated: false,
-        title: appLocalizations.aboutLinks,
-        items: [
-          ListItem(
-            title: Text(appLocalizations.project),
-            onTap: () {
-              globalState.openUrl(
-                "https://github.com/$repository",
-              );
-            },
-            trailing: const Icon(Icons.open_in_new_rounded),
-          ),
-          ListItem(
-            title: Text(appLocalizations.originalRepository),
-            onTap: () {
-              globalState.openUrl(
-                "https://github.com/chen08209/FlClash",
-              );
-            },
-            trailing: const Icon(Icons.open_in_new_rounded),
-          ),
-          ListItem(
-            title: Text(appLocalizations.core),
-            onTap: () {
-              globalState.openUrl(
-                "https://github.com/MetaCubeX/mihomo",
-              );
-            },
-            trailing: const Icon(Icons.open_in_new_rounded),
-          ),
-        ],
-      );
+  Widget _buildLinksSection() {
+    Widget link(String title, String url) => ListItem(
+          title: Text(title),
+          onTap: () => unawaited(globalState.openUrl(url)),
+          trailing: const Icon(Icons.open_in_new_rounded),
+        );
+    return SettingsSection(
+      title: appLocalizations.aboutLinks,
+      child: SettingsGroup(children: [
+        link(appLocalizations.project, 'https://github.com/$repository'),
+        link(appLocalizations.originalRepository,
+            'https://github.com/chen08209/FlClash'),
+        link(appLocalizations.core, 'https://github.com/MetaCubeX/mihomo'),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      ListTile(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EasterEggDetector(
-              child: Wrap(
-                spacing: 16,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Image.asset(
-                      'assets/images/icon.png',
-                      width: 64,
-                      height: 64,
-                    ),
-                  ),
-                  Column(
+    final version = globalState.appVersionTag.isEmpty
+        ? globalState.packageInfo.version
+        : globalState.appVersionTag;
+    final secondaryStyle = context.textTheme.bodyMedium?.copyWith(
+      color: context.colorScheme.onSurfaceVariant,
+    );
+    return SettingsList(children: [
+      SettingsGroup(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _EasterEggDetector(
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final stacked = constraints.maxWidth <
+                      80 + 9 * MediaQuery.textScalerOf(context).scale(22);
+                  final icon = Image.asset('assets/images/icon.png',
+                      width: 56, height: 56, excludeFromSemantics: true);
+                  final details = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        appName,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      Text(
-                        globalState.packageInfo.version,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
+                      Semantics(
+                          header: true,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(appName,
+                                style: context.textTheme.titleLarge),
+                          )),
                       const SizedBox(height: 4),
-                      const _CoreVersionWidget(),
-                    ],
-                  )
-                ],
-              ),
-              onEasterEgg: () {
-                showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (dialogContext) => AlertDialog(
-                    title: const Text(
-                      'REMNAFAMILY ONE LOVE',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Unbounded',
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                      Text(version, style: context.textTheme.labelLarge),
+                      FutureBuilder<String>(
+                        future: _coreVersion,
+                        builder: (context, snapshot) {
+                          final core = snapshot.data;
+                          if (core == null || core.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Text('${appLocalizations.core} $core',
+                              style: secondaryStyle);
+                        },
                       ),
-                    ),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          '❤️',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 48),
+                    ],
+                  );
+                  return stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 12,
+                          children: [icon, details])
+                      : Row(
+                          spacing: 16,
+                          children: [icon, Expanded(child: details)]);
+                }),
+                onEasterEgg: () async {
+                  await showDialog<void>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text(
+                        'REMNAFAMILY ONE LOVE',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Unbounded',
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(height: 16),
-                        InkWell(
-                          onTap: () {
-                            globalState.openUrl('https://docs.rw');
-                          },
-                          child: const Text(
-                            'TRY REMNAWAVE',
+                      ),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            '❤️',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.blue,
-                              fontFamily: 'Unbounded',
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
+                            style: TextStyle(fontSize: 48),
+                          ),
+                          const SizedBox(height: 16),
+                          InkWell(
+                            onTap: () {
+                              unawaited(globalState.openUrl('https://docs.rw'));
+                            },
+                            child: Text(
+                              'TRY REMNAWAVE',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: context.colorScheme.primary,
+                                fontFamily: 'Unbounded',
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                      actionsAlignment: MainAxisAlignment.center,
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('OK'),
                         ),
                       ],
                     ),
-                    actionsAlignment: MainAxisAlignment.center,
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('OK'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(
-              height: 24,
-            ),
-            Text(
-              appLocalizations.desc,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(appLocalizations.desc, style: secondaryStyle),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(
-        height: 12,
-      ),
-      ..._buildUpdatesSection(context),
-      const SizedBox(height: 12),
-      ..._buildLinksSection(context),
-    ];
-    return Padding(
-      padding: kMaterialListPadding.copyWith(
-        top: 16,
-        bottom: 16,
-      ),
-      child: generateListView(items),
-    );
+      ]),
+      _buildUpdatesSection(),
+      _buildLinksSection(),
+    ]);
   }
 }
 
-class CheckAppUpdateItem extends StatefulWidget {
+class CheckAppUpdateItem extends ConsumerStatefulWidget {
   const CheckAppUpdateItem({super.key});
 
   @override
-  State<CheckAppUpdateItem> createState() => _CheckAppUpdateItemState();
+  ConsumerState<CheckAppUpdateItem> createState() => _CheckAppUpdateItemState();
 }
 
-class _CheckAppUpdateItemState extends State<CheckAppUpdateItem> {
-  bool _isChecking = false;
+enum _CheckStatus { idle, checking, noUpdate, failed }
+
+class _CheckAppUpdateItemState extends ConsumerState<CheckAppUpdateItem> {
+  _CheckStatus _status = _CheckStatus.idle;
 
   Future<void> _checkUpdate() async {
-    if (_isChecking) return;
-    setState(() => _isChecking = true);
+    if (_status == _CheckStatus.checking) return;
+    setState(() => _status = _CheckStatus.checking);
+    final controller = globalState.appController;
+    final AppUpdateCheckResult result;
     try {
-      await globalState.appController.checkAppUpdate(handleError: true);
-    } catch (error) {
-      if (mounted) context.showSnackBar(error.toString());
-    } finally {
-      if (mounted) setState(() => _isChecking = false);
+      result = await controller.checkAppUpdate();
+    } catch (_) {
+      if (mounted) setState(() => _status = _CheckStatus.failed);
+      return;
+    }
+    if (!mounted || result == AppUpdateCheckResult.superseded) return;
+    setState(() => _status = result == AppUpdateCheckResult.noUpdate
+        ? _CheckStatus.noUpdate
+        : _CheckStatus.idle);
+    if (result == AppUpdateCheckResult.available &&
+        (ModalRoute.isCurrentOf(context) ?? false)) {
+      globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      controller.toPage(PageLabel.dashboard);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(appSettingProvider.select((state) => state.updateChannel),
+        (_, __) => setState(() => _status = _CheckStatus.idle));
     const icon = Icon(Icons.update, size: ExpressiveLoadingIndicator.size);
+    final checking = _status == _CheckStatus.checking;
+    final message = switch (_status) {
+      _CheckStatus.noUpdate => appLocalizations.checkUpdateError,
+      _CheckStatus.failed => appLocalizations.appUpdateCheckFailed,
+      _ => null,
+    };
     return ListItem(
       title: Text(appLocalizations.checkUpdate),
-      onTap: _isChecking ? null : _checkUpdate,
-      trailing: _isChecking
+      subtitle: message == null
+          ? null
+          : Semantics(
+              liveRegion: true,
+              child: Text(message,
+                  style: _status == _CheckStatus.failed
+                      ? context.textTheme.bodyMedium
+                          ?.copyWith(color: context.colorScheme.error)
+                      : null),
+            ),
+      onTap: checking ? null : _checkUpdate,
+      trailing: checking
           ? ExpressiveLoadingIndicator(
               color: context.colorScheme.onSurface,
               semanticsLabel: appLocalizations.checking,
@@ -227,8 +269,7 @@ class UpdateChannelItem extends ConsumerWidget {
     );
     return ListItem(
       title: Text(appLocalizations.updateChannel),
-      subtitle: Text(
-          '${_label(channel)}. ${appLocalizations.updateChannelDescription}'),
+      subtitle: Text(_label(channel)),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
         final selected = await showDialog<AppUpdateChannel>(
@@ -236,8 +277,11 @@ class UpdateChannelItem extends ConsumerWidget {
           builder: (_) => OptionsDialog<AppUpdateChannel>(
             title: appLocalizations.updateChannel,
             options: AppUpdateChannel.values,
-            textBuilder: _label,
             value: channel,
+            textBuilder: _label,
+            subtitleBuilder: (option) => Text(option == AppUpdateChannel.stable
+                ? appLocalizations.updateChannelStableDescription
+                : appLocalizations.updateChannelDescription),
           ),
         );
         if (selected == null || !context.mounted) return;
@@ -249,46 +293,20 @@ class UpdateChannelItem extends ConsumerWidget {
   }
 }
 
-class _CoreVersionWidget extends StatelessWidget {
-  const _CoreVersionWidget();
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-        // Prefer the running instance — after a standalone core update it is
-        // the only truthful source; the build-time constant covers a stopped
-        // core.
-        future: clashCore.getCoreVersion(),
-        builder: (context, snapshot) {
-          final live = snapshot.data;
-          final coreVersion =
-              live != null && live.isNotEmpty ? live : globalState.coreVersion;
-          if (coreVersion == null || coreVersion.isEmpty) {
-            return const SizedBox.shrink();
-          }
-          return Text(
-            'Core: $coreVersion',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          );
-        },
-      );
-}
-
 class _CoreUpdateItem extends StatefulWidget {
-  const _CoreUpdateItem();
+  const _CoreUpdateItem(this.release);
+
+  final Map<String, dynamic> release;
 
   @override
   State<_CoreUpdateItem> createState() => _CoreUpdateItemState();
 }
 
 class _CoreUpdateItemState extends State<_CoreUpdateItem> {
-  Map<String, dynamic>? _release;
   bool _busy = false;
   bool _downloading = false;
   double? _progress;
   String _error = '';
-  bool _initialCheckDone = false;
 
   String get _coreAssetName {
     final arch = Platform.version.contains('arm64') ||
@@ -304,44 +322,16 @@ class _CoreUpdateItemState extends State<_CoreUpdateItem> {
     return 'GektusClashCore-$platform-$arch$ext';
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialCheckDone) {
-      _initialCheckDone = true;
-      _check();
-    }
-  }
-
-  Future<void> _check() async {
-    try {
-      final coreVersion = await clashCore.getCoreVersion();
-      final currentVersion =
-          coreVersion.isNotEmpty ? coreVersion : globalState.coreVersion ?? '';
-      if (currentVersion.isEmpty) {
-        return;
-      }
-      final release = await request.checkForCoreUpdate(currentVersion);
-      if (mounted && release != null) {
-        setState(() => _release = release);
-      }
-    } catch (_) {
-      // The item only appears when an update is found; stay hidden on errors.
-    }
-  }
-
   Future<void> _download() async {
-    if (_busy || _release == null) {
-      return;
-    }
-    final assets = _release!['assets'] as List<dynamic>? ?? [];
+    if (_busy) return;
+    final assets = widget.release['assets'] as List<dynamic>? ?? [];
     final name = _coreAssetName;
     final asset = assets
         .cast<Map<String, dynamic>>()
         .where((a) => (a['name'] as String?) == name)
         .firstOrNull;
     if (asset == null) {
-      setState(() => _error = '$name not found');
+      setState(() => _error = appLocalizations.coreUpdateAssetNotFound);
       return;
     }
     final url = asset['browser_download_url'] as String;
@@ -374,12 +364,12 @@ class _CoreUpdateItemState extends State<_CoreUpdateItem> {
       }
     });
     if (error == null) {
-      _showRestartDialog();
+      await _showRestartDialog();
     }
   }
 
-  void _showRestartDialog() {
-    globalState.showCommonDialog(
+  Future<void> _showRestartDialog() async {
+    await globalState.showCommonDialog<void>(
       dismissible: false,
       child: CommonDialog(
         title: appLocalizations.coreUpdateSuccess,
@@ -396,7 +386,8 @@ class _CoreUpdateItemState extends State<_CoreUpdateItem> {
               globalState.navigatorKey.currentState
                   ?.popUntil((route) => route.isFirst);
               globalState.appController.toPage(PageLabel.dashboard);
-              globalState.appController.restartCore();
+              unawaited(globalState.appController
+                  .restartCore(reason: CoreRestartReason.coreUpdate));
             },
             child: Text(appLocalizations.restart),
           ),
@@ -407,12 +398,9 @@ class _CoreUpdateItemState extends State<_CoreUpdateItem> {
 
   @override
   Widget build(BuildContext context) {
-    final release = _release;
-    if (release == null) {
-      return const SizedBox.shrink();
-    }
     final color = Theme.of(context).colorScheme.primary;
-    final tag = (release['tag_name'] as String).replaceFirst('core-', '');
+    final tag =
+        (widget.release['tag_name'] as String).replaceFirst('core-', '');
     final subtitle = _error.isNotEmpty
         ? '${appLocalizations.coreUpdateFailed}: $_error'
         : _downloading
@@ -427,7 +415,7 @@ class _CoreUpdateItemState extends State<_CoreUpdateItem> {
             style: TextStyle(color: color, fontWeight: FontWeight.bold),
           ),
           subtitle: Text(subtitle),
-          onTap: _download,
+          onTap: _busy ? null : _download,
           trailing: Icon(Icons.system_update, color: color),
         ),
         if (_downloading)
@@ -484,6 +472,7 @@ class _EasterEggDetectorState extends State<_EasterEggDetector> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+        excludeFromSemantics: true,
         onTap: _handleTap,
         child: widget.child,
       );

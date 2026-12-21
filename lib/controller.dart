@@ -84,26 +84,35 @@ class AppController {
   Future<Map<String, dynamic>?> fetchAppUpdate(AppUpdateChannel channel) =>
       request.checkForUpdate(channel: channel);
 
-  Future<void> checkAppUpdate({
-    bool handleError = false,
+  Future<AppUpdateCheckResult> checkAppUpdate({
     Future<Map<String, dynamic>?> Function(AppUpdateChannel)? load,
   }) async {
     final generation = _appUpdateGeneration;
     final channel = _ref.read(appSettingProvider).updateChannel;
     try {
       final data = await (load ?? fetchAppUpdate)(channel);
-      if (generation != _appUpdateGeneration) return;
-      if (Platform.isAndroid && data == null) {
-        await androidAppUpdater.cleanup(includePartial: true);
+      if (generation != _appUpdateGeneration) {
+        return AppUpdateCheckResult.superseded;
       }
-      if (generation != _appUpdateGeneration) return;
-      await _handleAppUpdateResult(
-        data: data,
-        handleError: handleError,
-        generation: generation,
-      );
+      if (data == null) {
+        if (Platform.isAndroid) {
+          await androidAppUpdater.cleanup(includePartial: true);
+        }
+        return generation == _appUpdateGeneration
+            ? AppUpdateCheckResult.noUpdate
+            : AppUpdateCheckResult.superseded;
+      }
+      final downloadUri =
+          system.isDesktop ? await desktopAppUpdater.downloadUri(data) : null;
+      if (generation != _appUpdateGeneration) {
+        return AppUpdateCheckResult.superseded;
+      }
+      appUpdateState.value =
+          AppUpdateState.available(data, downloadUri: downloadUri);
+      return AppUpdateCheckResult.available;
     } catch (_) {
       if (generation == _appUpdateGeneration) rethrow;
+      return AppUpdateCheckResult.superseded;
     }
   }
 
@@ -1893,30 +1902,6 @@ class AppController {
     }
 
     await prefs.setBool(initializationKey, true);
-  }
-
-  Future<void> _handleAppUpdateResult({
-    Map<String, dynamic>? data,
-    bool handleError = false,
-    required int generation,
-  }) async {
-    if (generation != _appUpdateGeneration) return;
-    if (data != null) {
-      final downloadUri =
-          system.isDesktop ? await desktopAppUpdater.downloadUri(data) : null;
-      if (generation != _appUpdateGeneration) return;
-      appUpdateState.value = AppUpdateState.available(
-        data,
-        downloadUri: downloadUri,
-      );
-      if (handleError) {
-        globalState.navigatorKey.currentState
-            ?.popUntil((route) => route.isFirst);
-        toPage(PageLabel.dashboard);
-      }
-    } else if (handleError) {
-      context.showSnackBar(appLocalizations.checkUpdateError);
-    }
   }
 
   Future<void> openAppUpdateDownload() async {
