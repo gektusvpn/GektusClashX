@@ -385,6 +385,8 @@
   "reset": "Reset",
   "action_view": "Show/Hide",
   "action_start": "Start/Stop",
+  "ruleModeDescription": "Profile rules determine which location handles each connection.",
+  "globalModeDescription": "All VPN traffic goes through one selected location. Profile rules are ignored.",
   "action_mode": "Switch mode",
   "action_proxy": "System proxy",
   "action_tun": "TUN",
@@ -666,6 +668,11 @@
   "profileImportCheckLink": "Check link",
   "webDavReachable": "Server reachable",
   "webDavUnreachable": "Server unreachable",
+  "chooseGlobalLocation": "Choose a location for global mode",
+  "routingModeFailed": "Could not confirm the routing mode. Check Locations and try again.",
+  "routingModeCloseFailed": "Mode changed. Some connections could not be closed.",
+  "locationRemoved": "{group} now uses {current} automatically.",
+  "locationsRemoved": "New locations were automatically selected for some groups.",
   "yearsAgo": "{count, plural, one{{count} year ago} other{{count} years ago}}",
   "@yearsAgo": {
     "placeholders": {

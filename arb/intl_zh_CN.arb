@@ -351,6 +351,8 @@
   "reset": "重置",
   "action_view": "显示/隐藏",
   "action_start": "启动/停止",
+  "ruleModeDescription": "根据配置文件的规则为每个连接选择节点。",
+  "globalModeDescription": "所有 VPN 流量都通过同一个选定节点，忽略配置文件的规则。",
   "action_mode": "切换模式",
   "action_proxy": "系统代理",
   "action_tun": "虚拟网卡",
@@ -604,6 +606,11 @@
   "profileImportCheckLink": "检查链接",
   "webDavReachable": "服务器可访问",
   "webDavUnreachable": "服务器不可访问",
+  "chooseGlobalLocation": "选择全局模式的位置",
+  "routingModeFailed": "无法确认路由模式。请检查位置后重试。",
+  "routingModeCloseFailed": "模式已更改。部分连接无法关闭。",
+  "locationRemoved": "“{group}”已自动切换到“{current}”。",
+  "locationsRemoved": "部分组已自动切换到新的位置。",
   "yearsAgo": "{count}年前",
   "@yearsAgo": {
     "placeholders": {

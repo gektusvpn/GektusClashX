@@ -379,6 +379,8 @@
   "reset": "Сброс",
   "action_view": "Показать/Скрыть",
   "action_start": "Старт/Стоп",
+  "ruleModeDescription": "Маршрут задают правила профиля.",
+  "globalModeDescription": "Одна локация для всего трафика VPN. Правила профиля не действуют.",
   "action_mode": "Переключить режим",
   "action_proxy": "Системный прокси",
   "action_tun": "TUN",
@@ -660,6 +662,11 @@
   "profileImportCheckLink": "Проверить ссылку",
   "webDavReachable": "Сервер доступен",
   "webDavUnreachable": "Сервер недоступен",
+  "chooseGlobalLocation": "Выберите локацию для глобального режима",
+  "routingModeFailed": "Не удалось подтвердить режим. Проверьте локации и повторите попытку.",
+  "routingModeCloseFailed": "Режим изменён. Часть соединений не удалось закрыть.",
+  "locationRemoved": "В группе «{group}» автоматически выбрано «{current}».",
+  "locationsRemoved": "Для нескольких групп автоматически выбраны новые локации.",
   "yearsAgo": "{count, plural, one{{count} год назад} few{{count} года назад} other{{count} лет назад}}",
   "@yearsAgo": {
     "placeholders": {

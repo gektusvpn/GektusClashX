@@ -3014,6 +3014,26 @@ class AppLocalizations {
     return Intl.message('Start/Stop', name: 'action_start', desc: '', args: []);
   }
 
+  /// `Profile rules determine which location handles each connection.`
+  String get ruleModeDescription {
+    return Intl.message(
+      'Profile rules determine which location handles each connection.',
+      name: 'ruleModeDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All VPN traffic goes through one selected location. Profile rules are ignored.`
+  String get globalModeDescription {
+    return Intl.message(
+      'All VPN traffic goes through one selected location. Profile rules are ignored.',
+      name: 'globalModeDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Switch mode`
   String get action_mode {
     return Intl.message('Switch mode', name: 'action_mode', desc: '', args: []);
@@ -5054,6 +5074,56 @@ class AppLocalizations {
     return Intl.message(
       'Server unreachable',
       name: 'webDavUnreachable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a location for global mode`
+  String get chooseGlobalLocation {
+    return Intl.message(
+      'Choose a location for global mode',
+      name: 'chooseGlobalLocation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not confirm the routing mode. Check Locations and try again.`
+  String get routingModeFailed {
+    return Intl.message(
+      'Could not confirm the routing mode. Check Locations and try again.',
+      name: 'routingModeFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mode changed. Some connections could not be closed.`
+  String get routingModeCloseFailed {
+    return Intl.message(
+      'Mode changed. Some connections could not be closed.',
+      name: 'routingModeCloseFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{group} now uses {current} automatically.`
+  String locationRemoved(Object group, Object current) {
+    return Intl.message(
+      '$group now uses $current automatically.',
+      name: 'locationRemoved',
+      desc: '',
+      args: [group, current],
+    );
+  }
+
+  /// `New locations were automatically selected for some groups.`
+  String get locationsRemoved {
+    return Intl.message(
+      'New locations were automatically selected for some groups.',
+      name: 'locationsRemoved',
       desc: '',
       args: [],
     );

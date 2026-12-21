@@ -351,6 +351,8 @@
   "reset": "リセット",
   "action_view": "表示/非表示",
   "action_start": "開始/停止",
+  "ruleModeDescription": "プロファイルのルールに従って接続先ごとにロケーションを選びます。",
+  "globalModeDescription": "すべての VPN 通信が選択した 1 つのロケーションを経由します。プロファイルのルールは適用されません。",
   "action_mode": "モード切替",
   "action_proxy": "システムプロキシ",
   "action_tun": "TUN",
@@ -604,6 +606,11 @@
   "profileImportCheckLink": "リンクを確認",
   "webDavReachable": "サーバーに接続できます",
   "webDavUnreachable": "サーバーに接続できません",
+  "chooseGlobalLocation": "グローバルモードの接続先を選択",
+  "routingModeFailed": "モードを確認できませんでした。接続先を確認してもう一度お試しください。",
+  "routingModeCloseFailed": "モードを変更しました。一部の接続を閉じられませんでした。",
+  "locationRemoved": "「{group}」で「{current}」が自動選択されました。",
+  "locationsRemoved": "一部のグループで新しい接続先が自動選択されました。",
   "yearsAgo": "{count}年前",
   "@yearsAgo": {
     "placeholders": {
