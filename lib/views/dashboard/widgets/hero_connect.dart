@@ -2152,7 +2152,9 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
       child: AnimatedScale(
         scale:
             _isPressed && !MediaQuery.disableAnimationsOf(context) ? 0.985 : 1,
-        duration: const Duration(milliseconds: 120),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 120),
         curve: Curves.easeOutCubic,
         child: Material(
           color: background,

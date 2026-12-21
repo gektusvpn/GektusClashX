@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
@@ -13,6 +15,9 @@ class FadeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageTransitionSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
         transitionBuilder: (
           child,
           animation,
@@ -21,8 +26,9 @@ class FadeBox extends StatelessWidget {
             Container(
           alignment: alignment ?? Alignment.centerLeft,
           child: FadeTransition(
-            opacity: animation,
-            child: child,
+            opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+            child: FadeTransition(
+                opacity: ReverseAnimation(secondaryAnimation), child: child),
           ),
         ),
         child: child,
@@ -38,6 +44,9 @@ class FadeThroughBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageTransitionSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
         transitionBuilder: (
           child,
           animation,
@@ -81,7 +90,9 @@ class FadeScaleBox extends StatelessWidget {
                   child: child,
                 ),
         ),
-        duration: const Duration(milliseconds: 300),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
         child: child,
       );
 }
@@ -116,7 +127,16 @@ class _FadeScaleEnterBoxState extends State<FadeScaleEnterBox>
       parent: _controller,
       curve: Curves.easeInOut,
     ));
-    _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (_controller.isDismissed) {
+      unawaited(_controller.forward());
+    }
   }
 
   @override
@@ -126,12 +146,8 @@ class _FadeScaleEnterBoxState extends State<FadeScaleEnterBox>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _controller.view,
-        builder: (_, child) => FadeScaleEnterTransition(
-          animation: _animation,
-          child: child,
-        ),
+  Widget build(BuildContext context) => FadeScaleEnterTransition(
+        animation: _animation,
         child: widget.child,
       );
 }
