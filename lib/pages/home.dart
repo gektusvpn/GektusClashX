@@ -632,6 +632,14 @@ class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
   @override
   Widget build(BuildContext context) {
     final extended = _extended;
+    // Beyond 130% the 116 dp label slot is tight. Grow it with the text
+    // while keeping at least 300 dp available for the page.
+    final textGrowth =
+        math.max(0.0, MediaQuery.textScalerOf(context).scale(16) - 16 * 1.3);
+    final extendedWidth = math.min(
+      _extendedWidth + textGrowth * 7,
+      math.min(340.0, MediaQuery.sizeOf(context).width - 300),
+    );
     final colors = context.colorScheme;
     final localizations = AppLocalizations.of(context);
 
@@ -695,7 +703,7 @@ class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
             right: isRtl,
             child: SizedBox(
               width: _collapsedWidth +
-                  (_extendedWidth - _collapsedWidth) * progress,
+                  (extendedWidth - _collapsedWidth) * progress,
               child: ValueListenableBuilder<AppUpdateState?>(
                 valueListenable: globalState.isAppControllerReady
                     ? globalState.appController.appUpdateState

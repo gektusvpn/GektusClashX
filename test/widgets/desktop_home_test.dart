@@ -903,15 +903,16 @@ void main() {
     container.read(runTimeProvider.notifier).value =
         const Duration(hours: 25, minutes: 1, seconds: 2).inMilliseconds;
     await tester.pumpAndSettle();
-    final timer = find.text('25:01:02');
-    expect(tester.getRect(timer).bottom, lessThan(collapsedButton.top));
-    expect(tester.getRect(timer).center.dx,
+    final compactTimer = find.text('1 д.\n01:01:02');
+    expect(tester.getRect(compactTimer).bottom, lessThan(collapsedButton.top));
+    expect(tester.getRect(compactTimer).center.dx,
         closeTo(collapsedButton.center.dx, 0.01));
 
     await tester.tap(find.byTooltip('Развернуть меню'));
     await tester.pumpAndSettle();
     expect(tester.getSize(fab), const Size(184, 56));
     expect(find.byTooltip('Отключить'), findsNothing);
+    final timer = find.text('1 д. 01:01:02');
     expect(tester.getRect(timer).center.dx,
         closeTo(tester.getRect(fab).center.dx, 0.01));
     final disconnect =

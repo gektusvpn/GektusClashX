@@ -1279,7 +1279,8 @@ class RailConnectionAction extends ConsumerWidget {
     this.timerBelow = false,
   });
 
-  static const _timerHeight = 24.0;
+  // Reserve both lines so crossing midnight never moves the controls.
+  static const _timerHeight = 32.0;
   static const _buttonHeight = 56.0;
   static const height = _timerHeight + _buttonHeight;
 
@@ -1290,10 +1291,10 @@ class RailConnectionAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showButton = ref.watch(_showConnectButtonProvider);
-    const timer = SizedBox(
-      key: ValueKey('rail-connection-timer'),
+    final timer = SizedBox(
+      key: const ValueKey('rail-connection-timer'),
       height: _timerHeight,
-      child: _RailConnectionTime(),
+      child: _ConnectionTime(compact: railExpandProgress < 0.4),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1318,27 +1319,32 @@ class RailConnectionAction extends ConsumerWidget {
   }
 }
 
-class _RailConnectionTime extends ConsumerWidget {
-  const _RailConnectionTime();
+class _ConnectionTime extends ConsumerWidget {
+  const _ConnectionTime({this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runTime = ref.watch(runTimeProvider);
     if (runTime == null) return const SizedBox.shrink();
-    final elapsed = Duration(milliseconds: math.max(0, runTime));
-    final hours = elapsed.inHours.toString().padLeft(2, '0');
-    final minutes = utils.getDateStringLast2(elapsed.inMinutes % 60);
-    final seconds = utils.getDateStringLast2(elapsed.inSeconds % 60);
-    final time = '$hours:$minutes:$seconds';
+    final strings = AppLocalizations.of(context);
+    final time = utils.getTimeText(runTime, strings);
+    // The localized day prefix and clock cannot fit side by side in 56 dp.
+    final separator = compact ? time.lastIndexOf(' ') : -1;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          time,
-          semanticsLabel: '${AppLocalizations.of(context).time} $time',
+          separator < 0
+              ? time
+              : time.replaceRange(separator, separator + 1, '\n'),
+          textAlign: TextAlign.center,
+          semanticsLabel: '${strings.time} $time',
           textDirection: TextDirection.ltr,
           style: context.textTheme.labelSmall?.copyWith(
+            height: 1.2,
             color: context.colorScheme.onSurfaceVariant,
             fontFamily: FontFamily.jetBrainsMono.value,
             fontFeatures: const [ui.FontFeature.tabularFigures()],
@@ -1438,9 +1444,14 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
       color: fg,
       fontWeight: FontWeight.w600,
     );
+    final label = isStart ? strings.disableVpn : strings.enableVpn;
+    final actionLabel = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(label, style: labelStyle, maxLines: 1),
+    );
     if (progress != null) {
-      final label = isStart ? strings.disableVpn : strings.enableVpn;
-      final button = FloatingActionButton(
+      return FloatingActionButton(
         heroTag: null,
         tooltip: progress == 0 ? label : null,
         focusNode: _focusNode,
@@ -1463,6 +1474,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
             children: [
               Icon(
                 isStart ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                semanticLabel: progress > 0 ? label : null,
                 size: 24,
               ),
               if (progress > 0)
@@ -1473,12 +1485,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
                     child: ExcludeSemantics(
                       child: Padding(
                         padding: const EdgeInsetsDirectional.only(start: 12),
-                        child: Text(
-                          label,
-                          style: labelStyle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: actionLabel,
                       ),
                     ),
                   ),
@@ -1487,72 +1494,84 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
           ),
         ),
       );
-      return Semantics(label: progress > 0 ? label : null, child: button);
     }
 
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: TVFocusEffect(
-        enabled: isAndroidTV,
-        borderRadius: BorderRadius.circular(28),
-        scrollAlignment: 0,
-        child: FilledButton(
-          focusNode: _focusNode,
-          autofocus: !isAndroidTV,
-          style: FilledButton.styleFrom(
-            backgroundColor: bg,
-            foregroundColor: fg,
-            disabledBackgroundColor: bg,
-            disabledForegroundColor: fg,
-            shape: const StadiumBorder(),
-          ),
-          onPressed: onPressed,
-          child: isStart
-              ? Row(
+    final time = runTime == null ? null : utils.getTimeText(runTime, strings);
+    final timerStyle = context.textTheme.titleSmall?.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.5,
+      fontFamily: FontFamily.jetBrainsMono.value,
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      double width(String text, TextStyle? style) => TextPainter.computeWidth(
+            text: TextSpan(text: text, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            locale: Localizations.localeOf(context),
+            maxLines: 1,
+          );
+      // Two insets, the icon, and one gap on either side of the label.
+      const chromeWidth = 2 * 16 + 24 + 2 * 8;
+      final separate = time != null &&
+          !isAndroidTV &&
+          width(label, labelStyle) + width(time, timerStyle) + chromeWidth >
+              constraints.maxWidth;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (separate) const SizedBox(height: 28, child: _ConnectionTime()),
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: TVFocusEffect(
+              enabled: isAndroidTV,
+              borderRadius: BorderRadius.circular(28),
+              scrollAlignment: 0,
+              child: FilledButton(
+                focusNode: _focusNode,
+                autofocus: !isAndroidTV,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  backgroundColor: bg,
+                  foregroundColor: fg,
+                  disabledBackgroundColor: bg,
+                  disabledForegroundColor: fg,
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: onPressed,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.pause_rounded, size: 24),
+                    Icon(
+                        isStart
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 24),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        strings.disableVpn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FittedBox(
+                    if (time == null || separate)
+                      Flexible(child: actionLabel)
+                    else
+                      actionLabel,
+                    if (time != null && !separate) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          utils.getTimeText(runTime, strings),
-                          style: context.textTheme.titleSmall?.copyWith(
-                            color: fg,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            fontFamily: FontFamily.jetBrainsMono.value,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.play_arrow_rounded, size: 24),
-                    const SizedBox(width: 8),
-                    Text(
-                      strings.enableVpn,
-                      style: labelStyle,
-                    ),
+                        child: Text(time,
+                            textDirection: TextDirection.ltr,
+                            style: timerStyle),
+                      )),
+                    ],
                   ],
                 ),
-        ),
-      ),
-    );
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 
