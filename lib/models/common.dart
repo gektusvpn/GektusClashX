@@ -2,10 +2,10 @@
 
 import 'dart:math';
 
-import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/enum/enum.dart';
 import 'package:flutter/material.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/enum/enum.dart';
 
 part 'generated/common.freezed.dart';
 part 'generated/common.g.dart';
@@ -64,7 +64,9 @@ class Connection with _$Connection {
     num? download,
     required DateTime start,
     required Metadata metadata,
-    required List<String> chains,
+    @Default([]) List<String> chains,
+    @Default('') String rule,
+    @Default('') String rulePayload,
   }) = _Connection;
 
   factory Connection.fromJson(Map<String, Object?> json) =>
@@ -72,6 +74,21 @@ class Connection with _$Connection {
 }
 
 extension ConnectionExt on Connection {
+  // Mihomo appends each enclosing group after its selected outbound.
+  String get outbound => chains.firstOrNull ?? '';
+  Iterable<String> get routeGroups =>
+      chains.reversed.take(chains.isEmpty ? 0 : chains.length - 1);
+  String get matchedRule =>
+      [rule, rulePayload].where((s) => s.isNotEmpty).join(' · ');
+
+  String get destination {
+    final host = metadata.host.isEmpty ? metadata.destinationIP : metadata.host;
+    if (host.isEmpty || metadata.destinationPort.isEmpty) return host;
+    final address =
+        host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+    return '$address:${metadata.destinationPort}';
+  }
+
   String get desc {
     var text = "${metadata.network}://";
     final ips = [
@@ -147,6 +164,7 @@ class ConnectionsState with _$ConnectionsState {
 extension ConnectionsStateExt on ConnectionsState {
   List<Connection> get list {
     final lowerQuery = query.toLowerCase().trim();
+    if (lowerQuery.isEmpty && keywords.isEmpty) return connections;
     return connections.where((connection) {
       final chains = connection.chains;
       final process = connection.metadata.process;
@@ -154,12 +172,15 @@ extension ConnectionsStateExt on ConnectionsState {
       final hostText = connection.metadata.host.toLowerCase();
       final destinationIPText = connection.metadata.destinationIP.toLowerCase();
       final processText = connection.metadata.process.toLowerCase();
-      final chainsText = chains.join("").toLowerCase();
+      final chainsText = chains.join(" ").toLowerCase();
       return {...chains, process}.containsAll(keywords) &&
           (networkText.contains(lowerQuery) ||
               hostText.contains(lowerQuery) ||
               destinationIPText.contains(lowerQuery) ||
               processText.contains(lowerQuery) ||
+              connection.metadata.destinationPort.contains(lowerQuery) ||
+              connection.metadata.sourceIP.toLowerCase().contains(lowerQuery) ||
+              connection.matchedRule.toLowerCase().contains(lowerQuery) ||
               chainsText.contains(lowerQuery));
     }).toList();
   }

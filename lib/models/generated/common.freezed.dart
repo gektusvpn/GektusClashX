@@ -852,6 +852,8 @@ mixin _$Connection {
   DateTime get start => throw _privateConstructorUsedError;
   Metadata get metadata => throw _privateConstructorUsedError;
   List<String> get chains => throw _privateConstructorUsedError;
+  String get rule => throw _privateConstructorUsedError;
+  String get rulePayload => throw _privateConstructorUsedError;
 
   /// Serializes this Connection to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -875,7 +877,9 @@ abstract class $ConnectionCopyWith<$Res> {
       num? download,
       DateTime start,
       Metadata metadata,
-      List<String> chains});
+      List<String> chains,
+      String rule,
+      String rulePayload});
 
   $MetadataCopyWith<$Res> get metadata;
 }
@@ -901,6 +905,8 @@ class _$ConnectionCopyWithImpl<$Res, $Val extends Connection>
     Object? start = null,
     Object? metadata = null,
     Object? chains = null,
+    Object? rule = null,
+    Object? rulePayload = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -927,6 +933,14 @@ class _$ConnectionCopyWithImpl<$Res, $Val extends Connection>
           ? _value.chains
           : chains // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      rule: null == rule
+          ? _value.rule
+          : rule // ignore: cast_nullable_to_non_nullable
+              as String,
+      rulePayload: null == rulePayload
+          ? _value.rulePayload
+          : rulePayload // ignore: cast_nullable_to_non_nullable
+              as String,
     ) as $Val);
   }
 
@@ -955,7 +969,9 @@ abstract class _$$ConnectionImplCopyWith<$Res>
       num? download,
       DateTime start,
       Metadata metadata,
-      List<String> chains});
+      List<String> chains,
+      String rule,
+      String rulePayload});
 
   @override
   $MetadataCopyWith<$Res> get metadata;
@@ -980,6 +996,8 @@ class __$$ConnectionImplCopyWithImpl<$Res>
     Object? start = null,
     Object? metadata = null,
     Object? chains = null,
+    Object? rule = null,
+    Object? rulePayload = null,
   }) {
     return _then(_$ConnectionImpl(
       id: null == id
@@ -1006,6 +1024,14 @@ class __$$ConnectionImplCopyWithImpl<$Res>
           ? _value._chains
           : chains // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      rule: null == rule
+          ? _value.rule
+          : rule // ignore: cast_nullable_to_non_nullable
+              as String,
+      rulePayload: null == rulePayload
+          ? _value.rulePayload
+          : rulePayload // ignore: cast_nullable_to_non_nullable
+              as String,
     ));
   }
 }
@@ -1019,7 +1045,9 @@ class _$ConnectionImpl implements _Connection {
       this.download,
       required this.start,
       required this.metadata,
-      required final List<String> chains})
+      final List<String> chains = const [],
+      this.rule = '',
+      this.rulePayload = ''})
       : _chains = chains;
 
   factory _$ConnectionImpl.fromJson(Map<String, dynamic> json) =>
@@ -1037,6 +1065,7 @@ class _$ConnectionImpl implements _Connection {
   final Metadata metadata;
   final List<String> _chains;
   @override
+  @JsonKey()
   List<String> get chains {
     if (_chains is EqualUnmodifiableListView) return _chains;
     // ignore: implicit_dynamic_type
@@ -1044,8 +1073,15 @@ class _$ConnectionImpl implements _Connection {
   }
 
   @override
+  @JsonKey()
+  final String rule;
+  @override
+  @JsonKey()
+  final String rulePayload;
+
+  @override
   String toString() {
-    return 'Connection(id: $id, upload: $upload, download: $download, start: $start, metadata: $metadata, chains: $chains)';
+    return 'Connection(id: $id, upload: $upload, download: $download, start: $start, metadata: $metadata, chains: $chains, rule: $rule, rulePayload: $rulePayload)';
   }
 
   @override
@@ -1060,13 +1096,24 @@ class _$ConnectionImpl implements _Connection {
             (identical(other.start, start) || other.start == start) &&
             (identical(other.metadata, metadata) ||
                 other.metadata == metadata) &&
-            const DeepCollectionEquality().equals(other._chains, _chains));
+            const DeepCollectionEquality().equals(other._chains, _chains) &&
+            (identical(other.rule, rule) || other.rule == rule) &&
+            (identical(other.rulePayload, rulePayload) ||
+                other.rulePayload == rulePayload));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType, id, upload, download, start,
-      metadata, const DeepCollectionEquality().hash(_chains));
+  int get hashCode => Object.hash(
+      runtimeType,
+      id,
+      upload,
+      download,
+      start,
+      metadata,
+      const DeepCollectionEquality().hash(_chains),
+      rule,
+      rulePayload);
 
   /// Create a copy of Connection
   /// with the given fields replaced by the non-null parameter values.
@@ -1091,7 +1138,9 @@ abstract class _Connection implements Connection {
       final num? download,
       required final DateTime start,
       required final Metadata metadata,
-      required final List<String> chains}) = _$ConnectionImpl;
+      final List<String> chains,
+      final String rule,
+      final String rulePayload}) = _$ConnectionImpl;
 
   factory _Connection.fromJson(Map<String, dynamic> json) =
       _$ConnectionImpl.fromJson;
@@ -1108,6 +1157,10 @@ abstract class _Connection implements Connection {
   Metadata get metadata;
   @override
   List<String> get chains;
+  @override
+  String get rule;
+  @override
+  String get rulePayload;
 
   /// Create a copy of Connection
   /// with the given fields replaced by the non-null parameter values.

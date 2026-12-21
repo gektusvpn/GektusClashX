@@ -57,8 +57,12 @@ _$ConnectionImpl _$$ConnectionImplFromJson(Map<String, dynamic> json) =>
       download: json['download'] as num?,
       start: DateTime.parse(json['start'] as String),
       metadata: Metadata.fromJson(json['metadata'] as Map<String, dynamic>),
-      chains:
-          (json['chains'] as List<dynamic>).map((e) => e as String).toList(),
+      chains: (json['chains'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+      rule: json['rule'] as String? ?? '',
+      rulePayload: json['rulePayload'] as String? ?? '',
     );
 
 Map<String, dynamic> _$$ConnectionImplToJson(_$ConnectionImpl instance) =>
@@ -69,6 +73,8 @@ Map<String, dynamic> _$$ConnectionImplToJson(_$ConnectionImpl instance) =>
       'start': instance.start.toIso8601String(),
       'metadata': instance.metadata,
       'chains': instance.chains,
+      'rule': instance.rule,
+      'rulePayload': instance.rulePayload,
     };
 
 _$LogImpl _$$LogImplFromJson(Map<String, dynamic> json) => _$LogImpl(
