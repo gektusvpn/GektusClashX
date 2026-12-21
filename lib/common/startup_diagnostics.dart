@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'diagnostics.dart';
 import 'file_logger.dart';
 
 final _startupClock = Stopwatch()..start();
@@ -24,7 +25,7 @@ Future<T> startupStage<T>(String name, Future<T> Function() action) async {
     startupLog('$name complete');
     return result;
   } catch (error, stack) {
-    startupLog('$name failed: $error\n$stack');
+    startupLog('$name failed: ${diagnosticError(error)}\n$stack');
     rethrow;
   } finally {
     timer.cancel();

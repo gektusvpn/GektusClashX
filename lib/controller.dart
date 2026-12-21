@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
+import 'common/diagnostics.dart';
 import 'common/profile_candidate.dart';
 import 'common/proxy_latency.dart';
 import 'common/proxy_snapshot.dart';
@@ -667,11 +668,6 @@ class AppController {
     }
   }
 
-  // Network errors can include private subscription URLs and credentials.
-  String _profileErrorDetail(Object err) => err is DioException
-      ? '${err.type.name} (HTTP ${err.response?.statusCode ?? "unavailable"})'
-      : err.runtimeType.toString();
-
   String profileErrorMessage(Object err) {
     final strings = appLocalizations;
     return switch (err) {
@@ -702,8 +698,6 @@ class AppController {
     try {
       await updateProfile(profile);
     } catch (error) {
-      commonPrint
-          .log('Subscription update failed: ${_profileErrorDetail(error)}');
       if (context.mounted) {
         globalState.showNotifier(profileErrorMessage(error));
       }
@@ -760,23 +754,26 @@ class AppController {
         if (await pending.exists) {
           final existing = await _readProfileCandidate(pending);
           if (existing['operation'] != null) {
-            throw StateError(
-                'A subscription update is awaiting core confirmation');
+            throw SubscriptionStateError(
+                SubscriptionIssue.awaitingConfirmation);
           }
         }
         await pending.clear();
+        var stage = SubscriptionIssue.writeCandidate;
         try {
           await replaceProfileBytes(pending.yaml, download.bytes);
+          stage = SubscriptionIssue.parseCandidate;
           // This uses the raw decoder only and cannot apply an inactive profile.
           await globalState.getProfileConfig(profile.id,
               candidatePath: pending.yaml.path);
+          stage = SubscriptionIssue.writeJournal;
           await _writeProfileCandidate(pending, {
             'source': original.url,
             'profile': download.profile.toJson(),
           });
-        } catch (_) {
+        } catch (error) {
           await pending.clear();
-          throw StateError('Subscription could not be staged or parsed');
+          throw SubscriptionStateError(stage, error);
         }
         if (_ref.read(currentProfileIdProvider) == profile.id) {
           await _applyClashConfig();
@@ -784,6 +781,9 @@ class AppController {
         }
       });
     } catch (e) {
+      // All entry points, including batch refresh and WorkManager.
+      commonPrint.log(
+          'Subscription update failed: ${diagnosticError(e)} background=$background');
       if (_headless) rethrow;
       if (e is CoreCompatibilityException) {
         unawaited(_showCoreCompatibilityNotice(e,
@@ -830,7 +830,7 @@ class AppController {
       _publishSubscription(
           Profile.fromJson(Map<String, dynamic>.from(original)));
       if (!await preferences.saveConfig(globalState.config)) {
-        throw StateError('Could not restore subscription metadata');
+        throw SubscriptionStateError(SubscriptionIssue.restoreMetadata);
       }
     }
   }
@@ -1134,9 +1134,9 @@ class AppController {
           await globalState.getProfileConfig(candidate.id,
               candidatePath: pending!.yaml.path),
         );
-      } catch (_) {
+      } catch (error) {
         if (staged?['operation'] == null) await pending!.clear();
-        throw StateError('Could not prepare the subscription configuration');
+        throw SubscriptionStateError(SubscriptionIssue.evaluate, error);
       }
     }
 
@@ -1200,8 +1200,7 @@ class AppController {
       if (previousOperation != null) {
         final requestProfile = candidate.id;
         if (params.profileId != requestProfile) {
-          throw StateError(
-              'Subscription journal refers to a different profile');
+          throw SubscriptionStateError(SubscriptionIssue.profileMismatch);
         }
         Future<List<String>> readReceipt() async =>
             (await clashCore.getAppliedSetup(profileId: requestProfile))
@@ -1242,7 +1241,7 @@ class AppController {
             }
             return _applyClashConfig(usePending: false);
           }
-          throw StateError('Subscription update outcome is unknown');
+          throw SubscriptionStateError(SubscriptionIssue.recoveryUnconfirmed);
         }
       } else {
         final core = await clashCore.getAppliedSetup();
@@ -1284,10 +1283,15 @@ class AppController {
               await _restoreSubscription(
                   pending, await _readProfileCandidate(pending));
               await pending.clear();
-              throw StateError('Core rejected the subscription update');
+              throw SubscriptionStateError(SubscriptionIssue.coreRejected);
             }
             if (actual.length != 3 || actual[1] != operation) {
-              throw StateError('Subscription update outcome is unknown');
+              throw SubscriptionStateError(switch (message) {
+                'setupConfig timed out' => SubscriptionIssue.setupTimeout,
+                'setupConfig operation in progress' =>
+                  SubscriptionIssue.setupPending,
+                _ => SubscriptionIssue.setupUnavailable,
+              });
             }
           } else {
             await _restoreSubscription(
@@ -1295,14 +1299,14 @@ class AppController {
             await pending.clear();
             final compatibility = parseCoreCompatibilityError(message);
             if (compatibility != null) throw compatibility;
-            throw StateError('Core rejected the subscription update');
+            throw SubscriptionStateError(SubscriptionIssue.coreRejected);
           }
         }
         final receipt =
             (await clashCore.getAppliedSetup(profileId: candidate.id))
                 .split('/');
         if (receipt.length != 3 || receipt[1] != operation) {
-          throw StateError('Subscription update outcome is unknown');
+          throw SubscriptionStateError(SubscriptionIssue.receiptMismatch);
         }
       }
       final live = _ref.read(profilesProvider).getProfile(candidate.id);
@@ -1341,7 +1345,7 @@ class AppController {
           _publishSubscription(approved);
           if (!await preferences.saveConfig(globalState.config)) {
             await _restoreSubscription(pending, journal);
-            throw StateError('Could not save subscription metadata');
+            throw SubscriptionStateError(SubscriptionIssue.saveMetadata);
           }
         },
         saveSettings: () async {
@@ -1363,13 +1367,15 @@ class AppController {
             await applyConfirmedProfileHeaders(profile);
           }
           if (!await preferences.saveConfig(globalState.config)) {
-            throw StateError('Could not save provider settings');
+            throw SubscriptionStateError(SubscriptionIssue.saveSettings);
           }
         },
         markComplete: () =>
             _writeProfileCandidate(pending, {...journal, 'complete': true}),
         clearJournal: pending.clear,
       );
+      commonPrint
+          .log('subscription published recovered=${previousOperation != null}');
       if (!liveReceipt) return _applyClashConfig(usePending: false);
       if (!_headless &&
           candidate.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
@@ -1530,8 +1536,6 @@ class AppController {
       await updateProfile(live, background: true);
       return false;
     } catch (error) {
-      commonPrint.log(
-          'Background subscription update failed: ${_profileErrorDetail(error)}');
       if (!transientSubscriptionFailure(error)) return false;
       if (_headless) return true; // WorkManager owns the retry in this case.
       if (context.mounted && attempt < _backoff.length) {
@@ -1656,7 +1660,8 @@ class AppController {
           _ref.read(versionProvider) + 1;
       _recoverProxySwitchesSoon();
     } catch (e) {
-      commonPrint.log("updateGroups error: $e, keeping old groups");
+      commonPrint
+          .log("updateGroups error: ${diagnosticError(e)}, keeping old groups");
     }
   }
 
@@ -2310,7 +2315,9 @@ class AppController {
           setupParams: snapshot,
           state: state ?? globalState.getCoreState(),
         );
-        if (!saved) throw StateError("Could not save autonomous configuration");
+        if (!saved) {
+          throw SubscriptionStateError(SubscriptionIssue.saveSnapshot);
+        }
       });
     } catch (e) {
       if (operationId != null) rethrow;
@@ -2329,8 +2336,9 @@ class AppController {
           _ref.read(currentProfileIdProvider) == selected) {
         await _setupClashConfig();
       }
-    } catch (_) {
-      commonPrint.log('Subscription recovery is pending');
+    } catch (error) {
+      commonPrint
+          .log('Subscription recovery is pending: ${diagnosticError(error)}');
     }
   }
 
@@ -2371,7 +2379,8 @@ class AppController {
         windowsStartupError.value =
             'Core initialization failed. See the startup log.';
       }
-      commonPrint.log("initCore failed (will retry on profile change): $e");
+      commonPrint.log(
+          "initCore failed (will retry on profile change): ${diagnosticError(e)}");
     }
     final pending = pendingCompatibilityError == null
         ? null
@@ -2540,7 +2549,7 @@ class AppController {
       } catch (err) {
         final strings = appLocalizations;
         final message = profileErrorMessage(err);
-        commonPrint.log('Add profile failed: ${_profileErrorDetail(err)}');
+        commonPrint.log('Add profile failed: ${diagnosticError(err)}');
         final checkLink = await globalState.showCommonDialog<bool>(
           child: Builder(
             builder: (context) => CommonDialog(
@@ -2613,7 +2622,7 @@ class AppController {
         await addProfile(draft.copyWith(label: download.profile.label));
         if (_ref.read(currentProfileIdProvider) != draft.id) return;
         if (!await preferences.saveConfig(globalState.config)) {
-          throw StateError('Could not save the pending subscription');
+          throw SubscriptionStateError(SubscriptionIssue.savePending);
         }
         clashCore.requestGc();
         await _applyClashConfig();

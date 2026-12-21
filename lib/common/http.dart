@@ -9,7 +9,6 @@ class FlClashHttpOverrides extends HttpOverrides {
       return "DIRECT";
     }
     final isStart = globalState.appState.runTime != null;
-    commonPrint.log("find ${url.scheme}://${url.host} proxy:$isStart");
     if (!isStart) return "DIRECT";
     // When TUN is handling traffic, let the OS network stack send the request
     // so it gets captured by TUN and processed by the core via rules. This

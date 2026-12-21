@@ -9,6 +9,7 @@ import 'package:dio/io.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/diagnostics.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/state.dart';
 
@@ -78,7 +79,7 @@ class Request {
       final newUrl = response.headers.value('location');
       await response.data?.stream.listen((_) {}).cancel();
       if (newUrl == null) {
-        throw StateError('Subscription redirect has no destination');
+        throw SubscriptionStateError(SubscriptionIssue.missingRedirect);
       }
       response = await load(Uri.parse(url).resolve(newUrl).toString(),
           redirects: true);
@@ -91,7 +92,7 @@ class Request {
     if (body != null) {
       await for (final chunk in body.stream) {
         if (chunk.length > maxSubscriptionBytes - bytes.length) {
-          throw StateError('Subscription exceeds 16 MiB');
+          throw SubscriptionStateError(SubscriptionIssue.tooLarge);
         }
         bytes.add(chunk);
       }

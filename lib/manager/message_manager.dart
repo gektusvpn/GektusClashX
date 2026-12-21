@@ -43,7 +43,6 @@ class MessageManagerState extends State<MessageManager> {
       id: id ?? utils.uuidV4,
       text: text,
     );
-    commonPrint.log(text);
     _bufferMessages.add(commonMessage);
     await _showMessage();
   }
