@@ -846,8 +846,6 @@ class AppController {
 
   String getRealTestUrl(String? url) => _ref.read(getRealTestUrlProvider(url));
 
-  int getProxiesColumns() => _ref.read(getProxiesColumnsProvider);
-
   dynamic addSortNum() => _ref.read(sortNumProvider.notifier).add();
 
   String? getCurrentGroupName() {

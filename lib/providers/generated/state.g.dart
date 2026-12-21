@@ -192,7 +192,7 @@ final dashboardStateProvider = AutoDisposeProvider<DashboardState>.internal(
 // ignore: unused_element
 typedef DashboardStateRef = AutoDisposeProviderRef<DashboardState>;
 String _$proxiesActionsStateHash() =>
-    r'84f8a94706233ff5d4b8a456291a4e66c1381c62';
+    r'3a949cbe925c1d82fd93e6fd95d680864e1daa6f';
 
 /// See also [proxiesActionsState].
 @ProviderFor(proxiesActionsState)
@@ -251,7 +251,7 @@ final profilesSelectorStateProvider =
 typedef ProfilesSelectorStateRef
     = AutoDisposeProviderRef<ProfilesSelectorState>;
 String _$proxiesListSelectorStateHash() =>
-    r'91caade26c6fdfd28c8dc173dc9416f3544a1113';
+    r'3bf2506e82c6638969df285b919eab67116373e2';
 
 /// See also [proxiesListSelectorState].
 @ProviderFor(proxiesListSelectorState)
@@ -1195,24 +1195,7 @@ final backgroundOpacityProvider = AutoDisposeProvider<int?>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef BackgroundOpacityRef = AutoDisposeProviderRef<int?>;
-String _$getProxiesColumnsHash() => r'725066b5fc21f590a4c2656a1fd5e14ab7079079';
-
-/// See also [getProxiesColumns].
-@ProviderFor(getProxiesColumns)
-final getProxiesColumnsProvider = AutoDisposeProvider<int>.internal(
-  getProxiesColumns,
-  name: r'getProxiesColumnsProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$getProxiesColumnsHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
-
-@Deprecated('Will be removed in 3.0. Use Ref instead')
-// ignore: unused_element
-typedef GetProxiesColumnsRef = AutoDisposeProviderRef<int>;
-String _$getProxyCardStateHash() => r'0f131148cb5ed60c9c4c4f31fbe32f114ac346bb';
+String _$getProxyCardStateHash() => r'58de3f3d1e315cf98d4227e0995a183a4212ce9f';
 
 /// See also [getProxyCardState].
 @ProviderFor(getProxyCardState)

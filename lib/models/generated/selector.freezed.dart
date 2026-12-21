@@ -2395,7 +2395,7 @@ mixin _$ProxiesListSelectorState {
   ProxiesSortType get proxiesSortType => throw _privateConstructorUsedError;
   ProxyCardType get proxyCardType => throw _privateConstructorUsedError;
   num get sortNum => throw _privateConstructorUsedError;
-  int get columns => throw _privateConstructorUsedError;
+  ProxiesLayout get layout => throw _privateConstructorUsedError;
   String get query => throw _privateConstructorUsedError;
 
   /// Create a copy of ProxiesListSelectorState
@@ -2417,7 +2417,7 @@ abstract class $ProxiesListSelectorStateCopyWith<$Res> {
       ProxiesSortType proxiesSortType,
       ProxyCardType proxyCardType,
       num sortNum,
-      int columns,
+      ProxiesLayout layout,
       String query});
 }
 
@@ -2442,7 +2442,7 @@ class _$ProxiesListSelectorStateCopyWithImpl<$Res,
     Object? proxiesSortType = null,
     Object? proxyCardType = null,
     Object? sortNum = null,
-    Object? columns = null,
+    Object? layout = null,
     Object? query = null,
   }) {
     return _then(_value.copyWith(
@@ -2466,10 +2466,10 @@ class _$ProxiesListSelectorStateCopyWithImpl<$Res,
           ? _value.sortNum
           : sortNum // ignore: cast_nullable_to_non_nullable
               as num,
-      columns: null == columns
-          ? _value.columns
-          : columns // ignore: cast_nullable_to_non_nullable
-              as int,
+      layout: null == layout
+          ? _value.layout
+          : layout // ignore: cast_nullable_to_non_nullable
+              as ProxiesLayout,
       query: null == query
           ? _value.query
           : query // ignore: cast_nullable_to_non_nullable
@@ -2493,7 +2493,7 @@ abstract class _$$ProxiesListSelectorStateImplCopyWith<$Res>
       ProxiesSortType proxiesSortType,
       ProxyCardType proxyCardType,
       num sortNum,
-      int columns,
+      ProxiesLayout layout,
       String query});
 }
 
@@ -2517,7 +2517,7 @@ class __$$ProxiesListSelectorStateImplCopyWithImpl<$Res>
     Object? proxiesSortType = null,
     Object? proxyCardType = null,
     Object? sortNum = null,
-    Object? columns = null,
+    Object? layout = null,
     Object? query = null,
   }) {
     return _then(_$ProxiesListSelectorStateImpl(
@@ -2541,10 +2541,10 @@ class __$$ProxiesListSelectorStateImplCopyWithImpl<$Res>
           ? _value.sortNum
           : sortNum // ignore: cast_nullable_to_non_nullable
               as num,
-      columns: null == columns
-          ? _value.columns
-          : columns // ignore: cast_nullable_to_non_nullable
-              as int,
+      layout: null == layout
+          ? _value.layout
+          : layout // ignore: cast_nullable_to_non_nullable
+              as ProxiesLayout,
       query: null == query
           ? _value.query
           : query // ignore: cast_nullable_to_non_nullable
@@ -2562,7 +2562,7 @@ class _$ProxiesListSelectorStateImpl implements _ProxiesListSelectorState {
       required this.proxiesSortType,
       required this.proxyCardType,
       required this.sortNum,
-      required this.columns,
+      required this.layout,
       required this.query})
       : _groupNames = groupNames,
         _currentUnfoldSet = currentUnfoldSet;
@@ -2590,13 +2590,13 @@ class _$ProxiesListSelectorStateImpl implements _ProxiesListSelectorState {
   @override
   final num sortNum;
   @override
-  final int columns;
+  final ProxiesLayout layout;
   @override
   final String query;
 
   @override
   String toString() {
-    return 'ProxiesListSelectorState(groupNames: $groupNames, currentUnfoldSet: $currentUnfoldSet, proxiesSortType: $proxiesSortType, proxyCardType: $proxyCardType, sortNum: $sortNum, columns: $columns, query: $query)';
+    return 'ProxiesListSelectorState(groupNames: $groupNames, currentUnfoldSet: $currentUnfoldSet, proxiesSortType: $proxiesSortType, proxyCardType: $proxyCardType, sortNum: $sortNum, layout: $layout, query: $query)';
   }
 
   @override
@@ -2613,7 +2613,7 @@ class _$ProxiesListSelectorStateImpl implements _ProxiesListSelectorState {
             (identical(other.proxyCardType, proxyCardType) ||
                 other.proxyCardType == proxyCardType) &&
             (identical(other.sortNum, sortNum) || other.sortNum == sortNum) &&
-            (identical(other.columns, columns) || other.columns == columns) &&
+            (identical(other.layout, layout) || other.layout == layout) &&
             (identical(other.query, query) || other.query == query));
   }
 
@@ -2625,7 +2625,7 @@ class _$ProxiesListSelectorStateImpl implements _ProxiesListSelectorState {
       proxiesSortType,
       proxyCardType,
       sortNum,
-      columns,
+      layout,
       query);
 
   /// Create a copy of ProxiesListSelectorState
@@ -2645,7 +2645,7 @@ abstract class _ProxiesListSelectorState implements ProxiesListSelectorState {
       required final ProxiesSortType proxiesSortType,
       required final ProxyCardType proxyCardType,
       required final num sortNum,
-      required final int columns,
+      required final ProxiesLayout layout,
       required final String query}) = _$ProxiesListSelectorStateImpl;
 
   @override
@@ -2659,7 +2659,7 @@ abstract class _ProxiesListSelectorState implements ProxiesListSelectorState {
   @override
   num get sortNum;
   @override
-  int get columns;
+  ProxiesLayout get layout;
   @override
   String get query;
 

@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +8,6 @@ import 'package:gektusclashx/common/motion.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/app.dart';
-import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/providers/state.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
@@ -19,211 +16,111 @@ import 'package:gektusclashx/widgets/widgets.dart';
 import 'card.dart';
 import 'common.dart';
 
-typedef GroupNameProxiesMap = Map<String, List<Proxy>>;
-
-class ProxiesListView extends StatefulWidget {
+class ProxiesListView extends ConsumerStatefulWidget {
   const ProxiesListView({super.key});
 
   @override
-  State<ProxiesListView> createState() => _ProxiesListViewState();
+  ConsumerState<ProxiesListView> createState() => _ProxiesListViewState();
 }
 
-class _ProxiesListViewState extends State<ProxiesListView> {
+class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   final _controller = ScrollController();
-  final _headerStateNotifier = ValueNotifier<ProxiesListHeaderSelectorState>(
-    const ProxiesListHeaderSelectorState(
-      offset: 0,
-      currentIndex: 0,
-    ),
-  );
-  final List<double> _headerOffset = [];
-  GroupNameProxiesMap _lastGroupNameProxiesMap = {};
-
-  int _lastGroupsVersion = 0;
-  List<String> _lastGroupNames = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_adjustHeader);
-  }
-
-  void _adjustHeader() {
-    final offset = _controller.offset;
-    final index = _headerOffset.findInterval(offset);
-    final currentIndex = index;
-    var headerOffset = 0.0;
-    if (index + 1 <= _headerOffset.length - 1) {
-      final endOffset = _headerOffset[index + 1];
-      final startOffset = endOffset - listHeaderHeight - 8;
-      if (offset > startOffset && offset < endOffset) {
-        headerOffset = offset - startOffset;
-      }
-    }
-    _headerStateNotifier.value = _headerStateNotifier.value.copyWith(
-      currentIndex: currentIndex,
-      offset: max(headerOffset, 0),
-    );
-  }
 
   @override
   void dispose() {
-    _headerStateNotifier.dispose();
-    _controller
-      ..removeListener(_adjustHeader)
-      ..dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  List<Widget> _buildItems(
-    WidgetRef ref, {
-    required List<String> groupNames,
-    required int columns,
-    required ProxyCardType type,
-    required String query,
-  }) {
-    final items = <Widget>[];
-    final groupNameProxiesMap = <String, List<Proxy>>{};
-    final groups = <Group>[];
-    for (final groupName in groupNames) {
-      final group = ref.watch(
-        groupsProvider.select(
-          (state) => state.getGroup(groupName),
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(proxiesListSelectorStateProvider);
+    final names = state.groupNames;
+    if (names.isEmpty) {
+      return NullStatus(
+          label: appLocalizations.nullTip(appLocalizations.proxies));
+    }
+    return LayoutBuilder(builder: (context, constraints) {
+      // 16 on each side of the list and 8 inside each group.
+      final columns = proxyGridColumns(context, constraints.maxWidth,
+          state.layout, state.proxyCardType, ProxiesType.list);
+      return CommonScrollBar(
+        controller: _controller,
+        child: FocusTraversalGroup(
+          policy: WidgetOrderTraversalPolicy(),
+          child: ListView.builder(
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, MediaQuery.paddingOf(context).bottom + 16),
+            controller: _controller,
+            itemCount: names.length,
+            itemBuilder: (_, index) {
+              final name = names[index];
+              return Consumer(
+                  key: ValueKey(name),
+                  builder: (_, ref, __) {
+                    final group = ref.watch(groupsProvider
+                        .select((groups) => groups.getGroup(name)));
+                    if (group == null) return const SizedBox.shrink();
+                    return ProxyGroupCard(
+                      group: group,
+                      isFirst: index == 0,
+                      isLast: index == names.length - 1,
+                      proxies: [
+                        ProxyGroupSelection(name: name, type: group.type),
+                        _GroupRows(
+                            group: group, columns: columns, state: state),
+                      ],
+                    );
+                  });
+            },
+          ),
         ),
       );
-      if (group != null) groups.add(group);
-    }
-
-    for (var groupIndex = 0; groupIndex < groups.length; groupIndex++) {
-      final group = groups[groupIndex];
-      final groupName = group.name;
-      final sortedProxies = globalState.appController.getSortProxies(
-        group.all
-            .where((item) => item.name.toLowerCase().contains(query))
-            .toList(),
-        group.testUrl,
-      );
-      groupNameProxiesMap[groupName] = sortedProxies;
-      final chunks = sortedProxies.chunks(columns);
-      final rows = chunks
-          .map<Widget>((proxies) {
-            final children = proxies
-                .map<Widget>(
-                  (proxy) => Flexible(
-                    flex: 1,
-                    child: RepaintBoundary(
-                      child: ProxyCard(
-                        testUrl: group.testUrl,
-                        type: type,
-                        groupType: group.type,
-                        key: ValueKey('$groupName.${proxy.name}'),
-                        proxy: proxy,
-                        groupName: groupName,
-                      ),
-                    ),
-                  ),
-                )
-                .fill(
-                  columns,
-                  filler: (_) => const Flexible(
-                    child: SizedBox(),
-                  ),
-                )
-                .separated(
-                  const SizedBox(
-                    width: 8,
-                  ),
-                );
-
-            return Row(
-              children: children.toList(),
-            );
-          })
-          .separated(
-            SizedBox(
-              height: type == ProxyCardType.oneline ? 4 : 8,
-            ),
-          )
-          .toList();
-      items.add(
-        ProxyGroupCard(
-          key: ValueKey(groupName),
-          group: group,
-          proxies: rows,
-          isFirst: groupIndex == 0,
-          isLast: groupIndex == groups.length - 1,
-        ),
-      );
-    }
-    _lastGroupNameProxiesMap = groupNameProxiesMap;
-    return items;
+    });
   }
+}
+
+/// Sorting and building the rows is deferred until the group is expanded.
+class _GroupRows extends StatelessWidget {
+  const _GroupRows(
+      {required this.group, required this.columns, required this.state});
+
+  final Group group;
+  final int columns;
+  final ProxiesListSelectorState state;
 
   @override
-  Widget build(BuildContext context) => Consumer(
-        builder: (_, ref, __) {
-          final state = ref.watch(proxiesListSelectorStateProvider);
-
-          final groupsVersion = ref.watch(versionProvider);
-
-          ref.watch(themeSettingProvider.select((state) => state.textScale));
-
-          if (_lastGroupsVersion != groupsVersion ||
-              !listEquals(_lastGroupNames, state.groupNames)) {
-            _lastGroupsVersion = groupsVersion;
-            _lastGroupNames = state.groupNames;
-
-            _lastGroupNameProxiesMap.clear();
-
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                setState(() {});
-              }
-            });
-          }
-
-          if (state.groupNames.isEmpty) {
-            return NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.proxies),
-            );
-          }
-          final items = _buildItems(
-            ref,
-            groupNames: state.groupNames,
-            columns: state.columns,
-            type: state.proxyCardType,
-            query: state.query,
-          );
-          return RepaintBoundary(
-            child: CommonScrollBar(
-              controller: _controller,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ScrollConfiguration(
-                      behavior: HiddenBarScrollBehavior(),
-                      child: FocusTraversalGroup(
-                        policy: WidgetOrderTraversalPolicy(),
-                        child: ListView.builder(
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            16,
-                            16,
-                            MediaQuery.paddingOf(context).bottom + 16,
-                          ),
-                          controller: _controller,
-                          itemCount: items.length,
-                          itemBuilder: (_, index) => items[index],
-                        ),
-                      ),
+  Widget build(BuildContext context) {
+    final sorted = globalState.appController.getSortProxies(
+      group.all
+          .where((proxy) => proxy.name.toLowerCase().contains(state.query))
+          .toList(),
+      group.testUrl,
+    );
+    final titles = compactProxyTitles(group.all.map((proxy) => proxy.name));
+    return Column(
+      spacing: state.proxyCardType == ProxyCardType.oneline ? 4 : proxyGridGap,
+      children: [
+        for (final row in sorted.chunks(columns))
+          Row(spacing: proxyGridGap, children: [
+            for (final proxy in row)
+              Expanded(
+                  key: ValueKey(proxy.name),
+                  child: RepaintBoundary(
+                    child: ProxyCard(
+                      compactTitle: titles[proxy.name],
+                      testUrl: group.testUrl,
+                      type: state.proxyCardType,
+                      groupType: group.type,
+                      proxy: proxy,
+                      groupName: group.name,
                     ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      );
+                  )),
+            for (var i = row.length; i < columns; i++) const Spacer(),
+          ]),
+      ],
+    );
+  }
 }
 
 class ProxyGroupCard extends ConsumerStatefulWidget {

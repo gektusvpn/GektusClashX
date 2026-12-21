@@ -363,7 +363,6 @@ ProxiesListSelectorState proxiesListSelectorState(Ref ref) {
   final currentUnfoldSet = ref.watch(unfoldSetProvider);
   final proxiesStyle = ref.watch(locationsStyleProvider);
   final sortNum = ref.watch(sortNumProvider);
-  final columns = ref.watch(getProxiesColumnsProvider);
   final query = ref.watch(
     proxiesQueryProvider.select(
       (state) => state.toLowerCase(),
@@ -375,7 +374,7 @@ ProxiesListSelectorState proxiesListSelectorState(Ref ref) {
     proxiesSortType: proxiesStyle.sortType,
     proxyCardType: proxiesStyle.cardType,
     sortNum: sortNum,
-    columns: columns,
+    layout: proxiesStyle.layout,
     query: query,
   );
 }
@@ -600,14 +599,6 @@ int? backgroundOpacity(Ref ref) {
   final profile = ref.watch(currentProfileProvider);
   return backgroundOpacityFromHeader(
       profile?.providerHeaders['gektusclashx-background']);
-}
-
-@riverpod
-int getProxiesColumns(Ref ref) {
-  final viewWidth = ref.watch(viewWidthProvider);
-  final proxiesLayout =
-      ref.watch(locationsStyleProvider.select((state) => state.layout));
-  return utils.getProxiesColumns(viewWidth, proxiesLayout);
 }
 
 @riverpod

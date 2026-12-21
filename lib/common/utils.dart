@@ -211,15 +211,6 @@ class Utils {
     return ViewMode.desktop;
   }
 
-  int getProxiesColumns(double viewWidth, ProxiesLayout proxiesLayout) {
-    final columns = max((viewWidth / 300).ceil(), 2);
-    return switch (proxiesLayout) {
-      ProxiesLayout.tight => columns + 1,
-      ProxiesLayout.standard => columns,
-      ProxiesLayout.loose => columns - 1,
-    };
-  }
-
   int getProfilesColumns(double viewWidth) => max((viewWidth / 320).floor(), 1);
 
   final _indexPrimary = [

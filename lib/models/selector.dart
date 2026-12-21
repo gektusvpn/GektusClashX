@@ -136,7 +136,7 @@ class ProxiesListSelectorState with _$ProxiesListSelectorState {
     required ProxiesSortType proxiesSortType,
     required ProxyCardType proxyCardType,
     required num sortNum,
-    required int columns,
+    required ProxiesLayout layout,
     required String query,
   }) = _ProxiesListSelectorState;
 }
