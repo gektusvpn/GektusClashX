@@ -3,9 +3,12 @@ import 'dart:io';
 
 import 'package:gektusclashx/clash/lib.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/models/config.dart';
 import 'package:gektusclashx/plugins/app.dart';
 import 'package:gektusclashx/providers/config.dart';
+import 'package:gektusclashx/providers/state.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,52 +93,15 @@ class OverrideProviderSettingsItem extends ConsumerWidget {
     final overrideProviderSettings = ref.watch(
       appSettingProvider.select((state) => state.overrideProviderSettings),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListItem.switchItem(
-          title: Text(appLocalizations.overrideProviderSettings),
-          subtitle: Text(appLocalizations.overrideProviderSettingsDesc),
-          delegate: SwitchDelegate(
-            value: overrideProviderSettings,
-            onChanged: (value) {
-              ref.read(appSettingProvider.notifier).updateState(
-                    (state) => state.copyWith(
-                      overrideProviderSettings: value,
-                    ),
-                  );
-            },
+    return ProfilePreferenceSwitch(
+      title: appLocalizations.overrideProviderSettings,
+      description: overrideProviderSettings
+          ? appLocalizations.overrideProviderSettingsDesc
+          : appLocalizations.managedByProvider,
+      value: overrideProviderSettings,
+      onChanged: (value) => ref.read(appSettingProvider.notifier).updateState(
+            (state) => state.copyWith(overrideProviderSettings: value),
           ),
-        ),
-        if (!overrideProviderSettings)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    appLocalizations.managedByProvider,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
@@ -146,12 +112,10 @@ class CloseConnectionsItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final closeConnections = ref.watch(
-      appSettingProvider.select((state) => state.closeConnections),
+      effectiveAppSettingProvider.select((state) => state.closeConnections),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled = !ref
+        .watch(settingManagedProvider(SubscriptionSetting.closeConnections));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -231,12 +195,10 @@ class MinimizeItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final minimizeOnExit = ref.watch(
-      appSettingProvider.select((state) => state.minimizeOnExit),
+      effectiveAppSettingProvider.select((state) => state.minimizeOnExit),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.minimizeOnExit));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -265,12 +227,10 @@ class AutoLaunchItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final autoLaunch = ref.watch(
-      appSettingProvider.select((state) => state.autoLaunch),
+      effectiveAppSettingProvider.select((state) => state.autoLaunch),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.autoLaunch));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -299,12 +259,10 @@ class SilentLaunchItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final silentLaunch = ref.watch(
-      appSettingProvider.select((state) => state.silentLaunch),
+      effectiveAppSettingProvider.select((state) => state.silentLaunch),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.silentLaunch));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -333,12 +291,10 @@ class AutoRunItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final autoRun = ref.watch(
-      appSettingProvider.select((state) => state.autoRun),
+      effectiveAppSettingProvider.select((state) => state.autoRun),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.autoRun));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -493,12 +449,10 @@ class OpenLogsItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final openLogs = ref.watch(
-      appSettingProvider.select((state) => state.openLogs),
+      effectiveAppSettingProvider.select((state) => state.openLogs),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.openLogs));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
@@ -527,12 +481,10 @@ class AutoCheckUpdateItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final autoCheckUpdate = ref.watch(
-      appSettingProvider.select((state) => state.autoCheckUpdate),
+      effectiveAppSettingProvider.select((state) => state.autoCheckUpdate),
     );
-    final overrideProviderSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideProviderSettings),
-    );
-    final isEnabled = overrideProviderSettings;
+    final isEnabled =
+        !ref.watch(settingManagedProvider(SubscriptionSetting.autoCheckUpdate));
     return Opacity(
       opacity: isEnabled ? 1.0 : 0.5,
       child: ListItem.switchItem(
