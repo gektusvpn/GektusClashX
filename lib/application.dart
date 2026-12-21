@@ -22,6 +22,7 @@ import 'controller.dart';
 import 'enum/enum.dart';
 import 'pages/pages.dart';
 import 'widgets/app_update_prompt.dart';
+import 'widgets/battery_prompt.dart';
 import 'widgets/progress_theme.dart';
 import 'widgets/windows_startup_gate.dart';
 
@@ -297,7 +298,18 @@ class ApplicationState extends ConsumerState<Application> {
                     await controller.openAppUpdateDownload();
                   }
                 },
-                child: child!,
+                child: BatteryPromptHost(
+                  connected: Platform.isAndroid &&
+                      ref.watch(isAndroidTVProvider).valueOrNull == false &&
+                      ref.watch(initProvider) &&
+                      ref.watch(runTimeProvider.select((time) => time != null)),
+                  isExempt: () async =>
+                      await app?.isIgnoringBatteryOptimizations() ?? true,
+                  request: () async {
+                    await app?.requestIgnoreBatteryOptimizations();
+                  },
+                  child: child!,
+                ),
               ),
               child: const HomePage(),
             ),

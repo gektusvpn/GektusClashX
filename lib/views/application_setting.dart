@@ -396,7 +396,7 @@ class BatteryOptimizationItem extends ConsumerStatefulWidget {
 
 class _BatteryOptimizationItemState
     extends ConsumerState<BatteryOptimizationItem> with WidgetsBindingObserver {
-  bool _ignoring = true;
+  bool? _ignoring;
 
   @override
   void initState() {
@@ -420,7 +420,7 @@ class _BatteryOptimizationItemState
   }
 
   Future<void> _refresh() async {
-    final ignoring = await app?.isIgnoringBatteryOptimizations() ?? true;
+    final ignoring = await app?.isIgnoringBatteryOptimizations();
     if (mounted) {
       setState(() {
         _ignoring = ignoring;
@@ -431,11 +431,15 @@ class _BatteryOptimizationItemState
   @override
   Widget build(BuildContext context) => ListItem(
         title: Text(appLocalizations.batteryOptimization),
-        subtitle: Text(appLocalizations.batteryOptimizationDesc),
-        trailing: _ignoring
-            ? Icon(Icons.check_circle, color: context.colorScheme.primary)
-            : const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: _ignoring
+        subtitle: Text((_ignoring ?? false)
+            ? appLocalizations.batteryExempt
+            : appLocalizations.batteryOptimizationDesc),
+        trailing: switch (_ignoring) {
+          true => Icon(Icons.check_circle, color: context.colorScheme.primary),
+          false => const Icon(Icons.arrow_forward_ios, size: 16),
+          null => const SizedBox.square(dimension: 24),
+        },
+        onTap: (_ignoring ?? true)
             ? null
             : () async {
                 await app?.requestIgnoreBatteryOptimizations();
