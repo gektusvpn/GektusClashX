@@ -498,6 +498,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "months": MessageLookupByLibrary.simpleMessage("月"),
     "monthsAgo": m10,
     "more": MessageLookupByLibrary.simpleMessage("詳細"),
+    "motionAutomatic": MessageLookupByLibrary.simpleMessage("自動"),
+    "motionAutomaticDesc": MessageLookupByLibrary.simpleMessage(
+      "低性能の端末や描画の遅れが頻発する場合に動きを抑えます。",
+    ),
+    "motionFull": MessageLookupByLibrary.simpleMessage("通常"),
+    "motionReduced": MessageLookupByLibrary.simpleMessage("軽減"),
+    "motionTitle": MessageLookupByLibrary.simpleMessage("アニメーション"),
     "name": MessageLookupByLibrary.simpleMessage("名前"),
     "nameSort": MessageLookupByLibrary.simpleMessage("名前順"),
     "nameserver": MessageLookupByLibrary.simpleMessage("ネームサーバー"),
@@ -721,6 +728,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "recoverySuccess": MessageLookupByLibrary.simpleMessage("復元成功"),
     "redirPort": MessageLookupByLibrary.simpleMessage("Redirポート"),
     "redo": MessageLookupByLibrary.simpleMessage("やり直す"),
+    "reduceMotion": MessageLookupByLibrary.simpleMessage("動きを減らす"),
+    "reduceMotionDesc": MessageLookupByLibrary.simpleMessage(
+      "画面の切り替え、リストの展開、読み込み時の動きを抑えます",
+    ),
     "regExp": MessageLookupByLibrary.simpleMessage("正規表現"),
     "remote": MessageLookupByLibrary.simpleMessage("リモート"),
     "remoteBackupDesc": MessageLookupByLibrary.simpleMessage(
@@ -865,10 +876,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "HTTPプロキシをVpnServiceに接続",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("タブ"),
-    "tabAnimation": MessageLookupByLibrary.simpleMessage("タブアニメーション"),
-    "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
-      "メイン画面の切り替え時にフェードします",
-    ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP並列処理"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage("TCP並列処理を許可"),
     "termsOfService": MessageLookupByLibrary.simpleMessage("利用規約"),

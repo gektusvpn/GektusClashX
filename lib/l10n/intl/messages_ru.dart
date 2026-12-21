@@ -735,6 +735,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "months": MessageLookupByLibrary.simpleMessage("Месяцев"),
     "monthsAgo": m10,
     "more": MessageLookupByLibrary.simpleMessage("Еще"),
+    "motionAutomatic": MessageLookupByLibrary.simpleMessage("Автоматически"),
+    "motionAutomaticDesc": MessageLookupByLibrary.simpleMessage(
+      "Сокращать анимации на слабых устройствах и при частых задержках отрисовки.",
+    ),
+    "motionFull": MessageLookupByLibrary.simpleMessage("Полные"),
+    "motionReduced": MessageLookupByLibrary.simpleMessage("Упрощённые"),
+    "motionTitle": MessageLookupByLibrary.simpleMessage("Анимации"),
     "name": MessageLookupByLibrary.simpleMessage("Имя"),
     "nameSort": MessageLookupByLibrary.simpleMessage("Сортировка по имени"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Сервер имен"),
@@ -1022,6 +1029,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "redirPort": MessageLookupByLibrary.simpleMessage("Redir-порт"),
     "redo": MessageLookupByLibrary.simpleMessage("Повторить"),
+    "reduceMotion": MessageLookupByLibrary.simpleMessage("Упрощённые анимации"),
+    "reduceMotionDesc": MessageLookupByLibrary.simpleMessage(
+      "Меньше движения при смене разделов, раскрытии списков и загрузке",
+    ),
     "regExp": MessageLookupByLibrary.simpleMessage("Регулярное выражение"),
     "remaining": MessageLookupByLibrary.simpleMessage("Осталось"),
     "remainingPlural": MessageLookupByLibrary.simpleMessage("Осталось"),
@@ -1223,10 +1234,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Использовать HTTP-прокси через VPN",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("Вкладка"),
-    "tabAnimation": MessageLookupByLibrary.simpleMessage("Анимация вкладок"),
-    "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
-      "Плавная смена основных разделов",
-    ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("Параллельный TCP"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage(
       "Использовать параллельные TCP-соединения",

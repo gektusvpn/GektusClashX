@@ -1524,6 +1524,41 @@ class AppLocalizations {
     return Intl.message('Core', name: 'core', desc: '', args: []);
   }
 
+  /// `Animations`
+  String get motionTitle {
+    return Intl.message('Animations', name: 'motionTitle', desc: '', args: []);
+  }
+
+  /// `Automatic`
+  String get motionAutomatic {
+    return Intl.message(
+      'Automatic',
+      name: 'motionAutomatic',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Full`
+  String get motionFull {
+    return Intl.message('Full', name: 'motionFull', desc: '', args: []);
+  }
+
+  /// `Reduced`
+  String get motionReduced {
+    return Intl.message('Reduced', name: 'motionReduced', desc: '', args: []);
+  }
+
+  /// `Reduce motion on low-end devices and when frames frequently lag.`
+  String get motionAutomaticDesc {
+    return Intl.message(
+      'Reduce motion on low-end devices and when frames frequently lag.',
+      name: 'motionAutomaticDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Keep VPN running in the background`
   String get batteryPromptTitle {
     return Intl.message(
@@ -1559,6 +1594,16 @@ class AppLocalizations {
     return Intl.message(
       'Don’t remind me again',
       name: 'batteryPromptNever',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reduce motion`
+  String get reduceMotion {
+    return Intl.message(
+      'Reduce motion',
+      name: 'reduceMotion',
       desc: '',
       args: [],
     );
@@ -3944,6 +3989,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Less motion when switching sections, expanding lists and loading`
+  String get reduceMotionDesc {
+    return Intl.message(
+      'Less motion when switching sections, expanding lists and loading',
+      name: 'reduceMotionDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Are you sure you want to save?`
   String get saveTip {
     return Intl.message(
@@ -5713,26 +5768,6 @@ class AppLocalizations {
       name: 'providerEntries',
       desc: '',
       args: [count],
-    );
-  }
-
-  /// `Tab animation`
-  String get tabAnimation {
-    return Intl.message(
-      'Tab animation',
-      name: 'tabAnimation',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Fades between main sections`
-  String get tabAnimationDesc {
-    return Intl.message(
-      'Fades between main sections',
-      name: 'tabAnimationDesc',
-      desc: '',
-      args: [],
     );
   }
 }

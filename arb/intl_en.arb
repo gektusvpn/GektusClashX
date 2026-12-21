@@ -195,10 +195,16 @@
   "systemProxy": "System proxy",
   "project": "Project",
   "core": "Core",
+  "motionTitle": "Animations",
+  "motionAutomatic": "Automatic",
+  "motionFull": "Full",
+  "motionReduced": "Reduced",
+  "motionAutomaticDesc": "Reduce motion on low-end devices and when frames frequently lag.",
   "batteryPromptTitle": "Keep VPN running in the background",
   "batteryPromptBody": "Allow unrestricted battery use to help keep the VPN connected when the screen is locked. This may increase battery use.",
   "batteryPromptSetup": "Set up",
   "batteryPromptNever": "Don’t remind me again",
+  "reduceMotion": "Reduce motion",
   "desc": "An open-source, ad-free proxy client built on Mihomo.",
   "startVpn": "Starting VPN...",
   "stopVpn": "Stopping VPN...",
@@ -498,6 +504,7 @@
   "saveChanges": "Do you want to save the changes?",
   "generalDesc": "Modify general settings",
   "findProcessModeDesc": "There is a certain performance loss after opening",
+  "reduceMotionDesc": "Less motion when switching sections, expanding lists and loading",
   "saveTip": "Are you sure you want to save?",
   "colorSchemes": "Color schemes",
   "palette": "Palette",
@@ -781,7 +788,5 @@
         "type": "int"
       }
     }
-  },
-  "tabAnimation": "Tab animation",
-  "tabAnimationDesc": "Fades between main sections"
+  }
 }

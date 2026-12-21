@@ -698,6 +698,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "months": MessageLookupByLibrary.simpleMessage("Months"),
     "monthsAgo": m10,
     "more": MessageLookupByLibrary.simpleMessage("More"),
+    "motionAutomatic": MessageLookupByLibrary.simpleMessage("Automatic"),
+    "motionAutomaticDesc": MessageLookupByLibrary.simpleMessage(
+      "Reduce motion on low-end devices and when frames frequently lag.",
+    ),
+    "motionFull": MessageLookupByLibrary.simpleMessage("Full"),
+    "motionReduced": MessageLookupByLibrary.simpleMessage("Reduced"),
+    "motionTitle": MessageLookupByLibrary.simpleMessage("Animations"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
     "nameSort": MessageLookupByLibrary.simpleMessage("Sort by name"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Nameserver"),
@@ -971,6 +978,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "recoverySuccess": MessageLookupByLibrary.simpleMessage("Recovery success"),
     "redirPort": MessageLookupByLibrary.simpleMessage("Redir Port"),
     "redo": MessageLookupByLibrary.simpleMessage("redo"),
+    "reduceMotion": MessageLookupByLibrary.simpleMessage("Reduce motion"),
+    "reduceMotionDesc": MessageLookupByLibrary.simpleMessage(
+      "Less motion when switching sections, expanding lists and loading",
+    ),
     "regExp": MessageLookupByLibrary.simpleMessage("RegExp"),
     "remaining": MessageLookupByLibrary.simpleMessage("Remaining"),
     "remainingPlural": MessageLookupByLibrary.simpleMessage("Remaining"),
@@ -1162,10 +1173,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Attach HTTP proxy to VpnService",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("Tab"),
-    "tabAnimation": MessageLookupByLibrary.simpleMessage("Tab animation"),
-    "tabAnimationDesc": MessageLookupByLibrary.simpleMessage(
-      "Fades between main sections",
-    ),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP concurrent"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage(
       "Enabling it will allow TCP concurrency",

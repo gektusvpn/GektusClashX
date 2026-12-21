@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/lib.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/config.dart';
@@ -10,9 +12,6 @@ import 'package:gektusclashx/providers/state.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:path/path.dart';
 
 class OpenLogsFolderItem extends ConsumerWidget {
@@ -418,27 +417,43 @@ class AutoStartItem extends ConsumerWidget {
       );
 }
 
-class AnimateTabItem extends ConsumerWidget {
-  const AnimateTabItem({super.key});
+class MotionModeItem extends ConsumerWidget {
+  const MotionModeItem({super.key});
+
+  String _label(AppMotionMode mode) => switch (mode) {
+        AppMotionMode.automatic => appLocalizations.motionAutomatic,
+        AppMotionMode.full => appLocalizations.motionFull,
+        AppMotionMode.reduced => appLocalizations.motionReduced,
+      };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isAnimateToPage = ref.watch(
-      appSettingProvider.select((state) => state.isAnimateToPage),
-    );
-    return ListItem.switchItem(
-      title: Text(appLocalizations.tabAnimation),
-      subtitle: Text(appLocalizations.tabAnimationDesc),
-      delegate: SwitchDelegate(
-        value: isAnimateToPage,
-        onChanged: (value) {
-          ref.read(appSettingProvider.notifier).updateState(
-                (state) => state.copyWith(
-                  isAnimateToPage: value,
-                ),
-              );
-        },
-      ),
+    final mode = ref.watch(appSettingProvider.select((s) => s.motionMode));
+    return ListItem(
+      title: Text(appLocalizations.motionTitle),
+      subtitle: Text(_label(mode)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        final selected = await showDialog<AppMotionMode>(
+          context: context,
+          builder: (_) => OptionsDialog<AppMotionMode>(
+            title: appLocalizations.motionTitle,
+            options: AppMotionMode.values,
+            value: mode,
+            textBuilder: _label,
+            subtitleBuilder: (option) => switch (option) {
+              AppMotionMode.automatic =>
+                Text(appLocalizations.motionAutomaticDesc),
+              AppMotionMode.full => null,
+              AppMotionMode.reduced => Text(appLocalizations.reduceMotionDesc),
+            },
+          ),
+        );
+        if (selected == null || !context.mounted) return;
+        ref.read(appSettingProvider.notifier).updateState(
+              (state) => state.copyWith(motionMode: selected),
+            );
+      },
     );
   }
 }
@@ -532,55 +547,43 @@ class ZashboardInAppItem extends ConsumerWidget {
   }
 }
 
-class ApplicationSettingView extends StatelessWidget {
+class ApplicationSettingView extends ConsumerWidget {
   const ApplicationSettingView({super.key});
 
-  String getLocaleString(Locale? locale) {
-    if (locale == null) return appLocalizations.defaultText;
-    return Intl.message(locale.toString());
-  }
-
   @override
-  Widget build(BuildContext context) {
-    List<Widget> items = [
-      OverrideProviderSettingsItem(),
-      MinimizeItem(),
-      if (system.isDesktop) ...[
-        AutoLaunchItem(),
-        SilentLaunchItem(),
-      ],
-      AutoRunItem(),
-      if (Platform.isAndroid) ...[
-        HiddenItem(),
-        BatteryOptimizationItem(),
-        AutoStartItem(),
-        CrashlyticsItem(),
-      ],
-      AnimateTabItem(),
-      OpenLogsItem(),
-      CloseConnectionsItem(),
-      AutoCheckUpdateItem(),
-      // The in-app webview exists only on Android/iOS/macOS (webview_flutter);
-      // hide the toggle where it could never take effect.
-      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)
-        ZashboardInAppItem(),
-      if (system.isDesktop) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: OpenLogsFolderItem(),
-        ),
-      ],
-      Padding(
-        padding: EdgeInsets.only(top: system.isDesktop ? 0 : 16),
-        child: ResetAppItem(),
-      ),
-    ];
-    return ListView.separated(
-      itemBuilder: (_, index) => items[index],
-      separatorBuilder: (_, __) => const Divider(
-        height: 0,
-      ),
-      itemCount: items.length,
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => SettingsList(children: [
+        if (ref.watch(managedSettingsProvider).isNotEmpty)
+          const OverrideProviderSettingsItem(),
+        SettingsSection(
+            title: appLocalizations.app,
+            child: SettingsGroup(children: [
+              const MinimizeItem(),
+              if (system.isDesktop) ...[
+                const AutoLaunchItem(),
+                const SilentLaunchItem(),
+              ],
+              const AutoRunItem(),
+              const CloseConnectionsItem(),
+              const AutoCheckUpdateItem(),
+              const MotionModeItem(),
+              if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)
+                const ZashboardInAppItem(),
+            ])),
+        if (Platform.isAndroid)
+          SettingsSection(
+              title: appLocalizations.system,
+              child: const SettingsGroup(children: [
+                HiddenItem(),
+                BatteryOptimizationItem(),
+                AutoStartItem(),
+                CrashlyticsItem(),
+              ])),
+        SettingsSection(
+            title: appLocalizations.logs,
+            child: SettingsGroup(children: [
+              const OpenLogsItem(),
+              if (system.isDesktop) const OpenLogsFolderItem(),
+            ])),
+        const SettingsGroup(children: [ResetAppItem()]),
+      ]);
 }

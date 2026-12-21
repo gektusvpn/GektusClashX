@@ -162,10 +162,16 @@
   "systemProxy": "系统代理",
   "project": "项目",
   "core": "内核",
+  "motionTitle": "动画",
+  "motionAutomatic": "自动",
+  "motionFull": "完整",
+  "motionReduced": "简化",
+  "motionAutomaticDesc": "在性能较低的设备上或频繁掉帧时减少动画。",
   "batteryPromptTitle": "让 VPN 在后台运行",
   "batteryPromptBody": "允许应用不受省电限制，有助于减少锁屏时 VPN 断开的情况。这可能会增加耗电量。",
   "batteryPromptSetup": "设置",
   "batteryPromptNever": "不再提醒",
+  "reduceMotion": "减少动画",
   "desc": "基于 Mihomo 的开源无广告代理客户端。",
   "startVpn": "正在启动VPN...",
   "stopVpn": "正在停止VPN...",
@@ -445,6 +451,7 @@
   "saveChanges": "是否保存更改？",
   "generalDesc": "修改通用设置",
   "findProcessModeDesc": "开启后会有一定性能损耗",
+  "reduceMotionDesc": "减少切换页面、展开列表和加载时的动画",
   "saveTip": "确定要保存吗？",
   "colorSchemes": "配色方案",
   "palette": "调色板",
@@ -701,7 +708,5 @@
         "type": "int"
       }
     }
-  },
-  "tabAnimation": "选项卡动画",
-  "tabAnimationDesc": "使用淡入淡出切换主要页面"
+  }
 }

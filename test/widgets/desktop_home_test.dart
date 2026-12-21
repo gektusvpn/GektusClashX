@@ -401,10 +401,9 @@ void main() {
       container.read(currentPageLabelProvider.notifier).value =
           PageLabel.dashboard;
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump();
       expect(subscription, findsOneWidget);
-      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+      await tester.pump(const Duration(milliseconds: 50));
       expect(opacity(), 1);
 
       if (width >= 840) {
@@ -415,13 +414,116 @@ void main() {
 
       platform.clearAccessibilityFeaturesTestValue();
       await tester.pump();
-      container
-          .read(appSettingProvider.notifier)
-          .updateState((state) => state.copyWith(isAnimateToPage: false));
+      container.read(appSettingProvider.notifier).updateState(
+          (state) => state.copyWith(motionMode: AppMotionMode.reduced));
       container.read(currentPageLabelProvider.notifier).value = PageLabel.tools;
       await tester.pump();
       expect(find.text('Settings content'), findsOneWidget);
       expect(opacity(), 1);
+    });
+  }
+
+  testWidgets(
+      'reduced motion interrupts a fade and selects the latest destination',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1080, 850));
+    final page = container.read(currentPageLabelProvider.notifier);
+    final fade = find
+        .ancestor(
+            of: find.byType(PageView), matching: find.byType(FadeTransition))
+        .first;
+    page.value = PageLabel.tools;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 45));
+    expect(tester.widget<FadeTransition>(fade).opacity.value,
+        inExclusiveRange(0, 1));
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pump();
+    page.value = PageLabel.proxies;
+    await tester.pump();
+    expect(tester.widget<FadeTransition>(fade).opacity.value, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Locations content'), findsOneWidget);
+    expect(find.text('Settings content'), findsNothing);
+  });
+
+  testWidgets('without news, the dashboard centers its single column',
+      (tester) async {
+    await _pumpHome(tester, const Size(1100, 740), withNews: false);
+    final viewport = tester
+        .getRect(find.byKey(const PageStorageKey('wide-dashboard-scroll')));
+    expect(find.byType(NewsCard), findsNothing);
+    for (final card in [_subscriptionCard(), _linksCard()]) {
+      final bounds = tester.getRect(card);
+      expect(bounds.center.dx, viewport.center.dx);
+      expect(bounds.width, 620);
+    }
+  });
+
+  for (final size in [const Size(540, 320), const Size(320, 640)]) {
+    testWidgets(
+        'short or narrow window keeps subscription and update reachable at $size',
+        (tester) async {
+      await _pumpHome(tester, size,
+          withPlan: true, textScaler: const TextScaler.linear(2));
+      final controller = globalState.appController as _TestConnectionController;
+      const release = {'tag_name': 'v0.6.0'};
+      controller.appUpdateState.value = AppUpdateState.available(release);
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(find.byType(HomeActionArea));
+      final scroll = find.byKey(const PageStorageKey('dashboard-scroll'));
+      final position = tester
+          .state<ScrollableState>(find
+              .descendant(of: scroll, matching: find.byType(Scrollable))
+              .first)
+          .position;
+      for (final name in ['Обновить', 'Продлить']) {
+        final target = find.text(name);
+        final offset = position.pixels +
+            tester.getCenter(target).dy -
+            (tester.getTopLeft(scroll).dy + bar.top) / 2;
+        position.jumpTo(offset.clamp(0, position.maxScrollExtent));
+        await tester.pumpAndSettle();
+        expect(target.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.byType(RailUpdateAction));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      controller.appUpdateState.value = const AppUpdateState(
+          release: release,
+          phase: AppUpdatePhase.failed,
+          failure: AppUpdateFailure.downloadFailed);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Повторить'));
+      expect(find.text('Повторить').hitTestable(), findsOneWidget);
+      controller.appUpdateState.value = const AppUpdateState(
+          release: release, phase: AppUpdatePhase.readyToInstall);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Установить'));
+      await tester.tap(find.text('Установить'));
+      expect(controller.updateInstalls, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in [const Size(320, 640), const Size(840, 600)]) {
+    testWidgets(
+        'large text keeps the full VPN action and localized days at $size',
+        (tester) async {
+      final container =
+          await _pumpHome(tester, size, textScaler: const TextScaler.linear(2));
+      container.read(runTimeProvider.notifier).value =
+          const Duration(days: 12, hours: 4, minutes: 32).inMilliseconds;
+      await tester.pumpAndSettle();
+      final label = find.text('Отключить');
+      final timer = find.text('12 д. 04:32:00');
+      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+          isFalse);
+      expect(tester.getRect(timer).bottom, lessThan(tester.getRect(label).top));
+      expect(label.hitTestable(), findsOneWidget);
     });
   }
 

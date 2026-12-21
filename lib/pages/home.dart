@@ -160,7 +160,8 @@ class _HomePageViewState extends ConsumerState<_HomePageView>
         }
       })
       ..listenManual(
-          appSettingProvider.select((value) => value.isAnimateToPage),
+          appSettingProvider
+              .select((value) => value.motionMode != AppMotionMode.reduced),
           (_, animate) {
         if (!animate && _pageFade.isAnimating) _finishTransitionAfterLayout();
       });
@@ -202,14 +203,15 @@ class _HomePageViewState extends ConsumerState<_HomePageView>
     }
     final index = navigationItems.indexWhere((item) => item.label == pageLabel);
     final target = index < 0 ? 0 : index;
-    final motionEnabled =
-        animate && index >= 0 && ref.read(appSettingProvider).isAnimateToPage;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final motionEnabled = animate &&
+        index >= 0 &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        ref.read(appSettingProvider).motionMode != AppMotionMode.reduced;
     try {
       if (motionEnabled && target != _visiblePage && _pageFade.value > 0) {
         await _pageFade
             .animateTo(0,
-                duration: Duration(milliseconds: reduceMotion ? 25 : 90),
+                duration: const Duration(milliseconds: 90),
                 curve: Curves.easeInCubic)
             .orCancel;
       }
@@ -221,7 +223,7 @@ class _HomePageViewState extends ConsumerState<_HomePageView>
       if (motionEnabled && _pageFade.value < 1) {
         await _pageFade
             .animateTo(1,
-                duration: Duration(milliseconds: reduceMotion ? 65 : 210),
+                duration: const Duration(milliseconds: 210),
                 curve: Curves.easeOutCubic)
             .orCancel;
       } else {
@@ -308,7 +310,8 @@ class _HomePageViewState extends ConsumerState<_HomePageView>
               child: KeepScope(
                 keep: navigationItem.keep,
                 key: Key(navigationItem.label.name),
-                child: navigationItem.view,
+                child:
+                    TickerMode(enabled: isActive, child: navigationItem.view),
               ),
             ),
           );

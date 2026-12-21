@@ -162,10 +162,16 @@
   "systemProxy": "システムプロキシ",
   "project": "プロジェクト",
   "core": "コア",
+  "motionTitle": "アニメーション",
+  "motionAutomatic": "自動",
+  "motionFull": "通常",
+  "motionReduced": "軽減",
+  "motionAutomaticDesc": "低性能の端末や描画の遅れが頻発する場合に動きを抑えます。",
   "batteryPromptTitle": "バックグラウンドでVPNを維持",
   "batteryPromptBody": "画面ロック中にVPNが切断されにくくなるよう、バッテリー使用の制限を解除します。電池の消費が増えることがあります。",
   "batteryPromptSetup": "設定する",
   "batteryPromptNever": "今後表示しない",
+  "reduceMotion": "動きを減らす",
   "desc": "Mihomo ベースのオープンソースのプロキシクライアントです。広告はありません。",
   "startVpn": "VPNを開始中...",
   "stopVpn": "VPNを停止中...",
@@ -445,6 +451,7 @@
   "saveChanges": "変更を保存しますか？",
   "generalDesc": "一般設定を変更",
   "findProcessModeDesc": "有効化するとパフォーマンスが若干低下します",
+  "reduceMotionDesc": "画面の切り替え、リストの展開、読み込み時の動きを抑えます",
   "saveTip": "保存してもよろしいですか？",
   "colorSchemes": "カラースキーム",
   "palette": "パレット",
@@ -701,7 +708,5 @@
         "type": "int"
       }
     }
-  },
-  "tabAnimation": "タブアニメーション",
-  "tabAnimationDesc": "メイン画面の切り替え時にフェードします"
+  }
 }

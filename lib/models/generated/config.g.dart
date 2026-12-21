@@ -20,7 +20,10 @@ _$AppSettingPropsImpl _$$AppSettingPropsImplFromJson(
       openLogs: json['openLogs'] as bool? ?? false,
       closeConnections: json['closeConnections'] as bool? ?? true,
       testUrl: json['testUrl'] as String? ?? defaultTestUrl,
-      isAnimateToPage: json['isAnimateToPage'] as bool? ?? true,
+      motionMode: $enumDecodeNullable(
+              _$AppMotionModeEnumMap, _readMotionMode(json, 'motionMode'),
+              unknownValue: AppMotionMode.automatic) ??
+          AppMotionMode.automatic,
       autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? false,
       updateChannel: $enumDecodeNullable(
               _$AppUpdateChannelEnumMap, json['updateChannel'],
@@ -56,7 +59,7 @@ Map<String, dynamic> _$$AppSettingPropsImplToJson(
       'openLogs': instance.openLogs,
       'closeConnections': instance.closeConnections,
       'testUrl': instance.testUrl,
-      'isAnimateToPage': instance.isAnimateToPage,
+      'motionMode': _$AppMotionModeEnumMap[instance.motionMode]!,
       'autoCheckUpdate': instance.autoCheckUpdate,
       'updateChannel': _$AppUpdateChannelEnumMap[instance.updateChannel]!,
       'showLabel': instance.showLabel,
@@ -70,6 +73,12 @@ Map<String, dynamic> _$$AppSettingPropsImplToJson(
       'overrideNetworkSettings': instance.overrideNetworkSettings,
       'recoveryStrategy': _$RecoveryStrategyEnumMap[instance.recoveryStrategy]!,
     };
+
+const _$AppMotionModeEnumMap = {
+  AppMotionMode.automatic: 'automatic',
+  AppMotionMode.full: 'full',
+  AppMotionMode.reduced: 'reduced',
+};
 
 const _$AppUpdateChannelEnumMap = {
   AppUpdateChannel.stable: 'stable',

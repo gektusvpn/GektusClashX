@@ -57,6 +57,13 @@ List<DashboardWidget> dashboardWidgetsSafeFormJson(
   }
 }
 
+enum AppMotionMode { automatic, full, reduced }
+
+// The previous switch defaulted to true. Only an explicit opt-out is
+// distinguishable from that default when importing an older configuration.
+Object? _readMotionMode(Map json, String key) =>
+    json[key] ?? (json['isAnimateToPage'] == false ? 'reduced' : null);
+
 @freezed
 class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
@@ -71,7 +78,10 @@ class AppSettingProps with _$AppSettingProps {
     @Default(false) bool openLogs,
     @Default(true) bool closeConnections,
     @Default(defaultTestUrl) String testUrl,
-    @Default(true) bool isAnimateToPage,
+    @Default(AppMotionMode.automatic)
+    @JsonKey(
+        readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+    AppMotionMode motionMode,
     @Default(false) bool autoCheckUpdate,
     @Default(AppUpdateChannel.stable)
     @JsonKey(unknownEnumValue: AppUpdateChannel.stable)

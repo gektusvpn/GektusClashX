@@ -31,7 +31,9 @@ mixin _$AppSettingProps {
   bool get openLogs => throw _privateConstructorUsedError;
   bool get closeConnections => throw _privateConstructorUsedError;
   String get testUrl => throw _privateConstructorUsedError;
-  bool get isAnimateToPage => throw _privateConstructorUsedError;
+  @JsonKey(
+      readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+  AppMotionMode get motionMode => throw _privateConstructorUsedError;
   bool get autoCheckUpdate => throw _privateConstructorUsedError;
   @JsonKey(unknownEnumValue: AppUpdateChannel.stable)
   AppUpdateChannel get updateChannel => throw _privateConstructorUsedError;
@@ -73,7 +75,9 @@ abstract class $AppSettingPropsCopyWith<$Res> {
       bool openLogs,
       bool closeConnections,
       String testUrl,
-      bool isAnimateToPage,
+      @JsonKey(
+          readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+      AppMotionMode motionMode,
       bool autoCheckUpdate,
       @JsonKey(unknownEnumValue: AppUpdateChannel.stable)
       AppUpdateChannel updateChannel,
@@ -113,7 +117,7 @@ class _$AppSettingPropsCopyWithImpl<$Res, $Val extends AppSettingProps>
     Object? openLogs = null,
     Object? closeConnections = null,
     Object? testUrl = null,
-    Object? isAnimateToPage = null,
+    Object? motionMode = null,
     Object? autoCheckUpdate = null,
     Object? updateChannel = null,
     Object? showLabel = null,
@@ -164,10 +168,10 @@ class _$AppSettingPropsCopyWithImpl<$Res, $Val extends AppSettingProps>
           ? _value.testUrl
           : testUrl // ignore: cast_nullable_to_non_nullable
               as String,
-      isAnimateToPage: null == isAnimateToPage
-          ? _value.isAnimateToPage
-          : isAnimateToPage // ignore: cast_nullable_to_non_nullable
-              as bool,
+      motionMode: null == motionMode
+          ? _value.motionMode
+          : motionMode // ignore: cast_nullable_to_non_nullable
+              as AppMotionMode,
       autoCheckUpdate: null == autoCheckUpdate
           ? _value.autoCheckUpdate
           : autoCheckUpdate // ignore: cast_nullable_to_non_nullable
@@ -239,7 +243,9 @@ abstract class _$$AppSettingPropsImplCopyWith<$Res>
       bool openLogs,
       bool closeConnections,
       String testUrl,
-      bool isAnimateToPage,
+      @JsonKey(
+          readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+      AppMotionMode motionMode,
       bool autoCheckUpdate,
       @JsonKey(unknownEnumValue: AppUpdateChannel.stable)
       AppUpdateChannel updateChannel,
@@ -277,7 +283,7 @@ class __$$AppSettingPropsImplCopyWithImpl<$Res>
     Object? openLogs = null,
     Object? closeConnections = null,
     Object? testUrl = null,
-    Object? isAnimateToPage = null,
+    Object? motionMode = null,
     Object? autoCheckUpdate = null,
     Object? updateChannel = null,
     Object? showLabel = null,
@@ -328,10 +334,10 @@ class __$$AppSettingPropsImplCopyWithImpl<$Res>
           ? _value.testUrl
           : testUrl // ignore: cast_nullable_to_non_nullable
               as String,
-      isAnimateToPage: null == isAnimateToPage
-          ? _value.isAnimateToPage
-          : isAnimateToPage // ignore: cast_nullable_to_non_nullable
-              as bool,
+      motionMode: null == motionMode
+          ? _value.motionMode
+          : motionMode // ignore: cast_nullable_to_non_nullable
+              as AppMotionMode,
       autoCheckUpdate: null == autoCheckUpdate
           ? _value.autoCheckUpdate
           : autoCheckUpdate // ignore: cast_nullable_to_non_nullable
@@ -398,7 +404,9 @@ class _$AppSettingPropsImpl implements _AppSettingProps {
       this.openLogs = false,
       this.closeConnections = true,
       this.testUrl = defaultTestUrl,
-      this.isAnimateToPage = true,
+      @JsonKey(
+          readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+      this.motionMode = AppMotionMode.automatic,
       this.autoCheckUpdate = false,
       @JsonKey(unknownEnumValue: AppUpdateChannel.stable)
       this.updateChannel = AppUpdateChannel.stable,
@@ -451,8 +459,9 @@ class _$AppSettingPropsImpl implements _AppSettingProps {
   @JsonKey()
   final String testUrl;
   @override
-  @JsonKey()
-  final bool isAnimateToPage;
+  @JsonKey(
+      readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+  final AppMotionMode motionMode;
   @override
   @JsonKey()
   final bool autoCheckUpdate;
@@ -492,7 +501,7 @@ class _$AppSettingPropsImpl implements _AppSettingProps {
 
   @override
   String toString() {
-    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, onlyStatisticsProxy: $onlyStatisticsProxy, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, testUrl: $testUrl, isAnimateToPage: $isAnimateToPage, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, showLabel: $showLabel, disclaimerAccepted: $disclaimerAccepted, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, crashlytics: $crashlytics, zashboardInApp: $zashboardInApp, overrideProviderSettings: $overrideProviderSettings, overrideNetworkSettings: $overrideNetworkSettings, recoveryStrategy: $recoveryStrategy)';
+    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, onlyStatisticsProxy: $onlyStatisticsProxy, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, testUrl: $testUrl, motionMode: $motionMode, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, showLabel: $showLabel, disclaimerAccepted: $disclaimerAccepted, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, crashlytics: $crashlytics, zashboardInApp: $zashboardInApp, overrideProviderSettings: $overrideProviderSettings, overrideNetworkSettings: $overrideNetworkSettings, recoveryStrategy: $recoveryStrategy)';
   }
 
   @override
@@ -515,8 +524,8 @@ class _$AppSettingPropsImpl implements _AppSettingProps {
             (identical(other.closeConnections, closeConnections) ||
                 other.closeConnections == closeConnections) &&
             (identical(other.testUrl, testUrl) || other.testUrl == testUrl) &&
-            (identical(other.isAnimateToPage, isAnimateToPage) ||
-                other.isAnimateToPage == isAnimateToPage) &&
+            (identical(other.motionMode, motionMode) ||
+                other.motionMode == motionMode) &&
             (identical(other.autoCheckUpdate, autoCheckUpdate) ||
                 other.autoCheckUpdate == autoCheckUpdate) &&
             (identical(other.updateChannel, updateChannel) ||
@@ -557,7 +566,7 @@ class _$AppSettingPropsImpl implements _AppSettingProps {
         openLogs,
         closeConnections,
         testUrl,
-        isAnimateToPage,
+        motionMode,
         autoCheckUpdate,
         updateChannel,
         showLabel,
@@ -601,7 +610,9 @@ abstract class _AppSettingProps implements AppSettingProps {
       final bool openLogs,
       final bool closeConnections,
       final String testUrl,
-      final bool isAnimateToPage,
+      @JsonKey(
+          readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+      final AppMotionMode motionMode,
       final bool autoCheckUpdate,
       @JsonKey(unknownEnumValue: AppUpdateChannel.stable)
       final AppUpdateChannel updateChannel,
@@ -639,7 +650,9 @@ abstract class _AppSettingProps implements AppSettingProps {
   @override
   String get testUrl;
   @override
-  bool get isAnimateToPage;
+  @JsonKey(
+      readValue: _readMotionMode, unknownEnumValue: AppMotionMode.automatic)
+  AppMotionMode get motionMode;
   @override
   bool get autoCheckUpdate;
   @override
