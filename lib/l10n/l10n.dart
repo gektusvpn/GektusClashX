@@ -94,10 +94,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Testing includes preview releases. Switching to Stable waits for a newer stable version without downgrading.`
+  /// `No downgrades.`
+  String get updateChannelStableDescription {
+    return Intl.message(
+      'No downgrades.',
+      name: 'updateChannelStableDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Preview new features in early builds that may contain bugs.`
   String get updateChannelDescription {
     return Intl.message(
-      'Testing includes preview releases. Switching to Stable waits for a newer stable version without downgrading.',
+      'Preview new features in early builds that may contain bugs.',
       name: 'updateChannelDescription',
       desc: '',
       args: [],
@@ -239,10 +249,10 @@ class AppLocalizations {
     );
   }
 
-  /// `You can keep using the app while the update downloads. You can track progress and install it from the update section.`
+  /// `You can keep using the app while the update downloads.`
   String get appUpdatePromptDescription {
     return Intl.message(
-      'You can keep using the app while the update downloads. You can track progress and install it from the update section.',
+      'You can keep using the app while the update downloads.',
       name: 'appUpdatePromptDescription',
       desc: '',
       args: [],
@@ -419,6 +429,16 @@ class AppLocalizations {
     return Intl.message(
       'Core updated successfully',
       name: 'coreUpdateSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No core build is available for this platform.`
+  String get coreUpdateAssetNotFound {
+    return Intl.message(
+      'No core build is available for this platform.',
+      name: 'coreUpdateAssetNotFound',
       desc: '',
       args: [],
     );
@@ -1504,10 +1524,10 @@ class AppLocalizations {
     return Intl.message('Core', name: 'core', desc: '', args: []);
   }
 
-  /// `A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.`
+  /// `An open-source, ad-free proxy client built on Mihomo.`
   String get desc {
     return Intl.message(
-      'A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.',
+      'An open-source, ad-free proxy client built on Mihomo.',
       name: 'desc',
       desc: '',
       args: [],
@@ -1739,11 +1759,21 @@ class AppLocalizations {
     );
   }
 
-  /// `The current application is already the latest version`
+  /// `No updates available`
   String get checkUpdateError {
     return Intl.message(
-      'The current application is already the latest version',
+      'No updates available',
       name: 'checkUpdateError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn’t check for updates. Try again.`
+  String get appUpdateCheckFailed {
+    return Intl.message(
+      'Couldn’t check for updates. Try again.',
+      name: 'appUpdateCheckFailed',
       desc: '',
       args: [],
     );
@@ -1881,6 +1911,36 @@ class AppLocalizations {
       name: 'appUpdateVerificationFailed',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Download failed`
+  String get appUpdateDownloadError {
+    return Intl.message(
+      'Download failed',
+      name: 'appUpdateDownloadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Installation failed`
+  String get appUpdateInstallError {
+    return Intl.message(
+      'Installation failed',
+      name: 'appUpdateInstallError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{error}. Show details`
+  String appUpdateErrorDetails(Object error) {
+    return Intl.message(
+      '$error. Show details',
+      name: 'appUpdateErrorDetails',
+      desc: '',
+      args: [error],
     );
   }
 

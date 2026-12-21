@@ -20,56 +20,58 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'ja';
 
-  static String m0(count) => "${count}日前";
+  static String m0(error) => "${error}。詳細を表示";
 
-  static String m1(label) => "選択された${label}を削除してもよろしいですか？";
+  static String m1(count) => "${count}日前";
 
-  static String m2(name) => "プロファイル「${name}」を削除しますか？";
+  static String m2(label) => "選択された${label}を削除してもよろしいですか？";
 
-  static String m3(label) => "現在の${label}を削除してもよろしいですか？";
+  static String m3(name) => "プロファイル「${name}」を削除しますか？";
 
-  static String m4(label) => "${label}は空欄にできません";
+  static String m4(label) => "現在の${label}を削除してもよろしいですか？";
 
-  static String m5(label) => "現在の${label}は既に存在しています";
+  static String m5(label) => "${label}は空欄にできません";
 
-  static String m6(count) => "${count}時間前";
+  static String m6(label) => "現在の${label}は既に存在しています";
 
-  static String m7(group, current) => "「${group}」で「${current}」が自動選択されました。";
+  static String m7(count) => "${count}時間前";
 
-  static String m8(count) => "${count}分前";
+  static String m8(group, current) => "「${group}」で「${current}」が自動選択されました。";
 
-  static String m9(count) => "${count}か月前";
+  static String m9(count) => "${count}分前";
 
-  static String m10(label) => "現在${label}はありません";
+  static String m10(count) => "${count}か月前";
 
-  static String m11(label) => "${label}は数字でなければなりません";
+  static String m11(label) => "現在${label}はありません";
 
-  static String m12(label) => "${label} は 1024 から 49151 の間でなければなりません";
+  static String m12(label) => "${label}は数字でなければなりません";
 
-  static String m13(count) => "${count} 件";
+  static String m13(label) => "${label} は 1024 から 49151 の間でなければなりません";
 
-  static String m14(milliseconds) => "${milliseconds} ms";
+  static String m14(count) => "${count} 件";
 
-  static String m15(count) => "${count} 項目が選択されています";
+  static String m15(milliseconds) => "${milliseconds} ms";
 
-  static String m16(days) => "残り${days}日";
+  static String m16(count) => "${count} 項目が選択されています";
 
-  static String m17(days) => "サブスクリプションは${days}日後に期限切れになります";
+  static String m17(days) => "残り${days}日";
 
-  static String m18(date) => "通信量は${date}にリセット";
+  static String m18(days) => "サブスクリプションは${days}日後に期限切れになります";
 
-  static String m19(total) => "上限 ${total}";
+  static String m19(date) => "通信量は${date}にリセット";
 
-  static String m20(date) => "${date}まで";
+  static String m20(total) => "上限 ${total}";
 
-  static String m21(label) => "${label}はURLである必要があります";
+  static String m21(date) => "${date}まで";
 
-  static String m22(days, time) => "${days}日 ${time}";
+  static String m22(label) => "${label}はURLである必要があります";
 
-  static String m23(port) =>
+  static String m23(days, time) => "${days}日 ${time}";
+
+  static String m24(port) =>
       "ローカルポート ${port} を開けませんでした。別のアプリが使用していないか確認してください。";
 
-  static String m24(count) => "${count}年前";
+  static String m25(count) => "${count}年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -126,9 +128,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateAvailable": MessageLookupByLibrary.simpleMessage(
       "新しいバージョンがあります：",
     ),
+    "appUpdateCheckFailed": MessageLookupByLibrary.simpleMessage(
+      "更新を確認できませんでした。もう一度お試しください。",
+    ),
+    "appUpdateDownloadError": MessageLookupByLibrary.simpleMessage("ダウンロード失敗"),
     "appUpdateDownloadFailed": MessageLookupByLibrary.simpleMessage(
       "アップデートをダウンロードできませんでした。",
     ),
+    "appUpdateErrorDetails": m0,
+    "appUpdateInstallError": MessageLookupByLibrary.simpleMessage("インストール失敗"),
     "appUpdateInstallFailed": MessageLookupByLibrary.simpleMessage(
       "アップデートのインストーラーを開けませんでした。",
     ),
@@ -141,7 +149,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "appUpdateLater": MessageLookupByLibrary.simpleMessage("後で"),
     "appUpdateNewVersion": MessageLookupByLibrary.simpleMessage("新しいバージョン"),
     "appUpdatePromptDescription": MessageLookupByLibrary.simpleMessage(
-      "ダウンロード中もアプリを使用できます。進行状況の確認とインストールは更新セクションで行えます。",
+      "ダウンロード中もアプリを使用できます。",
     ),
     "appUpdatePromptDesktopDescription": MessageLookupByLibrary.simpleMessage(
       "ブラウザーで新しいバージョンのダウンロードを開きます。",
@@ -204,7 +212,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "changeServer": MessageLookupByLibrary.simpleMessage("サーバーを変更"),
     "checkError": MessageLookupByLibrary.simpleMessage("確認エラー"),
     "checkUpdate": MessageLookupByLibrary.simpleMessage("更新を確認"),
-    "checkUpdateError": MessageLookupByLibrary.simpleMessage("アプリは最新版です"),
+    "checkUpdateError": MessageLookupByLibrary.simpleMessage("更新はありません"),
     "checking": MessageLookupByLibrary.simpleMessage("確認中..."),
     "chooseGlobalLocation": MessageLookupByLibrary.simpleMessage(
       "グローバルモードの接続先を選択",
@@ -250,6 +258,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "サブスクリプションの互換性を確認できませんでした。もう一度お試しください。",
     ),
     "coreInfo": MessageLookupByLibrary.simpleMessage("コア情報"),
+    "coreUpdateAssetNotFound": MessageLookupByLibrary.simpleMessage(
+      "このプラットフォーム用のコアはありません。",
+    ),
     "country": MessageLookupByLibrary.simpleMessage("国"),
     "crashTest": MessageLookupByLibrary.simpleMessage("クラッシュテスト"),
     "crashlytics": MessageLookupByLibrary.simpleMessage("クラッシュレポート"),
@@ -267,7 +278,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dark": MessageLookupByLibrary.simpleMessage("ダーク"),
     "dashboard": MessageLookupByLibrary.simpleMessage("ダッシュボード"),
     "days": MessageLookupByLibrary.simpleMessage("日"),
-    "daysAgo": m0,
+    "daysAgo": m1,
     "defaultNameserver": MessageLookupByLibrary.simpleMessage("デフォルトネームサーバー"),
     "defaultNameserverDesc": MessageLookupByLibrary.simpleMessage(
       "DNSサーバーの解決用",
@@ -277,11 +288,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("遅延"),
     "delaySort": MessageLookupByLibrary.simpleMessage("遅延順"),
     "delete": MessageLookupByLibrary.simpleMessage("削除"),
-    "deleteMultipTip": m1,
-    "deleteProfileConfirmation": m2,
-    "deleteTip": m3,
+    "deleteMultipTip": m2,
+    "deleteProfileConfirmation": m3,
+    "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "ClashMetaベースのマルチプラットフォームプロキシクライアント。シンプルで使いやすく、オープンソースで広告なし。",
+      "Mihomo ベースのオープンソースのプロキシクライアントです。広告はありません。",
     ),
     "detectionTip": MessageLookupByLibrary.simpleMessage("サードパーティAPIに依存（参考値）"),
     "determiningIp": MessageLookupByLibrary.simpleMessage("IPを確認中..."),
@@ -312,7 +323,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "edit": MessageLookupByLibrary.simpleMessage("編集"),
     "editProfile": MessageLookupByLibrary.simpleMessage("プロファイルを編集"),
     "email": MessageLookupByLibrary.simpleMessage("メール"),
-    "emptyTip": m4,
+    "emptyTip": m5,
     "en": MessageLookupByLibrary.simpleMessage("英語"),
     "enableOverride": MessageLookupByLibrary.simpleMessage("上書きを有効化"),
     "enableVpn": MessageLookupByLibrary.simpleMessage("有効にする"),
@@ -321,7 +332,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "excludeDesc": MessageLookupByLibrary.simpleMessage(
       "アプリがバックグラウンド時に最近のタスクから非表示",
     ),
-    "existsTip": m5,
+    "existsTip": m6,
     "exit": MessageLookupByLibrary.simpleMessage("終了"),
     "expand": MessageLookupByLibrary.simpleMessage("標準"),
     "expandNavigationRail": MessageLookupByLibrary.simpleMessage("メニューを展開"),
@@ -385,7 +396,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "キーボードでアプリを制御",
     ),
     "hours": MessageLookupByLibrary.simpleMessage("時間"),
-    "hoursAgo": m6,
+    "hoursAgo": m7,
     "hwidDeviceLimitMessage": MessageLookupByLibrary.simpleMessage(
       "このサブスクリプションのデバイス数が上限に達しました。アカウントで未使用のデバイスを削除するか、サポートにお問い合わせください。",
     ),
@@ -424,7 +435,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "local": MessageLookupByLibrary.simpleMessage("ローカル"),
     "localBackupDesc": MessageLookupByLibrary.simpleMessage("ローカルにデータをバックアップ"),
     "localRecoveryDesc": MessageLookupByLibrary.simpleMessage("ファイルからデータを復元"),
-    "locationRemoved": m7,
+    "locationRemoved": m8,
     "locations": MessageLookupByLibrary.simpleMessage("ロケーション"),
     "locationsRemoved": MessageLookupByLibrary.simpleMessage(
       "一部のグループで新しい接続先が自動選択されました。",
@@ -456,12 +467,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "minimizeWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最小化"),
     "minutes": MessageLookupByLibrary.simpleMessage("分"),
-    "minutesAgo": m8,
+    "minutesAgo": m9,
     "mixedPort": MessageLookupByLibrary.simpleMessage("混合ポート"),
     "mode": MessageLookupByLibrary.simpleMessage("モード"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("モノクローム"),
     "months": MessageLookupByLibrary.simpleMessage("月"),
-    "monthsAgo": m9,
+    "monthsAgo": m10,
     "more": MessageLookupByLibrary.simpleMessage("詳細"),
     "name": MessageLookupByLibrary.simpleMessage("名前"),
     "nameSort": MessageLookupByLibrary.simpleMessage("名前順"),
@@ -509,8 +520,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロファイルがありません。追加してください",
     ),
     "nullScriptTip": MessageLookupByLibrary.simpleMessage("スクリプトはありません"),
-    "nullTip": m10,
-    "numberTip": m11,
+    "nullTip": m11,
+    "numberTip": m12,
     "oneColumn": MessageLookupByLibrary.simpleMessage("1列"),
     "oneline": MessageLookupByLibrary.simpleMessage("オンライン"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("アイコンのみ"),
@@ -572,7 +583,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("ポート"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("別のポートを入力してください"),
-    "portTip": m12,
+    "portTip": m13,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("DOHのHTTP/3を優先使用"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("キーボードを押してください"),
     "preview": MessageLookupByLibrary.simpleMessage("プレビュー"),
@@ -629,14 +640,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "profiles": MessageLookupByLibrary.simpleMessage("プロファイル一覧"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("プロファイルの並び替え"),
     "project": MessageLookupByLibrary.simpleMessage("プロジェクト"),
-    "providerEntries": m13,
+    "providerEntries": m14,
     "providers": MessageLookupByLibrary.simpleMessage("プロバイダー"),
     "proxies": MessageLookupByLibrary.simpleMessage("プロキシ"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("プロキシ設定"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループ"),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("TO"),
-    "proxyLatencyValue": m14,
+    "proxyLatencyValue": m15,
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("プロキシネームサーバー"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage(
       "プロキシノード解決用ドメイン",
@@ -725,7 +736,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("すべて選択"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("プロファイルを選択"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m15,
+    "selectedCountTitle": m16,
     "serverStatus": MessageLookupByLibrary.simpleMessage("サーバーの状態"),
     "serviceChannel": MessageLookupByLibrary.simpleMessage("チャンネル"),
     "serviceLinks": MessageLookupByLibrary.simpleMessage("リンク"),
@@ -754,12 +765,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
     "subRule": MessageLookupByLibrary.simpleMessage("サブルール"),
     "submit": MessageLookupByLibrary.simpleMessage("送信"),
-    "subscriptionDaysLeft": m16,
+    "subscriptionDaysLeft": m17,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("本日まで"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションが期限切れになりました",
     ),
-    "subscriptionExpiresInDays": m17,
+    "subscriptionExpiresInDays": m18,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションがまもなく期限切れ",
     ),
@@ -779,15 +790,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションのリンク",
     ),
-    "subscriptionRefillOn": m18,
+    "subscriptionRefillOn": m19,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "通信量は本日リセット",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "通信量は明日リセット",
     ),
-    "subscriptionTrafficLimit": m19,
-    "subscriptionUntil": m20,
+    "subscriptionTrafficLimit": m20,
+    "subscriptionUntil": m21,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有効期間"),
     "support": MessageLookupByLibrary.simpleMessage("サポート"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -852,9 +863,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateAllProviders": MessageLookupByLibrary.simpleMessage("すべてのプロバイダーを更新"),
     "updateChannel": MessageLookupByLibrary.simpleMessage("更新チャンネル"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
-      "テスト版にはプレリリースが含まれます。安定版に戻すと、ダウングレードせずに新しい安定版を待ちます。",
+      "新機能を早期に試せます。不具合が含まれる場合があります。",
     ),
     "updateChannelStable": MessageLookupByLibrary.simpleMessage("安定版"),
+    "updateChannelStableDescription": MessageLookupByLibrary.simpleMessage(
+      "安定版のみ受け取ります。切り替えても現在のバージョンは維持されます。",
+    ),
     "updateChannelTesting": MessageLookupByLibrary.simpleMessage("テスト版"),
     "updatingSubscription": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションを更新中",
@@ -862,13 +876,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("リンクからプロファイルを読み込む"),
-    "urlTip": m21,
+    "urlTip": m22,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("ビブラント"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
-    "vpnConnectionTimeWithDays": m22,
+    "vpnConnectionTimeWithDays": m23,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("VPN関連設定の変更"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",
@@ -877,7 +891,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "コアがプロファイルを読み込めませんでした。サブスクリプションを確認して再試行してください。",
     ),
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage("VPN を開始できません"),
-    "vpnStartPort": m23,
+    "vpnStartPort": m24,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "TUN アダプターを起動できませんでした。アプリの権限と TUN 設定を確認してください。",
     ),
@@ -895,7 +909,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("問い合わせる"),
     "years": MessageLookupByLibrary.simpleMessage("年"),
-    "yearsAgo": m24,
+    "yearsAgo": m25,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage(
       "アプリ内で zashboard を開く",
     ),
