@@ -5,54 +5,52 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/core.dart';
 import 'package:gektusclashx/providers/app.dart';
 import 'package:gektusclashx/state.dart';
-import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
+import 'package:gektusclashx/widgets/update_list.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
+import 'package:intl/intl.dart';
 
 class ProvidersView extends ConsumerStatefulWidget {
-  const ProvidersView({
-    super.key,
-  });
+  const ProvidersView({super.key, this.type = SheetType.page});
+
+  final SheetType type;
 
   @override
   ConsumerState<ProvidersView> createState() => _ProvidersViewState();
 }
 
 class _ProvidersViewState extends ConsumerState<ProvidersView> {
-  Future<void> _updateProviders() async {
-    final providers = ref.read(providersProvider);
-    final providersNotifier = ref.read(providersProvider.notifier);
-    final messages = [];
-    final updateProviders = providers.map<Future>(
-      (provider) async {
-        providersNotifier.setProvider(
-          provider.copyWith(isUpdating: true),
-        );
-        final message = await clashCore.updateExternalProvider(
-          providerName: provider.name,
-        );
-        if (message.isNotEmpty) {
-          messages.add("${provider.name}: $message \n");
+  Future<void> _updateProviders([ExternalProvider? only]) async {
+    final sources = ref.read(providersProvider).where((source) =>
+        source.vehicleType == 'HTTP' &&
+        !source.isUpdating &&
+        (only == null || source.name == only.name));
+    final controller = globalState.appController;
+    final messages = <String>[];
+    await Future.wait(sources.map((source) async {
+      controller.setProvider(source.copyWith(isUpdating: true));
+      ExternalProvider? updated;
+      try {
+        final message =
+            await clashCore.updateExternalProvider(providerName: source.name);
+        if (message.isNotEmpty) messages.add('${source.name}: $message');
+        updated = await clashCore.getExternalProvider(source.name);
+      } catch (error) {
+        messages.add('${source.name}: $error');
+      } finally {
+        // Keep the last snapshot usable when the core has no fresh metadata.
+        if (controller.context.mounted) {
+          controller.setProvider(updated ?? source);
         }
-        providersNotifier.setProvider(
-          await clashCore.getExternalProvider(provider.name),
-        );
-      },
-    );
-    final titleMedium = context.textTheme.titleMedium;
-    await Future.wait(updateProviders);
-    globalState.appController.updateGroupsDebounce();
-    if (messages.isNotEmpty) {
+      }
+    }));
+    if (!controller.context.mounted) return;
+    controller.updateGroupsDebounce();
+    if (mounted && messages.isNotEmpty) {
       await globalState.showMessage(
         title: appLocalizations.tip,
         message: TextSpan(
-          children: [
-            for (final message in messages)
-              TextSpan(
-                text: message,
-                style: titleMedium,
-              )
-          ],
-        ),
+            text: messages.join('\n'), style: context.textTheme.titleMedium),
       );
     }
   }
@@ -60,124 +58,65 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
   @override
   Widget build(BuildContext context) {
     final providers = ref.watch(providersProvider);
-    final proxyProviders = providers.where((item) => item.type == "Proxy").map(
-          (item) => ProviderItem(
-            provider: item,
-          ),
-        );
-    final ruleProviders = providers.where((item) => item.type == "Rule").map(
-          (item) => ProviderItem(
-            provider: item,
-          ),
-        );
-    final proxySection = generateSection(
-      title: appLocalizations.proxyProviders,
-      separated: false,
-      items: proxyProviders,
-    );
-    final ruleSection = generateSection(
-      title: appLocalizations.ruleProviders,
-      separated: false,
-      items: ruleProviders,
-    );
-    return CommonScaffold(
-      disableBackground: true,
-      actions: [
-        CommonHeaderIconButton(
-          tooltip: appLocalizations.updateAllProviders,
-          onPressed: providers.isEmpty || providers.any((e) => e.isUpdating)
-              ? null
-              : _updateProviders,
-          icon: const Icon(
-            Icons.sync_rounded,
-          ),
-        )
-      ],
-      body: generateListView([
-        ...proxySection,
-        ...ruleSection,
-      ]),
+    final sections = <Widget>[];
+    for (final (kind, label) in [
+      ('Proxy', appLocalizations.proxyProviders),
+      ('Rule', appLocalizations.ruleProviders),
+    ]) {
+      final items = providers.where((item) => item.type == kind);
+      if (items.isEmpty) continue;
+      sections.add(SettingsSection(
+        title: label,
+        child: SettingsGroup(children: [
+          for (final item in items)
+            ProviderItem(
+              provider: item,
+              onUpdate: item.vehicleType == 'HTTP'
+                  ? () => _updateProviders(item)
+                  : null,
+            ),
+        ]),
+      ));
+    }
+    return AdaptiveSheetScaffold(
+      type: widget.type,
       title: appLocalizations.providers,
+      body: sections.isEmpty
+          ? Center(child: Text(appLocalizations.noData))
+          : UpdateList(
+              sections: sections,
+              label: appLocalizations.updateAllProviders,
+              onUpdateAll: providers.any((p) => p.vehicleType == 'HTTP') &&
+                      !providers.any((e) => e.isUpdating)
+                  ? _updateProviders
+                  : null,
+            ),
     );
   }
 }
 
 class ProviderItem extends StatelessWidget {
-  const ProviderItem({
-    super.key,
-    required this.provider,
-  });
+  const ProviderItem({super.key, required this.provider, this.onUpdate});
+
   final ExternalProvider provider;
-
-  Future<void> _handleUpdateProvider() async {
-    final appController = globalState.appController;
-    if (provider.vehicleType != "HTTP") return;
-    await globalState.safeRun(
-      () async {
-        appController.setProvider(
-          provider.copyWith(
-            isUpdating: true,
-          ),
-        );
-        final message = await clashCore.updateExternalProvider(
-          providerName: provider.name,
-        );
-        if (message.isNotEmpty) throw message;
-      },
-      silence: false,
-    );
-    appController.setProvider(
-      await clashCore.getExternalProvider(provider.name),
-    );
-    globalState.appController.updateGroupsDebounce();
-  }
-
-  String _buildProviderDesc() {
-    final baseInfo = provider.updateAt.lastUpdateTimeDesc;
-    final count = provider.count;
-    return switch (count == 0) {
-      true => baseInfo,
-      false => "$baseInfo  ·  $count${appLocalizations.entries}",
-    };
-  }
+  final VoidCallback? onUpdate;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final sync = '${appLocalizations.sync} · ${provider.name}';
-    const icon = Icon(Icons.sync_rounded);
-    return Card.filled(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      color: colors.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        title: EmojiText(provider.name,
-            style: context.textTheme.titleMedium
-                ?.copyWith(color: colors.onSurface)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_buildProviderDesc()),
-            if (provider.subscriptionInfo != null) ...[
-              const SizedBox(height: 4),
-              SubscriptionInfoView(subscriptionInfo: provider.subscriptionInfo),
-            ],
-          ],
-        ),
-        trailing: provider.isUpdating
-            ? SizedBox.square(
-                dimension: 48,
-                child: Center(
-                    child: ExpressiveLoadingIndicator(
-                        color: colors.primary,
-                        semanticsLabel: sync,
-                        placeholder: icon)))
-            : provider.vehicleType == 'HTTP'
-                ? IconButton.filledTonal(
-                    tooltip: sync, onPressed: _handleUpdateProvider, icon: icon)
-                : null,
-      ),
+    final count = provider.count;
+    final locale = Localizations.localeOf(context).toString();
+    return UpdateItem(
+      name: provider.name,
+      updated: provider.updateAt,
+      badge:
+          count > 0 ? NumberFormat.decimalPattern(locale).format(count) : null,
+      badgeDescription:
+          count > 0 ? appLocalizations.providerEntries(count) : null,
+      busy: provider.isUpdating,
+      onUpdate: onUpdate,
+      details: provider.subscriptionInfo == null
+          ? null
+          : SubscriptionInfoView(subscriptionInfo: provider.subscriptionInfo),
     );
   }
 }
