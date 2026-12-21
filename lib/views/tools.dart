@@ -136,7 +136,9 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
         _SettingsSection(
           title: appLocale.system,
           children: [
-            const _RuntimeConfigItem(),
+            if (ref.watch(currentProfileProvider
+                .select((profile) => profile?.showRuntimeConfig ?? false)))
+              const _RuntimeConfigItem(),
             for (final item in systemNavigationItems)
               _buildNavigationMenuItem(item),
             const _CoreStatusItem(),
@@ -443,11 +445,11 @@ class _SettingItem extends StatelessWidget {
   }
 }
 
-class _RuntimeConfigItem extends StatelessWidget {
+class _RuntimeConfigItem extends ConsumerWidget {
   const _RuntimeConfigItem();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocale = AppLocalizations.of(context);
     return ListItem(
       leading: const _SettingsLeading(
@@ -456,7 +458,7 @@ class _RuntimeConfigItem extends StatelessWidget {
       title: Text(appLocale.runtimeConfig),
       trailing: const _SettingsChevron(),
       onTap: () {
-        final config = globalState.lastRuntimeConfig;
+        final config = ref.read(visibleRuntimeConfigProvider);
         if (config == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(appLocale.runtimeConfigNotAvailable)),
@@ -464,41 +466,49 @@ class _RuntimeConfigItem extends StatelessWidget {
           return;
         }
 
-        final buffer = StringBuffer();
-        yamlDump(buffer, config, 0);
-
         unawaited(
-          showExtend(
-            context,
-            builder: (_, type) => _RuntimeConfigSheet(
-              type: type,
-              text: buffer.toString(),
-            ),
-          ),
-        );
+            BaseNavigator.push<void>(context, const _RuntimeConfigPage()));
       },
     );
   }
 }
 
-class _RuntimeConfigSheet extends ConsumerStatefulWidget {
-  const _RuntimeConfigSheet({required this.type, required this.text});
-  final SheetType type;
-  final String text;
+class _RuntimeConfigPage extends ConsumerWidget {
+  const _RuntimeConfigPage();
 
   @override
-  ConsumerState<_RuntimeConfigSheet> createState() =>
-      _RuntimeConfigSheetState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(visibleRuntimeConfigProvider);
+    if (config == null) {
+      return CommonScaffold(
+        disableBackground: true,
+        title: appLocalizations.runtimeConfig,
+        body: Center(child: Text(appLocalizations.runtimeConfigNotAvailable)),
+      );
+    }
+    return _RuntimeConfigViewer(key: ObjectKey(config), config: config);
+  }
 }
 
-class _RuntimeConfigSheetState extends ConsumerState<_RuntimeConfigSheet> {
+class _RuntimeConfigViewer extends ConsumerStatefulWidget {
+  const _RuntimeConfigViewer({super.key, required this.config});
+  final Map<String, dynamic> config;
+
+  @override
+  ConsumerState<_RuntimeConfigViewer> createState() =>
+      _RuntimeConfigViewerState();
+}
+
+class _RuntimeConfigViewerState extends ConsumerState<_RuntimeConfigViewer> {
   late final CodeLineEditingController _controller;
   late final CodeFindController _findController;
 
   @override
   void initState() {
     super.initState();
-    _controller = CodeLineEditingController.fromText(widget.text);
+    final buffer = StringBuffer();
+    yamlDump(buffer, widget.config, 0);
+    _controller = CodeLineEditingController.fromText(buffer.toString());
     _findController = CodeFindController(_controller);
   }
 
@@ -513,11 +523,12 @@ class _RuntimeConfigSheetState extends ConsumerState<_RuntimeConfigSheet> {
   Widget build(BuildContext context) {
     final isMobileView = ref.watch(isMobileViewProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AdaptiveSheetScaffold(
-      type: widget.type,
+    return CommonScaffold(
+      disableBackground: true,
       title: AppLocalizations.of(context).runtimeConfig,
       actions: [
         IconButton(
+          tooltip: appLocalizations.search,
           onPressed: _findController.findMode,
           icon: const Icon(Icons.search),
         ),
@@ -553,7 +564,9 @@ class _RuntimeConfigSheetState extends ConsumerState<_RuntimeConfigSheet> {
           ],
         ),
         style: CodeEditorStyle(
-          fontSize: context.textTheme.bodyLarge?.fontSize?.ap,
+          fontSize: MediaQuery.textScalerOf(context).scale(
+            context.textTheme.bodyLarge?.fontSize ?? 16,
+          ),
           fontFamily: FontFamily.jetBrainsMono.value,
           codeTheme: CodeHighlightTheme(
             languages: {'yaml': CodeHighlightThemeMode(mode: langYaml)},
