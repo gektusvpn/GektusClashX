@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:gektusclashx/common/constant.dart';
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/common/constant.dart';
 
 @immutable
 class BarChartData {
@@ -40,15 +41,27 @@ class _BarChartState extends State<BarChart>
     _animationController = AnimationController(
       vsync: this,
       duration: widget.duration,
-    )..forward(from: 0);
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _animationController.value = 1;
   }
 
   @override
   void didUpdateWidget(BarChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _animationController.duration = widget.duration;
     if (oldWidget.data != widget.data) {
       _oldData = oldWidget.data;
-      _animationController.forward(from: 0);
+      if (widget.duration == Duration.zero ||
+          MediaQuery.disableAnimationsOf(context)) {
+        _animationController.value = 1;
+      } else {
+        unawaited(_animationController.forward(from: 0));
+      }
     }
   }
 

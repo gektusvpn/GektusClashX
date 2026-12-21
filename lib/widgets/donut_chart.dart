@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
-import 'package:gektusclashx/common/common.dart';
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/common/common.dart';
 
 @immutable
 class DonutChartData {
@@ -58,11 +59,23 @@ class _DonutChartState extends State<DonutChart>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _animationController.value = 1;
+  }
+
+  @override
   void didUpdateWidget(DonutChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _animationController.duration = widget.duration;
     if (oldWidget.data != widget.data) {
       _oldData = oldWidget.data;
-      _animationController.forward(from: 0);
+      if (widget.duration == Duration.zero ||
+          MediaQuery.disableAnimationsOf(context)) {
+        _animationController.value = 1;
+      } else {
+        unawaited(_animationController.forward(from: 0));
+      }
     }
   }
 

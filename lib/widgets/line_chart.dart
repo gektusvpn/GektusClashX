@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui';
-import 'package:gektusclashx/common/color.dart';
+
 import 'package:flutter/material.dart';
+import 'package:gektusclashx/common/color.dart';
 
 class Point {
   const Point(this.x, this.y);
@@ -43,12 +45,24 @@ class _LineChartState extends State<LineChart>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _controller.value = 1;
+  }
+
+  @override
   void didUpdateWidget(LineChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
     if (widget.points != points) {
       prevPoints = points;
       points = widget.points;
-      _controller.forward(from: 0);
+      if (widget.duration == Duration.zero ||
+          MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        unawaited(_controller.forward(from: 0));
+      }
     }
   }
 
@@ -59,23 +73,18 @@ class _LineChartState extends State<LineChart>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-      builder: (_, container) => AnimatedBuilder(
-            animation: _controller.view,
-            builder: (_, __) => CustomPaint(
-              painter: LineChartPainter(
-                prevPoints: prevPoints,
-                points: points,
-                progress: _controller.value,
-                gradient: widget.gradient,
-                color: widget.color,
-              ),
-              child: SizedBox(
-                height: container.maxHeight,
-                width: container.maxWidth,
-              ),
-            ),
-          ));
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(
+          painter: LineChartPainter(
+            prevPoints: prevPoints,
+            points: points,
+            progress: _controller.view,
+            gradient: widget.gradient,
+            color: widget.color,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      );
 }
 
 class LineChartPainter extends CustomPainter {
@@ -85,12 +94,16 @@ class LineChartPainter extends CustomPainter {
     required this.progress,
     required this.color,
     required this.gradient,
-  });
+  }) : super(repaint: progress);
   final List<Point> prevPoints;
   final List<Point> points;
-  final double progress;
+  final Animation<double> progress;
   final Color color;
   final bool gradient;
+
+  // Normalization depends on the samples, not the animation frame.
+  late final _previous = getRenderPoints(prevPoints);
+  late final _current = getRenderPoints(points);
 
   List<Point> getRenderPoints(List<Point> points) {
     if (points.isEmpty) return [];
@@ -115,20 +128,12 @@ class LineChartPainter extends CustomPainter {
     }).toList();
   }
 
-  List<Point> getInterpolatePoints(
-    List<Point> prevPoints,
-    List<Point> points,
-    double t,
-  ) {
-    final renderPrevPoints = getRenderPoints(prevPoints);
-    final renderPoints = getRenderPoints(points);
-
-    return List.generate(renderPoints.length, (i) {
-      if (i > renderPrevPoints.length - 1) {
-        return renderPoints[i];
-      }
-      final x = lerpDouble(renderPrevPoints[i].x, renderPoints[i].x, t)!;
-      final y = lerpDouble(renderPrevPoints[i].y, renderPoints[i].y, t)!;
+  List<Point> getInterpolatePoints(double t) {
+    if (t == 1 || identical(prevPoints, points)) return _current;
+    return List.generate(_current.length, (i) {
+      if (i >= _previous.length) return _current[i];
+      final x = lerpDouble(_previous[i].x, _current[i].x, t)!;
+      final y = lerpDouble(_previous[i].y, _current[i].y, t)!;
       return Point(x, y);
     });
   }
@@ -155,30 +160,18 @@ class LineChartPainter extends CustomPainter {
     return path;
   }
 
-  Path getAnimatedPath(Size size) {
-    final interpolatedPoints =
-        getInterpolatePoints(prevPoints, points, progress);
-    final path = getPath(interpolatedPoints, size);
-
-    final metric = path.computeMetrics().first;
-    final length = metric.length;
-    return metric.extractPath(
-      0,
-      length,
-    );
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
+    if (points.isEmpty || size.isEmpty) return;
     const strokeWidth = 2.0;
     final chartSize = Size(size.width, size.height * 0.7);
-    final path = getAnimatedPath(chartSize);
+    final path = getPath(getInterpolatePoints(progress.value), chartSize);
 
     if (gradient) {
-      final fillPath = Path.from(path);
-      fillPath.lineTo(size.width, size.height + strokeWidth * 2);
-      fillPath.lineTo(0, size.height + strokeWidth * 2);
-      fillPath.close();
+      final fillPath = Path.from(path)
+        ..lineTo(size.width, size.height + strokeWidth * 2)
+        ..lineTo(0, size.height + strokeWidth * 2)
+        ..close();
 
       final gradient = LinearGradient(
         begin: Alignment.topCenter,
