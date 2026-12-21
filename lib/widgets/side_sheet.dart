@@ -84,15 +84,12 @@ class _SideSheetState extends State<SideSheet> {
     final surfaceTintColor = colorScheme.surfaceTint;
     final shadowColor = widget.shadowColor ?? Colors.transparent;
     final elevation = widget.elevation ?? 0;
-    final shape = widget.shape ??
-        RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(0),
-        );
+    final shape = widget.shape ?? const RoundedRectangleBorder();
 
     final constraints = widget.constraints ??
         const BoxConstraints(maxWidth: 320, minWidth: 320);
 
-    final clipBehavior = widget.clipBehavior ?? Clip.none;
+    final clipBehavior = widget.clipBehavior ?? Clip.antiAlias;
 
     final Widget sideSheet = Material(
       key: _childKey,

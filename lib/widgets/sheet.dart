@@ -66,6 +66,9 @@ Future<T?> showSheet<T>({
   return switch (isMobile) {
     true => showModalBottomSheet<T>(
         context: context,
+        sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         isScrollControlled: props.isScrollControlled,
         builder: (_) {
           final child =
@@ -224,13 +227,7 @@ class _AdaptiveSheetScaffoldState extends ConsumerState<AdaptiveSheetScaffold> {
         : colorScheme.surface;
     final appBar = AppBar(
       forceMaterialTransparency: bottomSheet ? true : false,
-      automaticallyImplyLeading: isAndroidTV
-          ? false
-          : bottomSheet
-              ? false
-              : widget.actions.isEmpty && sideSheet
-                  ? false
-                  : true,
+      automaticallyImplyLeading: !isAndroidTV && widget.type == SheetType.page,
       centerTitle: bottomSheet,
       backgroundColor: backgroundColor,
       title: Text(
@@ -240,9 +237,8 @@ class _AdaptiveSheetScaffoldState extends ConsumerState<AdaptiveSheetScaffold> {
         ),
       ),
       actions: genActions([
-        if (!isAndroidTV && widget.actions.isEmpty && sideSheet)
-          const CloseButton(),
         ...widget.actions,
+        if (!isAndroidTV && sideSheet) const CloseButton(),
       ]),
     );
     if (bottomSheet) {
@@ -281,11 +277,13 @@ class _AdaptiveSheetScaffoldState extends ConsumerState<AdaptiveSheetScaffold> {
         ),
       );
     }
-    return CommonScaffold(
+    final scaffold = CommonScaffold(
       appBar: appBar,
       backgroundColor: backgroundColor,
       body: widget.body,
       disableBackground: widget.disableBackground,
     );
+    // The underlying route stays mounted while a modal sheet is open.
+    return sideSheet ? ScaffoldMessenger(child: scaffold) : scaffold;
   }
 }

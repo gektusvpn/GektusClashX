@@ -366,7 +366,7 @@ class GlobalState {
     required Widget child,
     bool dismissible = true,
   }) async {
-    final isTV = await system.isAndroidTV;
+    final isTV = Platform.isAndroid && await system.isAndroidTV;
     return showModal<T>(
       context: navigatorKey.currentState!.context,
       configuration: FadeScaleTransitionConfiguration(
