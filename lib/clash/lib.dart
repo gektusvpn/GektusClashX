@@ -415,6 +415,20 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     }
   }
 
+  Future<bool> saveRoutingMode(
+      String profile, String snapshotKey, String mode) async {
+    try {
+      return await _channel.invokeMethod<bool>('saveRoutingMode', {
+            'profile': profile,
+            'snapshot-key': snapshotKey,
+            'mode': mode,
+          }).timeout(const Duration(seconds: 5)) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> saveProxySelection({
     required String profile,
     required String snapshotKey,

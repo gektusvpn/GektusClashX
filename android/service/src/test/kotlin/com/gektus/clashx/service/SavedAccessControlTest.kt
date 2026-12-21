@@ -90,6 +90,19 @@ class SavedAccessControlTest {
         assertEquals(true, legacy.withProxySelection("p", "op", "group", "")!!.matchesOperation("op", "p"))
     }
 
+    @Test
+    fun routingModeOnlyChangesTheMatchingSnapshot() {
+        val original = QuickStartParams("init",
+            """{"profile-id":"p","snapshot-key":"v1","selected-map":{"GLOBAL":"B"},"config":{"mode":"rule"}}""", "{}")
+        assertEquals(null, original.withRoutingMode("p", "old", "global"))
+        assertEquals(null, original.withRoutingMode("other", "v1", "global"))
+        assertEquals(null, original.withRoutingMode("p", "v1", "unknown"))
+        val updated = original.withRoutingMode("p", "v1", "global")!!
+        val fields = JsonParser.parseString(updated.setup).asJsonObject
+        assertEquals("global", fields.getAsJsonObject("config").get("mode").asString)
+        assertEquals("B", fields.getAsJsonObject("selected-map").get("GLOBAL").asString)
+    }
+
     private fun accessControl(params: QuickStartParams) = JsonParser.parseString(params.state)
         .asJsonObject.getAsJsonObject("vpn-props").getAsJsonObject("accessControl")
 }

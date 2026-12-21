@@ -42,11 +42,25 @@ object SavedParams {
                 params.get("profile-id")?.asString == profileId
         }.getOrDefault(false)
 
-        fun withProxySelection(profileId: String, key: String, group: String, selected: String): QuickStartParams? {
-            if (profileId.isEmpty() || key.isEmpty() || group.isEmpty()) return null
+        private fun matchingSetup(profileId: String, key: String): JsonObject? {
+            if (profileId.isEmpty() || key.isEmpty()) return null
             val params = JsonParser.parseString(setup).asJsonObject
             val currentKey = params.get("snapshot-key") ?: params.get("operation-id")
             if (params.get("profile-id")?.asString != profileId || currentKey?.asString != key) return null
+            return params
+        }
+
+        fun withRoutingMode(profileId: String, key: String, mode: String): QuickStartParams? {
+            if (mode !in setOf("global", "rule", "direct")) return null
+            val params = matchingSetup(profileId, key) ?: return null
+            val config = params.getAsJsonObject("config") ?: return null
+            config.addProperty("mode", mode)
+            return copy(setup = params.toString())
+        }
+
+        fun withProxySelection(profileId: String, key: String, group: String, selected: String): QuickStartParams? {
+            if (group.isEmpty()) return null
+            val params = matchingSetup(profileId, key) ?: return null
             val picks = params.get("selected-map")?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject().also {
                 params.add("selected-map", it)
             }
@@ -119,12 +133,18 @@ object SavedParams {
     }
 
     fun saveProxySelection(profileId: String, key: String, group: String, selected: String): Boolean =
+        updateSnapshot { it.withProxySelection(profileId, key, group, selected) }
+
+    fun saveRoutingMode(profileId: String, key: String, mode: String): Boolean =
+        updateSnapshot { it.withRoutingMode(profileId, key, mode) }
+
+    private fun updateSnapshot(update: (QuickStartParams) -> QuickStartParams?): Boolean =
         runCatching {
             var saved = false
             withParamsWriteLock {
                 val json = JSONObject(paramsFile.readText())
                 val current = QuickStartParams(json.getString("init"), json.getString("setup"), json.getString("state"))
-                current.withProxySelection(profileId, key, group, selected)?.let {
+                update(current)?.let {
                     saveQuickStartParams(it)
                     saved = true
                 }
