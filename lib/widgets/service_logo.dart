@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -14,11 +15,13 @@ class ServiceLogoImage extends StatefulWidget {
     required this.url,
     this.fit = BoxFit.cover,
     this.fallback,
+    this.cache,
   });
 
   final String? url;
   final BoxFit fit;
   final Widget? fallback;
+  final ServiceLogoCache? cache;
 
   @override
   State<ServiceLogoImage> createState() => _ServiceLogoImageState();
@@ -37,13 +40,14 @@ class _ServiceLogoImageState extends State<ServiceLogoImage> {
   @override
   void didUpdateWidget(covariant ServiceLogoImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) _load();
+    if (oldWidget.url != widget.url || oldWidget.cache != widget.cache) _load();
   }
 
   void _load() {
     final url = widget.url;
-    _initialBytes = url == null ? null : serviceLogoCache.get(url);
-    _loadFuture = url == null ? null : serviceLogoCache.load(url);
+    final cache = widget.cache ?? serviceLogoCache;
+    _initialBytes = url == null ? null : cache.get(url);
+    _loadFuture = url == null ? null : cache.load(url);
   }
 
   @override
@@ -59,7 +63,7 @@ class _ServiceLogoImageState extends State<ServiceLogoImage> {
     return FutureBuilder<Uint8List?>(
       future: _loadFuture,
       initialData: _initialBytes,
-      builder: (_, snapshot) {
+      builder: (context, snapshot) {
         final bytes = snapshot.data ?? _initialBytes;
         if (bytes == null) {
           return snapshot.connectionState == ConnectionState.done
@@ -75,13 +79,36 @@ class _ServiceLogoImageState extends State<ServiceLogoImage> {
             errorBuilder: (_, __, ___) => fallback,
           );
         }
-        return Image.memory(
-          bytes,
+        return Image(
+          image: MediaQuery.disableAnimationsOf(context)
+              ? _FirstFrameImage(bytes)
+              : MemoryImage(bytes),
           fit: widget.fit,
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => fallback,
         );
       },
     );
+  }
+}
+
+// MemoryImage includes the runtime type in its cache key, so a running
+// animation can never supply a later frame to a reduced-motion listener.
+class _FirstFrameImage extends MemoryImage {
+  const _FirstFrameImage(super.bytes);
+
+  @override
+  ImageStreamCompleter loadImage(
+          MemoryImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(_firstFrame(decode));
+
+  Future<ImageInfo> _firstFrame(ImageDecoderCallback decode) async {
+    final codec = await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    try {
+      final frame = await codec.getNextFrame();
+      return ImageInfo(image: frame.image, scale: scale);
+    } finally {
+      codec.dispose();
+    }
   }
 }
