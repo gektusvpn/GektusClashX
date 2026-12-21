@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature, PointerDeviceKind;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -20,20 +19,24 @@ class ProxyCard extends ConsumerStatefulWidget {
   const ProxyCard({
     super.key,
     required this.groupName,
+    this.compactTitle,
     required this.testUrl,
     required this.proxy,
     required this.groupType,
     required this.type,
     this.isAndroidTV = false,
+    this.enableSwipe = true,
     this.testDelay = proxyDelayTest,
   });
 
   final String groupName;
+  final String? compactTitle;
   final Proxy proxy;
   final GroupType groupType;
   final ProxyCardType type;
   final String? testUrl;
   final bool isAndroidTV;
+  final bool enableSwipe;
   final Future<void> Function(Proxy proxy, String? testUrl) testDelay;
 
   @override
@@ -87,7 +90,7 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
       unawaited(globalState.appController.changeProxy(widget.groupName, next));
       return;
     }
-    globalState.showNotifier(appLocalizations.notSelectedTip);
+    _openActions();
   }
 
   CommonPopupMenu _actions(bool enabled) => CommonPopupMenu(
@@ -175,11 +178,23 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
         menuChildren: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: EmojiText(widget.proxy.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.labelMedium
-                    ?.copyWith(color: context.colorScheme.onTertiaryContainer)),
+            child: Consumer(builder: (context, ref, _) {
+              final desc = ref.watch(getProxyDescProvider(widget.proxy));
+              final color = context.colorScheme.onTertiaryContainer;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EmojiText(widget.proxy.name,
+                      style:
+                          context.textTheme.titleSmall?.copyWith(color: color)),
+                  if (desc.isNotEmpty && desc != widget.proxy.name)
+                    EmojiText(desc,
+                        style: context.textTheme.bodySmall
+                            ?.copyWith(color: color)),
+                ],
+              );
+            }),
           ),
           ...actions.buildItems(context, showFocusHighlight: _keyboardMenu),
         ],
@@ -190,12 +205,14 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
                 _openActions,
           },
           child: GestureDetector(
+            excludeFromSemantics: true,
             onSecondaryTapUp: (details) => _openActions(details.globalPosition),
             child: GestureDetector(
+              excludeFromSemantics: true,
               supportedDevices: _proxyTouchDevices,
               onLongPressStart: (details) =>
                   _openActions(details.globalPosition),
-              child: !widget.isAndroidTV && isMobileView
+              child: widget.enableSwipe && !widget.isAndroidTV && isMobileView
                   ? _ProxyLatencySwipe(
                       onTest: canTest ? _test : null,
                       child: card,
@@ -214,53 +231,13 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
     required bool showComputedMark,
     required bool showTVMark,
   }) {
-    final singleLine = widget.type == ProxyCardType.oneline;
-    final titleLines = singleLine || widget.type == ProxyCardType.min ? 1 : 2;
-    final descriptionLines = widget.type == ProxyCardType.expand ? 2 : 1;
-    final titleEnd = showComputedMark ? 32.0 : (showTVMark ? 24.0 : 0.0);
     final strings = appLocalizations;
-    final latency = _isTesting || delay == null || delay == 0
-        ? null
-        : delay < 0
-            ? strings.proxyLatencyTimeoutShort
-            : strings.proxyLatencyValue(delay);
-
-    final title = SizedBox(
-      height: _measure.bodyMediumHeight * titleLines,
-      child: EmojiText(
-        widget.proxy.name,
-        maxLines: titleLines,
-        overflow: TextOverflow.ellipsis,
-        style: context.textTheme.bodyMedium,
-      ),
-    );
-    final summary = singleLine
-        ? title
-        : SizedBox(
-            height: _measure.bodySmallHeight * descriptionLines,
-            child: _ProxyDesc(
-              proxy: widget.proxy,
-              maxLines: descriptionLines,
-            ),
-          );
-    final withLatency = latency != null
-        ? Text(
-            latency,
-            semanticsLabel: delay! < 0 ? strings.proxyLatencyTimeout : null,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.textTheme.labelSmall?.copyWith(
-              color: context.colorScheme.proxyDelayColor(delay),
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          )
-        : null;
-
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Semantics(
+      child: MergeSemantics(
+          child: Semantics(
         selected: isSelected,
+        onLongPress: _openActions,
         customSemanticsActions: canTest
             ? {CustomSemanticsAction(label: strings.testProxyLatency): _test}
             : null,
@@ -270,93 +247,27 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
           borderRadius: BorderRadius.circular(12),
           child: CommonCard(
             onPressed: _changeProxy,
+            expressiveSelection: true,
             mouseCursor: SystemMouseCursors.click,
             isSelected: isSelected,
             menuOpen: _menuWidth != null,
             isPending: ref.watch(pendingProxyProvider(widget.groupName)
                 .select((name) => name == widget.proxy.name)),
-            child: Stack(
-              alignment: AlignmentDirectional.centerStart,
-              children: [
-                Container(
-                  alignment: AlignmentDirectional.centerStart,
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                    12,
-                    8,
-                    singleLine ? 12 + titleEnd : 12,
-                    8,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!singleLine) ...[
-                        Padding(
-                          padding: EdgeInsetsDirectional.only(end: titleEnd),
-                          child: title,
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (withLatency != null)
-                        LayoutBuilder(
-                          builder: (_, constraints) => Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(child: summary),
-                              const SizedBox(width: 8),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: constraints.maxWidth * 0.6,
-                                ),
-                                child: withLatency,
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            end: _isTesting
-                                ? ExpressiveLoadingIndicator.size + 8
-                                : 0,
-                          ),
-                          child: summary,
-                        ),
-                    ],
-                  ),
-                ),
-                if (showTVMark)
-                  PositionedDirectional(
-                    top: 10,
-                    end: 12,
-                    child: Icon(Icons.check_circle_rounded,
-                        size: 18, color: context.colorScheme.primary),
-                  ),
-                if (showComputedMark)
-                  PositionedDirectional(
-                    top: 0,
-                    end: 4,
-                    child: _ProxyComputedMark(cardType: widget.type),
-                  ),
-                if (_isTesting)
-                  PositionedDirectional(
-                    bottom: singleLine ? null : 6,
-                    end: singleLine ? 12 + titleEnd : 12,
-                    child: IgnorePointer(
-                      child: ExpressiveLoadingIndicator(
-                        color: isSelected
-                            ? context.colorScheme.onSecondaryContainer
-                            : context.colorScheme.onSurface,
-                        semanticsLabel: strings.testingProxyLatency,
-                        placeholder: const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-              ],
+            child: ProxyCardContent(
+              compactTitle: widget.compactTitle,
+              type: widget.type,
+              name: widget.proxy.name,
+              description: ref.watch(getProxyDescProvider(widget.proxy)),
+              measure: _measure,
+              delay: delay,
+              isSelected: isSelected,
+              showTVMark: showTVMark,
+              showComputedMark: showComputedMark,
+              testing: _isTesting,
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -494,24 +405,231 @@ class _StartToEndDrag extends HorizontalDragGestureRecognizer {
           pointerDeviceKind, deviceTouchSlop);
 }
 
-class _ProxyDesc extends ConsumerWidget {
-  const _ProxyDesc({required this.proxy, required this.maxLines});
+class ProxyCardContent extends StatelessWidget {
+  const ProxyCardContent({
+    super.key,
+    this.compactTitle,
+    required this.type,
+    required this.name,
+    required this.description,
+    required this.delay,
+    required this.measure,
+    this.isSelected = false,
+    this.showTVMark = false,
+    this.showComputedMark = false,
+    this.testing = false,
+  });
+  final ProxyCardType type;
+  final String name;
+  final String? compactTitle;
+  final String description;
+  final int? delay;
+  final Measure measure;
+  final bool isSelected, showTVMark, showComputedMark, testing;
 
-  final Proxy proxy;
-  final int maxLines;
+  // Keep the distinguishing suffix of names like "Germany | Backup".
+  // Only compact cards need this. The menu and screen reader keep the full name.
+  Widget _title(BuildContext context, int lines) {
+    final style = context.textTheme.bodyMedium?.copyWith(
+        color: isSelected
+            ? context.colorScheme.onSecondaryContainer
+            : context.colorScheme.onSurface);
+    final title = EmojiText(name,
+        maxLines: lines, overflow: TextOverflow.ellipsis, style: style);
+    final separator = name.lastIndexOf('|');
+    if (lines != 1 || separator <= 0 || separator == name.length - 1) {
+      return title;
+    }
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+          text: TextSpan(children: emojiTextSpans(name, style: style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout();
+      final fits = painter.width <= constraints.maxWidth;
+      painter.dispose();
+      if (fits) return title;
+      final suffix = name.substring(separator + 1).trimLeft();
+      final shortTitle = compactTitle;
+      if (shortTitle != null &&
+          constraints.maxWidth < MediaQuery.textScalerOf(context).scale(140)) {
+        return Semantics(
+          label: name,
+          excludeSemantics: true,
+          child: EmojiText(shortTitle,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+        );
+      }
+      return Semantics(
+          label: name,
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                  child: EmojiText(name.substring(0, separator).trimRight(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style)),
+              ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxWidth: constraints.maxWidth * 0.65),
+                  child: EmojiText(' | $suffix',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style)),
+            ],
+          ));
+    });
+  }
+
+  Widget _description(BuildContext context, int maxLines) => EmojiText(
+        description,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: context.textTheme.bodySmall?.copyWith(
+          color: isSelected
+              ? context.colorScheme.onSecondaryContainer
+              : context.colorScheme.onSurfaceVariant,
+        ),
+      );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final desc = ref.watch(
-      getProxyDescProvider(proxy),
+  Widget build(BuildContext context) {
+    final delay = this.delay;
+    final singleLine = type == ProxyCardType.oneline;
+    final titleLines = singleLine || type == ProxyCardType.min ? 1 : 2;
+    final flexibleLines = type == ProxyCardType.shrink;
+    final descriptionLines = type == ProxyCardType.min ? 1 : 2;
+    final titleEnd = showComputedMark ? 32.0 : (showTVMark ? 24.0 : 0.0);
+    final strings = appLocalizations;
+    final latency = testing || delay == null
+        ? null
+        : delay < 0
+            ? strings.proxyLatencyTimeoutShort
+            : delay == 0
+                ? '…'
+                : strings.proxyLatencyValue(delay);
+
+    final title = SizedBox(
+      height: flexibleLines ? null : measure.bodyMediumHeight * titleLines,
+      child: _title(context, titleLines),
     );
-    return EmojiText(
-      desc,
-      maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
-      style: context.textTheme.bodySmall?.copyWith(
-        color: context.textTheme.bodySmall?.color?.opacity80,
-      ),
+    final summary = singleLine
+        ? title
+        : SizedBox(
+            height: flexibleLines
+                ? null
+                : measure.bodySmallHeight * descriptionLines,
+            child: _description(context, descriptionLines),
+          );
+    final withLatency = latency != null
+        ? Text(
+            latency,
+            semanticsLabel: delay == 0
+                ? strings.testingProxyLatency
+                : delay! < 0
+                    ? strings.proxyLatencyTimeout
+                    : null,
+            maxLines: 1,
+            softWrap: false,
+            style: proxyLatencyStyle(context).copyWith(
+              color: delay == 0
+                  ? context.colorScheme.onSurfaceVariant
+                  : context.colorScheme.proxyDelayColor(delay!),
+            ),
+          )
+        : null;
+
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        Container(
+          alignment: AlignmentDirectional.centerStart,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            12,
+            8,
+            singleLine ? 12 + titleEnd : 12,
+            8,
+          ),
+          child: SizedBox(
+              height: flexibleLines
+                  ? measure.bodyMediumHeight * 2 + measure.bodySmallHeight + 8
+                  : null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!singleLine) ...[
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(end: titleEnd),
+                      child: title,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Flexible(
+                      child: LayoutBuilder(builder: (context, constraints) {
+                    // In the three-line layout, a short title leaves both
+                    // remaining lines available for the description.
+                    final content = flexibleLines &&
+                            constraints.maxHeight < 2 * measure.bodySmallHeight
+                        ? _description(context, 1)
+                        : summary;
+                    if (withLatency == null) {
+                      return Padding(
+                        padding: EdgeInsetsDirectional.only(
+                            end: testing
+                                ? ExpressiveLoadingIndicator.size + 8
+                                : 0),
+                        child: content,
+                      );
+                    }
+                    return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: content),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxWidth:
+                                    math.max(0, constraints.maxWidth - 8)),
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown, child: withLatency),
+                          ),
+                        ]);
+                  })),
+                ],
+              )),
+        ),
+        if (showTVMark)
+          PositionedDirectional(
+            top: 10,
+            end: 12,
+            child: Icon(Icons.check_circle_rounded,
+                size: 18, color: context.colorScheme.primary),
+          ),
+        if (showComputedMark)
+          PositionedDirectional(
+            top: 0,
+            end: 4,
+            child: _ProxyComputedMark(cardType: type),
+          ),
+        if (testing)
+          PositionedDirectional(
+            bottom: singleLine ? null : 6,
+            end: singleLine ? 12 + titleEnd : 12,
+            child: IgnorePointer(
+              child: ExpressiveLoadingIndicator(
+                color: isSelected
+                    ? context.colorScheme.onSecondaryContainer
+                    : context.colorScheme.onSurface,
+                semanticsLabel: strings.testingProxyLatency,
+                placeholder: const SizedBox.shrink(),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

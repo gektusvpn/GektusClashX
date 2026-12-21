@@ -362,6 +362,92 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'short proxy titles leave two lines for the target and the menu reveals full labels',
+      (tester) async {
+    const proxy = Proxy(
+        name: 'EU', type: 'Direct', serverDescription: 'Deutschland Test');
+    await tester.pumpWidget(newsTestApp(
+      overrides: [
+        getDelayProvider(proxyName: proxy.name).overrideWith((ref) => 27),
+      ],
+      child: Consumer(builder: (context, ref, _) {
+        globalState.appController = _TestController(context, ref);
+        return const ThemeManager(
+            child: Center(
+                child: SizedBox(
+                    width: 212,
+                    child: ProxyCard(
+                        groupName: 'Servers',
+                        proxy: proxy,
+                        testUrl: null,
+                        groupType: GroupType.Selector,
+                        type: ProxyCardType.shrink))));
+      }),
+    ));
+    await tester.pumpAndSettle();
+    final text = find.text(proxy.serverDescription!, findRichText: true);
+    final paragraph = tester.renderObject<RenderParagraph>(text);
+    expect(paragraph.maxLines, 2);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    await tester.longPress(text);
+    await tester.pumpAndSettle();
+    expect(text, findsNWidgets(2));
+    expect(tester.renderObject<RenderParagraph>(text.last).maxLines, isNull);
+    expect(
+        tester
+            .renderObject<RenderParagraph>(
+                find.text('EU', findRichText: true).last)
+            .maxLines,
+        isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'minimum card keeps latency visible and exposes unabridged text on right click',
+      (tester) async {
+    const proxy = Proxy(
+        name: '🇪🇺 EU West · Frankfurt (Germany) 05',
+        type: 'Direct',
+        serverDescription: '🇩🇪 Германия | Резервный сервер');
+    await tester.pumpWidget(newsTestApp(
+      overrides: [
+        getDelayProvider(proxyName: proxy.name).overrideWith((ref) => 27)
+      ],
+      child: const ThemeManager(
+          child: Center(
+              child: SizedBox(
+                  width: 188,
+                  child: ProxyCard(
+                      groupName: 'Servers',
+                      proxy: proxy,
+                      testUrl: null,
+                      groupType: GroupType.Selector,
+                      type: ProxyCardType.min)))),
+    ));
+    await tester.pumpAndSettle();
+    final name = find.text(proxy.name, findRichText: true);
+    final description = find.text(proxy.serverDescription!, findRichText: true);
+    final delay = find.text('27\u00a0мс');
+    for (final text in [name, description]) {
+      expect(
+          tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isTrue);
+    }
+    expect(
+        tester.renderObject<RenderParagraph>(delay).didExceedMaxLines, isFalse);
+    expect(tester.getTopRight(description).dx,
+        lessThan(tester.getTopLeft(delay).dx));
+    await tester.tap(name,
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    for (final text in [name, description]) {
+      expect(text, findsNWidgets(2));
+      expect(tester.renderObject<RenderParagraph>(text.last).didExceedMaxLines,
+          isFalse);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('only a committed touch swipe starts a single latency check',
       (tester) async {
     globalState.appState = globalState.appState.copyWith(
