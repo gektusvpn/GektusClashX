@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/app_update.dart';
 import 'package:gektusclashx/common/app_update_reminder.dart';
-import 'package:gektusclashx/common/constant.dart';
 import 'package:gektusclashx/common/print.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 
@@ -104,6 +103,9 @@ class _AppUpdatePromptHostState extends State<AppUpdatePromptHost> {
       } else if (!widget.isTV && MediaQuery.sizeOf(context).width < 600) {
         result = showModalBottomSheet<bool>(
           context: context,
+          sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : null,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedSuperellipseBorder(
@@ -224,27 +226,6 @@ class AppUpdatePrompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: ShapeDecoration(
-                color: colors.primaryContainer,
-                shape: const RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(20)),
-                ),
-              ),
-              child: Icon(Icons.system_update_rounded,
-                  color: colors.onPrimaryContainer, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(child: Text(appName, style: theme.textTheme.titleMedium)),
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonLabel,
-              onPressed: () => Navigator.of(context).pop(false),
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ]),
-          const SizedBox(height: 24),
           Text(strings.appUpdatePromptTitle,
               style: theme.textTheme.headlineSmall),
           const SizedBox(height: 12),
@@ -279,7 +260,7 @@ class AppUpdatePrompt extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => Navigator.of(context).pop(true),
                   icon: const Icon(Icons.download_rounded),
-                  label: Text(strings.update),
+                  label: Text(strings.downloadUpdate),
                 ),
               ),
             ],

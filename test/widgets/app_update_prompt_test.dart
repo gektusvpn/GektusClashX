@@ -122,7 +122,11 @@ void main() {
     updates.value = available();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Update'))).hasFocus, isTrue);
+    expect(
+        Focus.of(tester
+                .element(find.text(AppLocalizations.current.downloadUpdate)))
+            .hasFocus,
+        isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(starts, 1);
