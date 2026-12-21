@@ -50,28 +50,30 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m14(count) => "${count} 件";
 
-  static String m15(milliseconds) => "${milliseconds} ms";
+  static String m15(group) => "${group} の遅延を測定";
 
-  static String m16(count) => "${count} 項目が選択されています";
+  static String m16(milliseconds) => "${milliseconds} ms";
 
-  static String m17(days) => "残り${days}日";
+  static String m17(count) => "${count} 項目が選択されています";
 
-  static String m18(days) => "サブスクリプションは${days}日後に期限切れになります";
+  static String m18(days) => "残り${days}日";
 
-  static String m19(date) => "通信量は${date}にリセット";
+  static String m19(days) => "サブスクリプションは${days}日後に期限切れになります";
 
-  static String m20(total) => "上限 ${total}";
+  static String m20(date) => "通信量は${date}にリセット";
 
-  static String m21(date) => "${date}まで";
+  static String m21(total) => "上限 ${total}";
 
-  static String m22(label) => "${label}はURLである必要があります";
+  static String m22(date) => "${date}まで";
 
-  static String m23(days, time) => "${days}日 ${time}";
+  static String m23(label) => "${label}はURLである必要があります";
 
-  static String m24(port) =>
+  static String m24(days, time) => "${days}日 ${time}";
+
+  static String m25(port) =>
       "ローカルポート ${port} を開けませんでした。別のアプリが使用していないか確認してください。";
 
-  static String m25(count) => "${count}年前";
+  static String m26(count) => "${count}年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -112,6 +114,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "agree": MessageLookupByLibrary.simpleMessage("同意"),
     "allApps": MessageLookupByLibrary.simpleMessage("全アプリ"),
     "allNews": MessageLookupByLibrary.simpleMessage("すべてのニュース"),
+    "allProxyGroups": MessageLookupByLibrary.simpleMessage("すべてのグループ"),
     "allowBypass": MessageLookupByLibrary.simpleMessage("アプリがVPNをバイパスすることを許可"),
     "allowBypassDesc": MessageLookupByLibrary.simpleMessage(
       "有効化すると一部アプリがVPNをバイパス",
@@ -272,7 +275,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "接続先の表示をカスタマイズ",
     ),
     "customLocationsViewDesc": MessageLookupByLibrary.simpleMessage(
-      "サブスクリプションを更新しても、この表示設定を維持します。",
+      "このサブスクリプション専用です。更新後も保持されます。",
     ),
     "cut": MessageLookupByLibrary.simpleMessage("切り取り"),
     "dark": MessageLookupByLibrary.simpleMessage("ダーク"),
@@ -386,7 +389,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "gratitude": MessageLookupByLibrary.simpleMessage("感謝"),
     "groupIcons": MessageLookupByLibrary.simpleMessage("グループのアイコン"),
     "groupIconsDesc": MessageLookupByLibrary.simpleMessage(
-      "グループ名のパターンに基づいてアイコンを設定",
+      "すべてのプロファイルでグループ名のパターンを照合",
     ),
     "hasCacheChange": MessageLookupByLibrary.simpleMessage("変更をキャッシュしますか？"),
     "hostsDesc": MessageLookupByLibrary.simpleMessage("ホストを追加"),
@@ -435,7 +438,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "local": MessageLookupByLibrary.simpleMessage("ローカル"),
     "localBackupDesc": MessageLookupByLibrary.simpleMessage("ローカルにデータをバックアップ"),
     "localRecoveryDesc": MessageLookupByLibrary.simpleMessage("ファイルからデータを復元"),
+    "locationActions": MessageLookupByLibrary.simpleMessage("ロケーションの操作"),
+    "locationDensity": MessageLookupByLibrary.simpleMessage("グリッドの密度"),
+    "locationGroupView": MessageLookupByLibrary.simpleMessage("グループの表示"),
     "locationRemoved": m8,
+    "locationTabs": MessageLookupByLibrary.simpleMessage("タブ"),
     "locations": MessageLookupByLibrary.simpleMessage("ロケーション"),
     "locationsRemoved": MessageLookupByLibrary.simpleMessage(
       "一部のグループで新しい接続先が自動選択されました。",
@@ -641,20 +648,34 @@ class MessageLookup extends MessageLookupByLibrary {
     "profilesSort": MessageLookupByLibrary.simpleMessage("プロファイルの並び替え"),
     "project": MessageLookupByLibrary.simpleMessage("プロジェクト"),
     "providerEntries": m14,
+    "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
+      "表示設定はVPNプロバイダーが指定します。",
+    ),
     "providers": MessageLookupByLibrary.simpleMessage("プロバイダー"),
     "proxies": MessageLookupByLibrary.simpleMessage("プロキシ"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("プロキシ設定"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループ"),
+    "proxyGroupDelay": m15,
+    "proxyGroupReadOnly": MessageLookupByLibrary.simpleMessage("グループが選択します"),
+    "proxyHoldHint": MessageLookupByLibrary.simpleMessage(
+      "カードを長押しすると遅延を測定できます。",
+    ),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("TO"),
-    "proxyLatencyValue": m15,
+    "proxyLatencyValue": m16,
+    "proxyLayoutReset": MessageLookupByLibrary.simpleMessage("表示設定をリセット"),
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("プロキシネームサーバー"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage(
       "プロキシノード解決用ドメイン",
     ),
+    "proxyPinned": MessageLookupByLibrary.simpleMessage("固定"),
     "proxyPort": MessageLookupByLibrary.simpleMessage("プロキシポート"),
     "proxyPortDesc": MessageLookupByLibrary.simpleMessage("Clashのリスニングポートを設定"),
     "proxyProviders": MessageLookupByLibrary.simpleMessage("プロキシプロバイダー"),
+    "proxyRestoreAuto": MessageLookupByLibrary.simpleMessage("自動選択に戻す"),
+    "proxySharedLayout": MessageLookupByLibrary.simpleMessage(
+      "個別設定のないプロファイルで共有する表示設定",
+    ),
     "pureBlackMode": MessageLookupByLibrary.simpleMessage("純黒モード"),
     "qrcode": MessageLookupByLibrary.simpleMessage("QRコード"),
     "qrcodeDesc": MessageLookupByLibrary.simpleMessage("QRコードをスキャンしてプロファイルを取得"),
@@ -736,14 +757,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("すべて選択"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("プロファイルを選択"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m16,
+    "selectedCountTitle": m17,
     "serverStatus": MessageLookupByLibrary.simpleMessage("サーバーの状態"),
     "serviceChannel": MessageLookupByLibrary.simpleMessage("チャンネル"),
     "serviceLinks": MessageLookupByLibrary.simpleMessage("リンク"),
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
     "share": MessageLookupByLibrary.simpleMessage("共有"),
     "show": MessageLookupByLibrary.simpleMessage("表示"),
-    "showGroupIcons": MessageLookupByLibrary.simpleMessage("アイコンを表示"),
+    "showGroupIcons": MessageLookupByLibrary.simpleMessage("グループアイコンを表示"),
+    "showProxyDetails": MessageLookupByLibrary.simpleMessage("プロキシの詳細"),
+    "showProxyDetailsDesc": MessageLookupByLibrary.simpleMessage(
+      "名前の下にプロキシの説明または種類を表示します。",
+    ),
     "shrink": MessageLookupByLibrary.simpleMessage("縮小"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("バックグラウンド起動"),
     "silentLaunchDesc": MessageLookupByLibrary.simpleMessage("バックグラウンドで起動"),
@@ -765,12 +790,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
     "subRule": MessageLookupByLibrary.simpleMessage("サブルール"),
     "submit": MessageLookupByLibrary.simpleMessage("送信"),
-    "subscriptionDaysLeft": m17,
+    "subscriptionDaysLeft": m18,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("本日まで"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションが期限切れになりました",
     ),
-    "subscriptionExpiresInDays": m18,
+    "subscriptionExpiresInDays": m19,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションがまもなく期限切れ",
     ),
@@ -790,15 +815,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションのリンク",
     ),
-    "subscriptionRefillOn": m19,
+    "subscriptionRefillOn": m20,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "通信量は本日リセット",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "通信量は明日リセット",
     ),
-    "subscriptionTrafficLimit": m20,
-    "subscriptionUntil": m21,
+    "subscriptionTrafficLimit": m21,
+    "subscriptionUntil": m22,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有効期間"),
     "support": MessageLookupByLibrary.simpleMessage("サポート"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -821,6 +846,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP並列処理"),
     "tcpConcurrentDesc": MessageLookupByLibrary.simpleMessage("TCP並列処理を許可"),
     "termsOfService": MessageLookupByLibrary.simpleMessage("利用規約"),
+    "testAllDelay": MessageLookupByLibrary.simpleMessage("全グループの遅延を測定"),
+    "testCurrentGroup": MessageLookupByLibrary.simpleMessage("このグループをテスト"),
     "testProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定"),
     "testUrl": MessageLookupByLibrary.simpleMessage("URLテスト"),
     "testingProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定中"),
@@ -876,13 +903,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("リンクからプロファイルを読み込む"),
-    "urlTip": m22,
+    "urlTip": m23,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("ビブラント"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
-    "vpnConnectionTimeWithDays": m23,
+    "vpnConnectionTimeWithDays": m24,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("VPN関連設定の変更"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",
@@ -891,7 +918,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "コアがプロファイルを読み込めませんでした。サブスクリプションを確認して再試行してください。",
     ),
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage("VPN を開始できません"),
-    "vpnStartPort": m24,
+    "vpnStartPort": m25,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "TUN アダプターを起動できませんでした。アプリの権限と TUN 設定を確認してください。",
     ),
@@ -909,7 +936,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("問い合わせる"),
     "years": MessageLookupByLibrary.simpleMessage("年"),
-    "yearsAgo": m25,
+    "yearsAgo": m26,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage(
       "アプリ内で zashboard を開く",
     ),

@@ -334,10 +334,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Test latency`
+  /// `Test all groups`
   String get testAllDelay {
     return Intl.message(
-      'Test latency',
+      'Test all groups',
       name: 'testAllDelay',
       desc: '',
       args: [],
@@ -3309,10 +3309,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Keep my layout for this subscription after updates.`
+  /// `Only for this subscription. Saved across updates.`
   String get customLocationsViewDesc {
     return Intl.message(
-      'Keep my layout for this subscription after updates.',
+      'Only for this subscription. Saved across updates.',
       name: 'customLocationsViewDesc',
       desc: '',
       args: [],
@@ -3324,20 +3324,20 @@ class AppLocalizations {
     return Intl.message('Group icons', name: 'groupIcons', desc: '', args: []);
   }
 
-  /// `Assign icons by group name patterns`
+  /// `Match group names in all profiles`
   String get groupIconsDesc {
     return Intl.message(
-      'Assign icons by group name patterns',
+      'Match group names in all profiles',
       name: 'groupIconsDesc',
       desc: '',
       args: [],
     );
   }
 
-  /// `Show icons`
+  /// `Show group icons`
   String get showGroupIcons {
     return Intl.message(
-      'Show icons',
+      'Show group icons',
       name: 'showGroupIcons',
       desc: '',
       args: [],
@@ -4949,6 +4949,146 @@ class AppLocalizations {
     );
   }
 
+  /// `Location actions`
+  String get locationActions {
+    return Intl.message(
+      'Location actions',
+      name: 'locationActions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All groups`
+  String get allProxyGroups {
+    return Intl.message(
+      'All groups',
+      name: 'allProxyGroups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tabs`
+  String get locationTabs {
+    return Intl.message('Tabs', name: 'locationTabs', desc: '', args: []);
+  }
+
+  /// `Group view`
+  String get locationGroupView {
+    return Intl.message(
+      'Group view',
+      name: 'locationGroupView',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Grid density`
+  String get locationDensity {
+    return Intl.message(
+      'Grid density',
+      name: 'locationDensity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test this group`
+  String get testCurrentGroup {
+    return Intl.message(
+      'Test this group',
+      name: 'testCurrentGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Proxy details`
+  String get showProxyDetails {
+    return Intl.message(
+      'Proxy details',
+      name: 'showProxyDetails',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show the description or proxy type under the name.`
+  String get showProxyDetailsDesc {
+    return Intl.message(
+      'Show the description or proxy type under the name.',
+      name: 'showProxyDetailsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pinned`
+  String get proxyPinned {
+    return Intl.message('Pinned', name: 'proxyPinned', desc: '', args: []);
+  }
+
+  /// `Resume automatic selection`
+  String get proxyRestoreAuto {
+    return Intl.message(
+      'Resume automatic selection',
+      name: 'proxyRestoreAuto',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Managed by the group`
+  String get proxyGroupReadOnly {
+    return Intl.message(
+      'Managed by the group',
+      name: 'proxyGroupReadOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Touch and hold a location to test its latency.`
+  String get proxyHoldHint {
+    return Intl.message(
+      'Touch and hold a location to test its latency.',
+      name: 'proxyHoldHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset layout`
+  String get proxyLayoutReset {
+    return Intl.message(
+      'Reset layout',
+      name: 'proxyLayoutReset',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Shared layout for profiles without a custom layout`
+  String get proxySharedLayout {
+    return Intl.message(
+      'Shared layout for profiles without a custom layout',
+      name: 'proxySharedLayout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test latency for {group}`
+  String proxyGroupDelay(Object group) {
+    return Intl.message(
+      'Test latency for $group',
+      name: 'proxyGroupDelay',
+      desc: '',
+      args: [group],
+    );
+  }
+
   /// `Test latency`
   String get testProxyLatency {
     return Intl.message(
@@ -5184,6 +5324,16 @@ class AppLocalizations {
     return Intl.message(
       'New locations were automatically selected for some groups.',
       name: 'locationsRemoved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your VPN provider sets the layout.`
+  String get providerLayoutDesc {
+    return Intl.message(
+      'Your VPN provider sets the layout.',
+      name: 'providerLayoutDesc',
       desc: '',
       args: [],
     );
