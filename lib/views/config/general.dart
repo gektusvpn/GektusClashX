@@ -1,13 +1,14 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class OverrideNetworkSettingsItem extends ConsumerWidget {
@@ -18,52 +19,15 @@ class OverrideNetworkSettingsItem extends ConsumerWidget {
     final overrideNetworkSettings = ref.watch(
       appSettingProvider.select((state) => state.overrideNetworkSettings),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListItem.switchItem(
-          title: Text(appLocalizations.overrideNetworkSettings),
-          subtitle: Text(appLocalizations.overrideNetworkSettingsDesc),
-          delegate: SwitchDelegate(
-            value: overrideNetworkSettings,
-            onChanged: (value) {
-              ref.read(appSettingProvider.notifier).updateState(
-                    (state) => state.copyWith(
-                      overrideNetworkSettings: value,
-                    ),
-                  );
-            },
+    return ProfilePreferenceSwitch(
+      title: appLocalizations.overrideNetworkSettings,
+      description: overrideNetworkSettings
+          ? appLocalizations.overrideNetworkSettingsDesc
+          : appLocalizations.managedByProvider,
+      value: overrideNetworkSettings,
+      onChanged: (value) => ref.read(appSettingProvider.notifier).updateState(
+            (state) => state.copyWith(overrideNetworkSettings: value),
           ),
-        ),
-        if (!overrideNetworkSettings)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    appLocalizations.managedByProvider,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
@@ -261,17 +225,13 @@ class PortItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // gektusclashx-androidsecure header forces mixed-port=0 on Android. The port
+    // gektusclashx-android-secure header forces mixed-port=0 on Android. The port
     // field becomes meaningless in that case, so hide it entirely rather than
     // showing a disabled "0" row the user can't do anything about.
     if (Platform.isAndroid) {
       final secure = ref.watch(
         currentProfileProvider.select(
-          (p) =>
-              p?.providerHeaders['gektusclashx-androidsecure']
-                  ?.trim()
-                  .toLowerCase() ==
-              'true',
+          (p) => p?.subscriptionHeaders.androidSecure ?? false,
         ),
       );
       if (secure) {
@@ -697,29 +657,32 @@ class ExternalControllerItem extends ConsumerWidget {
   }
 }
 
-final generalItems = <Widget>[
-  const OverrideNetworkSettingsItem(),
-  const LogLevelItem(),
-  const UaItem(),
-  if (system.isDesktop) const KeepAliveIntervalItem(),
-  const TestUrlItem(),
-  const PortItem(),
-  const HostsItem(),
-  const SendHeadersToggle(),
-  const Ipv6Item(),
-  const AllowLanItem(),
-  const UnifiedDelayItem(),
-  const FindProcessItem(),
-  const TcpConcurrentItem(),
-  const GeodataLoaderItem(),
-  const ExternalControllerItem(),
-]
-    .separated(
-      const Divider(
-        height: 0,
-      ),
-    )
-    .toList();
+class GeneralListView extends StatelessWidget {
+  const GeneralListView({super.key});
+
+  @override
+  Widget build(BuildContext context) => SettingsList(children: [
+        const OverrideNetworkSettingsItem(),
+        SettingsGroup(children: [
+          const LogLevelItem(),
+          const UaItem(),
+          if (system.isDesktop) const KeepAliveIntervalItem(),
+          const TestUrlItem(),
+          const PortItem(),
+          const HostsItem(),
+        ]),
+        const SettingsGroup(children: [
+          SendHeadersToggle(),
+          Ipv6Item(),
+          AllowLanItem(),
+          UnifiedDelayItem(),
+          FindProcessItem(),
+          TcpConcurrentItem(),
+          GeodataLoaderItem(),
+          ExternalControllerItem(),
+        ]),
+      ]);
+}
 
 class _PortDialog extends ConsumerStatefulWidget {
   const _PortDialog();
@@ -844,10 +807,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
           key: _formKey,
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: AnimatedSize(
-              duration: midDuration,
-              curve: Curves.easeOutQuad,
-              alignment: Alignment.topCenter,
+            child: SettingsReveal(
               child: Column(
                 spacing: 24,
                 children: [

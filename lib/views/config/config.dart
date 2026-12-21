@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/clash_config.dart';
 import 'package:gektusclashx/providers/config.dart'
@@ -6,9 +8,8 @@ import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/config/dns.dart';
 import 'package:gektusclashx/views/config/general.dart';
 import 'package:gektusclashx/views/config/network.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ConfigView extends StatefulWidget {
   const ConfigView({super.key});
@@ -24,19 +25,19 @@ class _ConfigViewState extends State<ConfigView> {
       ListItem.open(
         title: Text(appLocalizations.general),
         subtitle: Text(appLocalizations.generalDesc),
-        leading: const Icon(Icons.build),
+        leading: const Icon(Icons.build_rounded),
+        trailing: const Icon(Icons.chevron_right_rounded),
         delegate: OpenDelegate(
           title: appLocalizations.general,
-          widget: generateListView(
-            generalItems,
-          ),
+          widget: const GeneralListView(),
           blur: false,
         ),
       ),
       ListItem.open(
         title: Text(appLocalizations.network),
         subtitle: Text(appLocalizations.networkDesc),
-        leading: const Icon(Icons.vpn_key),
+        leading: const Icon(Icons.vpn_key_rounded),
+        trailing: const Icon(Icons.chevron_right_rounded),
         delegate: OpenDelegate(
           title: appLocalizations.network,
           blur: false,
@@ -46,7 +47,8 @@ class _ConfigViewState extends State<ConfigView> {
       ListItem.open(
         title: const Text("DNS"),
         subtitle: Text(appLocalizations.dnsDesc),
-        leading: const Icon(Icons.dns),
+        leading: const Icon(Icons.dns_rounded),
+        trailing: const Icon(Icons.chevron_right_rounded),
         delegate: OpenDelegate(
           title: "DNS",
           action: Consumer(
@@ -77,14 +79,6 @@ class _ConfigViewState extends State<ConfigView> {
         ),
       )
     ];
-    return generateListView(
-      items
-          .separated(
-            const Divider(
-              height: 0,
-            ),
-          )
-          .toList(),
-    );
+    return SettingsList(children: [SettingsGroup(children: items)]);
   }
 }
