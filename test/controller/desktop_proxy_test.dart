@@ -16,7 +16,9 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/proxies/card.dart';
+import 'package:gektusclashx/views/proxies/list.dart';
 import 'package:gektusclashx/widgets/card.dart';
+import 'package:gektusclashx/widgets/text.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,7 +70,14 @@ class _RetryController extends _Controller {
 class _Core extends Fake implements ClashHandlerInterface {
   final events = <String>[];
   final switches = <String>[];
+  Map<String, Object>? probeTotals;
   String selected = 'A';
+  String? fixed;
+  String mode = 'rule';
+  final modeRequests = <Map<String, Object?>>[];
+  bool loseReply = false;
+  bool prompt = false;
+  List<String> members = ['A', 'B', 'C'];
   String setupError = '';
   Completer<void>? confirmation;
   bool reject = false;
@@ -110,19 +119,22 @@ class _Core extends Fake implements ClashHandlerInterface {
     if (delayed != null) return delayed.future;
     return {
       'snapshot': 'current',
+      if (probeTotals != null) 'probes': probeTotals,
       'proxies': {
         'GLOBAL': {
           'name': 'GLOBAL',
           'type': 'Selector',
-          'all': ['Servers']
+          'all': ['Servers'],
+          'now': prompt ? 'REJECT' : 'Servers',
+          'requires-choice': prompt,
         },
         'Servers': {
           'name': 'Servers',
           'type': 'Selector',
           'now': selected,
-          'fixed': selected,
+          'fixed': fixed ?? selected,
           'hidden': false,
-          'all': ['A', 'B', 'C'],
+          'all': members,
         },
         for (final name in ['A', 'B', 'C'])
           name: {'name': name, 'type': 'Direct'},
@@ -132,6 +144,18 @@ class _Core extends Fake implements ClashHandlerInterface {
 
   @override
   Future<String> proxySwitch(Map<String, Object?> request) async {
+    if (request['routing-mode'] case final String target) {
+      modeRequests.add(request);
+      if (request['query'] == true) {
+        return jsonEncode({'status': 'state', 'routing-mode': mode});
+      }
+      if (prompt) return '{"status":"choose"}';
+      await confirmation?.future;
+      if (reject) return '{"status":"rejected"}';
+      mode = target;
+      if (loseReply) return '';
+      return jsonEncode({'status': 'accepted', 'routing-mode': target});
+    }
     if (request['operation-id'] == null) {
       return '{"status":"state","revision":"r1"}';
     }
@@ -149,7 +173,8 @@ class _Core extends Fake implements ClashHandlerInterface {
   }
 }
 
-Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core) async {
+Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core,
+    {bool header = false}) async {
   initializeNewsTestState();
   clashCore.clashInterface = core;
   globalState.config = const Config(
@@ -168,17 +193,25 @@ Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core) async {
       globalState.measure = Measure.of(context, TextScaler.noScaling);
       globalState.appController = controller = _Controller(context, ref);
       return Scaffold(
-          body: Row(children: [
-        for (final name in ['A', 'B', 'C'])
-          SizedBox(
-              width: 200,
-              child: ProxyCard(
-                groupName: 'Servers',
-                testUrl: null,
-                groupType: GroupType.Selector,
-                proxy: Proxy(name: name, type: 'Direct'),
-                type: ProxyCardType.min,
-              )),
+          body: Column(children: [
+        if (header)
+          const ProxyGroupCard(
+              group: Group(name: 'Servers', type: GroupType.Selector),
+              proxies: [],
+              isFirst: true,
+              isLast: true),
+        Row(children: [
+          for (final name in ['A', 'B', 'C'])
+            SizedBox(
+                width: 200,
+                child: ProxyCard(
+                  groupName: 'Servers',
+                  testUrl: null,
+                  groupType: GroupType.Selector,
+                  proxy: Proxy(name: name, type: 'Direct'),
+                  type: ProxyCardType.min,
+                )),
+        ]),
       ]));
     }),
   )));
@@ -202,6 +235,139 @@ void main() {
     await fileLogger.dispose();
     PathProviderPlatform.instance = originalPaths;
     await root.delete(recursive: true);
+  });
+
+  testWidgets(
+      'locations header and selection follow the active member through removal and return',
+      (tester) async {
+    final core = _Core();
+    final (controller, ref) = await _mount(tester, core, header: true);
+    await controller.updateGroups();
+    ref.read(profilesProvider.notifier).updateProfile(
+        'test', (profile) => profile.copyWith(selectedMap: {'Servers': 'B'}));
+    await tester.pump();
+    Future<void> verify(String current, List<String> members) async {
+      core
+        ..selected = current
+        ..fixed = 'B'
+        ..members = members;
+      await controller.updateGroups();
+      await tester.pump();
+      final header = find.descendant(
+          of: find.byType(ProxyGroupCard), matching: find.byType(EmojiText));
+      expect(tester.widgetList<EmojiText>(header).map((text) => text.text),
+          ['Servers', current]);
+      final cards =
+          tester.widgetList<CommonCard>(find.byType(CommonCard)).toList();
+      expect(cards.map((card) => card.isSelected),
+          ['A', 'B', 'C'].map((name) => name == current));
+      expect(ref.read(getSelectedProxyNameProvider('Servers')), current);
+      expect(ref.read(selectedMapProvider)['Servers'], 'B');
+    }
+
+    await verify('B', ['C', 'A', 'B']);
+    await verify('C', ['C', 'A']);
+    await verify('B', ['A', 'B', 'C']);
+  });
+
+  testWidgets('nested automatic groups resolve even when omitted from GLOBAL',
+      (tester) async {
+    final core = _Core()
+      ..delayedGroups = Completer<Map>()
+      ..selected = 'B';
+    core.delayedGroups!.complete({
+      'snapshot': 'nested',
+      'proxies': {
+        'GLOBAL': {
+          'name': 'GLOBAL',
+          'type': 'Selector',
+          'all': ['Servers'],
+          'now': 'Servers'
+        },
+        'Servers': {
+          'name': 'Servers',
+          'type': 'Selector',
+          'all': ['LTE'],
+          'now': 'LTE',
+          'fixed': 'lost'
+        },
+        'LTE': {
+          'name': 'LTE',
+          'type': 'Fallback',
+          'all': ['A', 'C'],
+          'now': 'C',
+          'hidden': true,
+          'fixed': ''
+        },
+        for (final name in ['A', 'C']) name: {'name': name, 'type': 'Direct'},
+      },
+    });
+    final (controller, ref) = await _mount(tester, core);
+    await controller.updateGroups();
+    expect(ref.read(getSelectedProxyNameProvider('Servers')), 'LTE');
+    expect(ref.read(getProxyCardStateProvider('Servers')).proxyName, 'C');
+    expect(ref.read(getProxyNameProvider('LTE')), isEmpty);
+    expect(ref.read(getSelectedProxyNameProvider('LTE')), 'C');
+  });
+
+  testWidgets(
+      'mode changes require confirmation and ambiguous results are read back',
+      (tester) async {
+    final core = _Core()..confirmation = Completer<void>();
+    final (controller, ref) = await _mount(tester, core);
+    final switching = controller.changeMode(Mode.global);
+    await tester.pump();
+    expect(core.modeRequests.single['close-connections'],
+        ref.read(appSettingProvider).closeConnections);
+    expect(ref.read(patchClashConfigProvider).mode, Mode.rule);
+    core.confirmation!.complete();
+    await switching;
+    expect(ref.read(patchClashConfigProvider).mode, Mode.global);
+    expect(ref.read(getSelectedProxyNameProvider('GLOBAL')), 'Servers');
+    core.reject = true;
+    await controller.changeMode(Mode.rule);
+    expect(ref.read(patchClashConfigProvider).mode, Mode.global);
+    core
+      ..reject = false
+      ..loseReply = true;
+    await controller.changeMode(Mode.rule);
+    expect(core.modeRequests.last['query'], true);
+    expect(ref.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(ref.read(proxiesSelectorStateProvider).currentGroupName, 'Servers');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('cancelling the global location picker keeps rule mode',
+      (tester) async {
+    final core = _Core()..prompt = true;
+    final (controller, ref) = await _mount(tester, core);
+    final result = controller.changeMode(Mode.global);
+    await tester.pumpAndSettle();
+    expect(find.text(appLocalizations.chooseGlobalLocation), findsOneWidget);
+    await tester.tap(find.text(appLocalizations.cancel));
+    await tester.pumpAndSettle();
+    await result;
+    expect(ref.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(core.switches, isEmpty);
+  });
+
+  testWidgets(
+      'an active global profile missing its route prompts once on reload',
+      (tester) async {
+    final core = _Core()..prompt = true;
+    final (controller, ref) = await _mount(tester, core);
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .updateState((state) => state.copyWith(mode: Mode.global));
+    await controller.updateGroups();
+    await tester.pumpAndSettle();
+    expect(find.text(appLocalizations.chooseGlobalLocation), findsOneWidget);
+    await tester.tap(find.text(appLocalizations.cancel));
+    await tester.pumpAndSettle();
+    await controller.updateGroups();
+    await tester.pumpAndSettle();
+    expect(find.text(appLocalizations.chooseGlobalLocation), findsNothing);
+    expect(core.modeRequests, hasLength(1));
   });
 
   testWidgets(
@@ -230,6 +396,47 @@ void main() {
     expect(controller.restarts, 1);
     expect(controller.restartReason, CoreRestartReason.listenerRetry);
     expect(controller.starts, 0);
+  });
+
+  testWidgets('minimal diagnostics survive restarts without detailed logging',
+      (tester) async {
+    final core = _Core()
+      ..probeTotals = {
+        'ok': 3,
+        'failed': 1,
+        'warmOK': 2,
+        'warmFailed': 1,
+        'warmSkipped': 0,
+        'private': 'secret-profile',
+      };
+    final (mounted, ref) = await _mount(tester, core);
+    expect(ref.read(appSettingProvider).openLogs, isFalse);
+    final original = debugPrint;
+    final lines = <String>[];
+    debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+    try {
+      await tester.runAsync(() async {
+        // Keep the controller's setup queue in the same zone as file I/O.
+        final controller = _Controller(mounted.context, ref)
+          ..authorization = AuthorizeCode.none;
+        await controller.restartCore().timeout(const Duration(seconds: 2));
+        core.setupError = 'secret-profile';
+        await expectLater(
+            controller
+                .restartCore(reason: CoreRestartReason.recovery)
+                .timeout(const Duration(seconds: 2)),
+            throwsStateError);
+      });
+    } finally {
+      debugPrint = original;
+    }
+    expect(tester.takeException(), isNull, reason: '${core.events} $lines');
+    final output = lines.join('\n');
+    expect(
+        output, contains('core restart reason=manual complete vpn=inactive'));
+    expect(output, contains('core probes total ok=3 failed=1'));
+    expect(output, contains('core restart reason=recovery failed'));
+    expect(output, isNot(contains('secret-profile')));
   });
 
   testWidgets(
