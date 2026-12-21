@@ -11,10 +11,12 @@ import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/profiles/edit_profile.dart';
 import 'package:gektusclashx/views/profiles/override_profile.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
+import 'package:gektusclashx/widgets/progress_theme.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:intl/intl.dart';
 
 import 'add_profile.dart';
+import 'profile_row.dart';
 
 class ProfilesView extends StatefulWidget {
   const ProfilesView({super.key});
@@ -120,62 +122,61 @@ class _ProfilesViewState extends State<ProfilesView> with PageMixin {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double?>(
         valueListenable: _batchProgress,
-        builder: (context, progress, _) => Column(
-          children: [
-            if (progress != null)
-              LinearProgressIndicator(
-                value: progress,
-                semanticsLabel: appLocalizations.updatingSubscription,
-              ),
-            Expanded(
-                child: _buildProfiles(suppressRowIndicators: progress != null)),
-          ],
+        builder: (context, progress, _) => RefreshProgressOverlay(
+          active: progress != null,
+          value: progress,
+          semanticsLabel: appLocalizations.updatingSubscription,
+          child: _buildProfiles(suppressRowIndicators: progress != null),
         ),
       );
 
   Widget _buildProfiles({required bool suppressRowIndicators}) => Consumer(
         builder: (_, ref, __) {
-          final profilesSelectorState =
-              ref.watch(profilesSelectorStateProvider);
-          if (profilesSelectorState.profiles.isEmpty) {
+          final profiles = ref.watch(profilesProvider);
+          final current = ref.watch(currentProfileIdProvider);
+          if (profiles.isEmpty) {
             return NullStatus(
               label: appLocalizations.nullProfileDesc,
             );
           }
-          return Align(
-            alignment: Alignment.topCenter,
-            child: SingleChildScrollView(
+          return LayoutBuilder(builder: (_, constraints) {
+            final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+            final twoColumns = profiles.length > 1 &&
+                constraints.maxWidth >= 840 &&
+                !largeText;
+            return SingleChildScrollView(
               key: const PageStorageKey('profiles-scroll'),
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: MediaQuery.paddingOf(context).bottom + 88,
-              ),
-              child: Grid(
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                crossAxisCount: profilesSelectorState.columns,
-                children: [
-                  for (int i = 0;
-                      i < profilesSelectorState.profiles.length;
-                      i++)
-                    GridItem(
-                      child: ProfileItem(
-                        key: Key(profilesSelectorState.profiles[i].id),
-                        profile: profilesSelectorState.profiles[i],
-                        groupValue: profilesSelectorState.currentProfileId,
-                        suppressUpdateIndicator: suppressRowIndicators,
-                        onChanged: (profileId) {
-                          ref.read(currentProfileIdProvider.notifier).value =
-                              profileId;
-                        },
+              padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, MediaQuery.paddingOf(context).bottom + 88),
+              child: Center(
+                  child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: twoColumns ? 1040 : 640),
+                child: Grid(
+                  mainAxisSpacing: twoColumns ? 12 : 2,
+                  crossAxisSpacing: 16,
+                  crossAxisCount: twoColumns ? 2 : 1,
+                  children: [
+                    for (final (index, profile) in profiles.indexed)
+                      GridItem(
+                        child: ProfileItem(
+                          key: ValueKey(profile.id),
+                          profile: profile,
+                          groupRadius: twoColumns
+                              ? null
+                              : settingsRowRadius(index, profiles.length),
+                          groupValue: current,
+                          suppressUpdateIndicator: suppressRowIndicators,
+                          onChanged: (profileId) {
+                            ref.read(currentProfileIdProvider.notifier).value =
+                                profileId;
+                          },
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-          );
+                  ],
+                ),
+              )),
+            );
+          });
         },
       );
 }
@@ -187,11 +188,13 @@ class ProfileItem extends StatefulWidget {
     required this.groupValue,
     required this.onChanged,
     this.suppressUpdateIndicator = false,
+    this.groupRadius,
   });
   final Profile profile;
   final String? groupValue;
   final void Function(String? value) onChanged;
   final bool suppressUpdateIndicator;
+  final BorderRadius? groupRadius;
 
   @override
   State<ProfileItem> createState() => _ProfileItemState();
@@ -253,7 +256,6 @@ class _ProfileItemState extends State<ProfileItem> {
       context,
       builder: (_, type) => AdaptiveSheetScaffold(
         type: type,
-        disableBackground: false,
         body: EditProfileView(
           profile: widget.profile,
           context: context,
@@ -261,84 +263,6 @@ class _ProfileItemState extends State<ProfileItem> {
         title: appLocalizations.editProfile,
       ),
     );
-  }
-
-  List<Widget> _buildUrlProfileInfo(BuildContext context) {
-    final subscriptionInfo = widget.profile.subscriptionInfo;
-
-    if (subscriptionInfo == null) {
-      return [
-        Text(
-          widget.profile.lastUpdateDate?.lastUpdateTimeDesc ?? "",
-          style: context.textTheme.labelMedium?.toLight,
-        ),
-      ];
-    }
-
-    final isUnlimited = subscriptionInfo.total == 0;
-
-    final expireDate = subscriptionInfo.expire > 0
-        ? DateFormat('dd.MM.yyyy').format(
-            DateTime.fromMillisecondsSinceEpoch(subscriptionInfo.expire * 1000))
-        : "N/A";
-
-    return [
-      const SizedBox(height: 4),
-      if (!isUnlimited)
-        Builder(builder: (context) {
-          final totalTraffic = TrafficValue(value: subscriptionInfo.total);
-          final usedTrafficValue =
-              subscriptionInfo.upload + subscriptionInfo.download;
-          final usedTraffic = TrafficValue(value: usedTrafficValue);
-
-          var progress = 0.0;
-          if (subscriptionInfo.total > 0) {
-            progress = usedTrafficValue / subscriptionInfo.total;
-          }
-          progress = progress.clamp(0.0, 1.0);
-
-          Color progressColor = context.colorScheme.primary;
-          if (progress > 0.9) {
-            progressColor = context.colorScheme.error;
-          } else if (progress > 0.7) {
-            progressColor = context.colorScheme.tertiary;
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${appLocalizations.traffic} ${usedTraffic.showValue} ${usedTraffic.showUnit} / ${totalTraffic.showValue} ${totalTraffic.showUnit}',
-                style: context.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  semanticsLabel: appLocalizations.traffic,
-                  stopIndicatorColor: progressColor,
-                  minHeight: 6,
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-                ),
-              ),
-            ],
-          );
-        }),
-      const SizedBox(height: 6),
-      Text(
-        expireDate != "N/A"
-            ? '${appLocalizations.expiresOn} $expireDate'
-            : appLocalizations.subscriptionUnlimited,
-        style: context.textTheme.bodySmall,
-      ),
-      const SizedBox(height: 4),
-      Text(
-        '${appLocalizations.updated} ${widget.profile.lastUpdateDate?.lastUpdateTimeDesc ?? ""}',
-        style: context.textTheme.labelMedium?.toLight,
-      ),
-    ];
   }
 
   Future<void> _handleExportFile(BuildContext context) async {
@@ -371,126 +295,100 @@ class _ProfileItemState extends State<ProfileItem> {
   }
 
   @override
-  Widget build(BuildContext context) => CommonCard(
-        isSelected: widget.profile.id == widget.groupValue,
-        onPressed: _isTV
-            ? null
-            : () {
-                widget.onChanged(widget.profile.id);
-              },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap:
-                      _isTV ? () => widget.onChanged(widget.profile.id) : null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        widget.profile.label ?? widget.profile.id,
-                        style: context.textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final selected = widget.profile.id == widget.groupValue;
+    final name = widget.profile.label ?? widget.profile.id;
+    return ProfileRow(
+      profile: widget.profile,
+      name: name,
+      selected: selected,
+      groupRadius: widget.groupRadius,
+      focusable: !_isTV,
+      onTap: () => widget.onChanged(widget.profile.id),
+      trailing: SizedBox.square(
+        dimension: 48,
+        child: widget.profile.isUpdating
+            ? Center(
+                child: widget.suppressUpdateIndicator
+                    ? const IconButton(
+                        onPressed: null,
+                        icon: Icon(Icons.more_vert),
+                      )
+                    : ExpressiveLoadingIndicator(
+                        color: widget.profile.id == widget.groupValue
+                            ? context.colorScheme.onSecondaryContainer
+                            : context.colorScheme.onSurface,
+                        semanticsLabel: appLocalizations.updatingSubscription,
+                        placeholder: const Icon(Icons.more_vert),
                       ),
-                      ..._buildUrlProfileInfo(context)
+              )
+            : CommonPopupBox(
+                focusNode: _menuFocusNode,
+                popup: CommonPopupMenu(
+                  items: [
+                    if (_isTV)
+                      PopupMenuItemData(
+                        icon: Icons.check_rounded,
+                        label: appLocalizations.selectProfile,
+                        selected: widget.groupValue == widget.profile.id,
+                        onPressed: () {
+                          widget.onChanged(widget.profile.id);
+                        },
+                      ),
+                    PopupMenuItemData(
+                      icon: Icons.edit_outlined,
+                      label: appLocalizations.edit,
+                      onPressed: () {
+                        _handleShowEditExtendPage(context);
+                      },
+                    ),
+                    if (widget.profile.type == ProfileType.url) ...[
+                      PopupMenuItemData(
+                        icon: Icons.sync_alt_sharp,
+                        label: appLocalizations.sync,
+                        onPressed: updateProfile,
+                      ),
                     ],
+                    PopupMenuItemData(
+                      icon: Icons.extension_outlined,
+                      label: appLocalizations.override,
+                      onPressed: () {
+                        _handlePushGenProfilePage(context, widget.profile.id);
+                      },
+                    ),
+                    PopupMenuItemData(
+                      icon: Icons.file_copy_outlined,
+                      label: appLocalizations.exportFile,
+                      onPressed: () {
+                        _handleExportFile(context);
+                      },
+                    ),
+                    PopupMenuItemData(
+                      icon: Icons.delete_outlined,
+                      label: appLocalizations.delete,
+                      onPressed: () {
+                        _handleDeleteProfile(context);
+                      },
+                    ),
+                  ],
+                ),
+                targetBuilder: (open, focusNode, statesController) => Material(
+                  color: _isMenuFocused
+                      ? Theme.of(context).focusColor
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  child: IconButton(
+                    tooltip: appLocalizations.profileActions(name),
+                    focusNode: focusNode,
+                    statesController: statesController,
+                    onPressed: open,
+                    icon: const Icon(Icons.more_vert),
                   ),
                 ),
               ),
-              SizedBox(
-                height: 40,
-                width: 40,
-                child: widget.profile.isUpdating
-                    ? Center(
-                        child: widget.suppressUpdateIndicator
-                            ? const IconButton(
-                                onPressed: null,
-                                icon: Icon(Icons.more_vert),
-                              )
-                            : ExpressiveLoadingIndicator(
-                                color: widget.profile.id == widget.groupValue
-                                    ? context.colorScheme.onSecondaryContainer
-                                    : context.colorScheme.onSurface,
-                                semanticsLabel:
-                                    appLocalizations.updatingSubscription,
-                                placeholder: const Icon(Icons.more_vert),
-                              ),
-                      )
-                    : CommonPopupBox(
-                        focusNode: _menuFocusNode,
-                        popup: CommonPopupMenu(
-                          items: [
-                            if (_isTV)
-                              PopupMenuItemData(
-                                icon: Icons.check_circle_outline,
-                                label: appLocalizations.selectProfile,
-                                selected:
-                                    widget.groupValue == widget.profile.id,
-                                onPressed: () {
-                                  widget.onChanged(widget.profile.id);
-                                },
-                              ),
-                            PopupMenuItemData(
-                              icon: Icons.edit_outlined,
-                              label: appLocalizations.edit,
-                              onPressed: () {
-                                _handleShowEditExtendPage(context);
-                              },
-                            ),
-                            if (widget.profile.type == ProfileType.url) ...[
-                              PopupMenuItemData(
-                                icon: Icons.sync_alt_sharp,
-                                label: appLocalizations.sync,
-                                onPressed: updateProfile,
-                              ),
-                            ],
-                            PopupMenuItemData(
-                              icon: Icons.extension_outlined,
-                              label: appLocalizations.override,
-                              onPressed: () {
-                                _handlePushGenProfilePage(
-                                    context, widget.profile.id);
-                              },
-                            ),
-                            PopupMenuItemData(
-                              icon: Icons.file_copy_outlined,
-                              label: appLocalizations.exportFile,
-                              onPressed: () {
-                                _handleExportFile(context);
-                              },
-                            ),
-                            PopupMenuItemData(
-                              icon: Icons.delete_outlined,
-                              label: appLocalizations.delete,
-                              onPressed: () {
-                                _handleDeleteProfile(context);
-                              },
-                            ),
-                          ],
-                        ),
-                        targetBuilder: (open, focusNode, statesController) =>
-                            Material(
-                          color: _isMenuFocused
-                              ? Theme.of(context).focusColor
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(20),
-                          child: IconButton(
-                            focusNode: focusNode,
-                            statesController: statesController,
-                            onPressed: open,
-                            icon: const Icon(Icons.more_vert),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }
 
 class ReorderableProfilesSheet extends StatefulWidget {
@@ -524,7 +422,8 @@ class _ReorderableProfilesSheetState extends State<ReorderableProfilesSheet> {
     final profile = profiles[index];
     return AnimatedBuilder(
       animation: animation,
-      builder: (_, child) {
+      builder: (context, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child!;
         final animValue = Curves.easeInOut.transform(animation.value);
         final scale = lerpDouble(1, 1.02, animValue)!;
         return Transform.scale(

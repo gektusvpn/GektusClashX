@@ -121,10 +121,13 @@ void main() {
       remote('second'),
       remote('local').copyWith(url: ''),
     ]);
+    final row = find.text('first');
+    final before = tester.getRect(row);
     await tester.tap(find.byIcon(Icons.sync));
     await tester.pump(const Duration(milliseconds: 250));
     final progress = find.byType(LinearProgressIndicator);
     expect(progress, findsOneWidget);
+    expect(tester.getRect(row), before);
     expect(tester.widget<LinearProgressIndicator>(progress).value, 0);
     expect(controller.pending.keys, unorderedEquals(['first', 'second']));
     expect(find.byType(ExpressiveLoadingIndicator), findsNothing);
@@ -134,6 +137,7 @@ void main() {
     controller.pending['first']!.complete();
     await tester.pumpAndSettle();
     expect(progress, findsNothing);
+    expect(tester.getRect(row), before);
   });
 
   testWidgets('dashboard timeout is reported once and refresh can be retried',
