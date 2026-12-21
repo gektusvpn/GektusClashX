@@ -1,72 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/config.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/views/config/general.dart'
+    show OverrideNetworkSettingsItem;
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-
-class OverrideNetworkSettingsItemNetwork extends ConsumerWidget {
-  const OverrideNetworkSettingsItemNetwork({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final overrideNetworkSettings = ref.watch(
-      appSettingProvider.select((state) => state.overrideNetworkSettings),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListItem.switchItem(
-          title: Text(appLocalizations.overrideNetworkSettings),
-          subtitle: Text(appLocalizations.overrideNetworkSettingsDesc),
-          delegate: SwitchDelegate(
-            value: overrideNetworkSettings,
-            onChanged: (value) {
-              ref.read(appSettingProvider.notifier).updateState(
-                    (state) => state.copyWith(
-                      overrideNetworkSettings: value,
-                    ),
-                  );
-            },
-          ),
-        ),
-        if (!overrideNetworkSettings)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    appLocalizations.managedByProvider,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class VPNItem extends ConsumerWidget {
   const VPNItem({super.key});
@@ -417,41 +362,6 @@ class RouteAddressItem extends ConsumerWidget {
   }
 }
 
-final networkItems = [
-  if (Platform.isAndroid) const VPNItem(),
-  if (Platform.isAndroid)
-    ...generateSection(
-      title: "VPN",
-      items: [
-        const VpnSystemProxyItem(),
-        const BypassDomainItem(),
-        const AllowBypassItem(),
-        const Ipv6Item(),
-      ],
-    ),
-  if (system.isDesktop)
-    ...generateSection(
-      title: appLocalizations.system,
-      items: [
-        const SystemProxyItem(),
-        const BypassDomainItem(),
-      ],
-    ),
-  ...generateSection(
-    title: appLocalizations.options,
-    items: [
-      const OverrideNetworkSettingsItemNetwork(),
-      if (system.isDesktop) const TUNItem(),
-      if (Platform.isMacOS) const AutoSetSystemDnsItem(),
-      const TunStackItem(),
-      if (!system.isDesktop) ...[
-        const RouteModeItem(),
-        const RouteAddressItem(),
-      ]
-    ],
-  ),
-];
-
 class NetworkListView extends ConsumerWidget {
   const NetworkListView({super.key});
 
@@ -492,8 +402,36 @@ class NetworkListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     _initActions(context, ref);
-    return generateListView(
-      networkItems,
-    );
+    return SettingsList(children: [
+      const OverrideNetworkSettingsItem(),
+      if (Platform.isAndroid)
+        const SettingsSection(
+            title: 'VPN',
+            child: SettingsGroup(children: [
+              VPNItem(),
+              VpnSystemProxyItem(),
+              BypassDomainItem(),
+              AllowBypassItem(),
+              Ipv6Item(),
+            ])),
+      if (system.isDesktop)
+        SettingsSection(
+            title: appLocalizations.system,
+            child: const SettingsGroup(children: [
+              SystemProxyItem(),
+              BypassDomainItem(),
+            ])),
+      SettingsSection(
+          title: appLocalizations.options,
+          child: SettingsGroup(children: [
+            if (system.isDesktop) const TUNItem(),
+            if (Platform.isMacOS) const AutoSetSystemDnsItem(),
+            const TunStackItem(),
+            if (!system.isDesktop) ...[
+              const RouteModeItem(),
+              const RouteAddressItem()
+            ],
+          ])),
+    ]);
   }
 }

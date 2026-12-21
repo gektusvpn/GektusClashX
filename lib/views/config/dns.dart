@@ -1,9 +1,10 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class OverrideItem extends ConsumerWidget {
   const OverrideItem({super.key});
@@ -11,15 +12,12 @@ class OverrideItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final override = ref.watch(overrideDnsProvider);
-    return ListItem.switchItem(
-      title: Text(appLocalizations.overrideDns),
-      subtitle: Text(appLocalizations.overrideDnsDesc),
-      delegate: SwitchDelegate(
-        value: override,
-        onChanged: (value) async {
-          ref.read(overrideDnsProvider.notifier).value = value;
-        },
-      ),
+    return ProfilePreferenceSwitch(
+      title: appLocalizations.overrideDns,
+      description: appLocalizations.overrideDnsDesc,
+      value: override,
+      onChanged: (value) =>
+          ref.read(overrideDnsProvider.notifier).value = value,
     );
   }
 }
@@ -601,63 +599,39 @@ class DomainItem extends StatelessWidget {
       );
 }
 
-class DnsOptions extends StatelessWidget {
-  const DnsOptions({super.key});
-
-  @override
-  Widget build(BuildContext context) => Column(
-        children: generateSection(
-          title: appLocalizations.options,
-          items: [
-            const StatusItem(),
-            const ListenItem(),
-            const UseHostsItem(),
-            const UseSystemHostsItem(),
-            const IPv6Item(),
-            const RespectRulesItem(),
-            const PreferH3Item(),
-            const DnsModeItem(),
-            const FakeIpRangeItem(),
-            const FakeIpFilterItem(),
-            const DefaultNameserverItem(),
-            const NameserverPolicyItem(),
-            const NameserverItem(),
-            const FallbackItem(),
-            const ProxyServerNameserverItem(),
-          ],
-        ),
-      );
-}
-
-class FallbackFilterOptions extends StatelessWidget {
-  const FallbackFilterOptions({super.key});
-
-  @override
-  Widget build(BuildContext context) => Column(
-        children: generateSection(
-          title: appLocalizations.fallbackFilter,
-          items: [
-            const GeoipItem(),
-            const GeoipCodeItem(),
-            const GeositeItem(),
-            const IpcidrItem(),
-            const DomainItem(),
-          ],
-        ),
-      );
-}
-
-const dnsItems = <Widget>[
-  OverrideItem(),
-  DnsOptions(),
-  FallbackFilterOptions(),
-];
-
-class DnsListView extends ConsumerWidget {
+class DnsListView extends StatelessWidget {
   const DnsListView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => generateListView(
-        dnsItems,
-      );
+  Widget build(BuildContext context) => SettingsList(children: [
+        const OverrideItem(),
+        SettingsSection(
+            title: appLocalizations.options,
+            child: const SettingsGroup(children: [
+              StatusItem(),
+              ListenItem(),
+              UseHostsItem(),
+              UseSystemHostsItem(),
+              IPv6Item(),
+              RespectRulesItem(),
+              PreferH3Item(),
+              DnsModeItem(),
+              FakeIpRangeItem(),
+              FakeIpFilterItem(),
+              DefaultNameserverItem(),
+              NameserverPolicyItem(),
+              NameserverItem(),
+              FallbackItem(),
+              ProxyServerNameserverItem(),
+            ])),
+        SettingsSection(
+            title: appLocalizations.fallbackFilter,
+            child: const SettingsGroup(children: [
+              GeoipItem(),
+              GeoipCodeItem(),
+              GeositeItem(),
+              IpcidrItem(),
+              DomainItem(),
+            ])),
+      ]);
 }
