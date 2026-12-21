@@ -13,6 +13,7 @@ import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/fade_box.dart';
 import 'package:gektusclashx/widgets/input.dart';
 import 'package:gektusclashx/widgets/list.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/text.dart';
 import 'package:intl/intl.dart';
 
@@ -166,145 +167,145 @@ class BackupAndRecovery extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dav = ref.watch(appDAVSettingProvider);
     final client = dav != null ? DAVClient(dav) : null;
-    return ListView(
+    return SettingsList(
       children: [
-        ListHeader(title: appLocalizations.remote),
-        if (dav == null)
-          ListItem(
-            leading: const Icon(Icons.account_box),
-            title: Text(appLocalizations.noInfo),
-            subtitle: Text(appLocalizations.pleaseBindWebDAV),
-            trailing: FilledButton.tonal(
-              onPressed: () {
-                _showAddWebDAV(dav);
-              },
-              child: Text(
-                appLocalizations.bind,
-              ),
-            ),
-          )
-        else ...[
-          ListItem(
-            leading: const Icon(Icons.account_box),
-            title: TooltipText(
-              text: Text(
-                dav.user,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(appLocalizations.connectivity),
-                  FutureBuilder<bool>(
-                    future: client!.pingCompleter.future,
-                    builder: (_, snapshot) {
-                      final reachable = snapshot.data ?? false;
-                      return Center(
-                        child: FadeThroughBox(
-                          child:
-                              snapshot.connectionState != ConnectionState.done
-                                  ? ExpressiveLoadingIndicator(
-                                      color: context.colorScheme.onSurface,
-                                      semanticsLabel: appLocalizations.checking,
-                                      placeholder: const SizedBox.shrink(),
-                                    )
-                                  : Icon(
-                                      reachable
-                                          ? Icons.check_circle_rounded
-                                          : Icons.error_rounded,
-                                      color: reachable
-                                          ? context.colorScheme.primary
-                                          : context.colorScheme.error,
-                                      semanticLabel: reachable
-                                          ? appLocalizations.webDavReachable
-                                          : appLocalizations.webDavUnreachable,
-                                      size: 16,
-                                    ),
+        SettingsSection(
+            title: appLocalizations.remote,
+            child: SettingsGroup(children: [
+              if (dav == null)
+                ListItem(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: const Text('WebDAV'),
+                  subtitle: Text(appLocalizations.pleaseBindWebDAV),
+                  onTap: () => _showAddWebDAV(dav),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                )
+              else ...[
+                ListItem(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: TooltipText(
+                    text: Text(
+                      dav.user,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(child: Text(appLocalizations.connectivity)),
+                        const SizedBox(width: 8),
+                        FutureBuilder<bool>(
+                          future: client!.pingCompleter.future,
+                          builder: (_, snapshot) {
+                            final reachable = snapshot.data ?? false;
+                            return SizedBox.square(
+                              dimension: 24,
+                              child: FadeThroughBox(
+                                child: snapshot.connectionState !=
+                                        ConnectionState.done
+                                    ? ExpressiveLoadingIndicator(
+                                        color: context.colorScheme.onSurface,
+                                        semanticsLabel:
+                                            appLocalizations.checking,
+                                        placeholder: const SizedBox.shrink(),
+                                      )
+                                    : Icon(
+                                        reachable
+                                            ? Icons.check_circle_rounded
+                                            : Icons.error_rounded,
+                                        color: reachable
+                                            ? context.colorScheme.primary
+                                            : context.colorScheme.error,
+                                        semanticLabel: reachable
+                                            ? appLocalizations.webDavReachable
+                                            : appLocalizations
+                                                .webDavUnreachable,
+                                        size: 16,
+                                      ),
+                              ),
+                            );
+                          },
                         ),
-                      );
+                      ],
+                    ),
+                  ),
+                  trailing: IconButton(
+                    tooltip: appLocalizations.edit,
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _showAddWebDAV(dav),
+                  ),
+                ),
+                ListItem.input(
+                  title: Text(appLocalizations.file),
+                  subtitle: Text(dav.fileName),
+                  delegate: InputDelegate(
+                    title: appLocalizations.file,
+                    value: dav.fileName,
+                    resetValue: defaultDavFileName,
+                    onChanged: (value) {
+                      _handleChange(value, ref);
                     },
                   ),
-                ],
+                ),
+                ListItem(
+                  onTap: () {
+                    _backupOnWebDAV(context, client);
+                  },
+                  leading: const Icon(Icons.backup_outlined),
+                  title: Text(appLocalizations.backup),
+                  subtitle: Text(appLocalizations.remoteBackupDesc),
+                ),
+                ListItem(
+                  onTap: () {
+                    _handleRecoveryOnWebDAV(context, client);
+                  },
+                  leading: const Icon(Icons.restore_rounded),
+                  title: Text(appLocalizations.recovery),
+                  subtitle: Text(appLocalizations.remoteRecoveryDesc),
+                ),
+              ],
+            ])),
+        SettingsSection(
+            title: appLocalizations.local,
+            child: SettingsGroup(children: [
+              ListItem(
+                onTap: () {
+                  _backupOnLocal(context);
+                },
+                leading: const Icon(Icons.backup_outlined),
+                title: Text(appLocalizations.backup),
+                subtitle: Text(appLocalizations.localBackupDesc),
               ),
-            ),
-            trailing: FilledButton.tonal(
-              onPressed: () {
-                _showAddWebDAV(dav);
-              },
-              child: Text(
-                appLocalizations.edit,
+              ListItem(
+                onTap: () {
+                  _handleRecoveryOnLocal(context);
+                },
+                leading: const Icon(Icons.restore_rounded),
+                title: Text(appLocalizations.recovery),
+                subtitle: Text(appLocalizations.localRecoveryDesc),
               ),
-            ),
-          ),
-          const SizedBox(
-            height: 4,
-          ),
-          ListItem.input(
-            title: Text(appLocalizations.file),
-            subtitle: Text(dav.fileName),
-            delegate: InputDelegate(
-              title: appLocalizations.file,
-              value: dav.fileName,
-              resetValue: defaultDavFileName,
-              onChanged: (value) {
-                _handleChange(value, ref);
-              },
-            ),
-          ),
-          ListItem(
-            onTap: () {
-              _backupOnWebDAV(context, client);
-            },
-            title: Text(appLocalizations.backup),
-            subtitle: Text(appLocalizations.remoteBackupDesc),
-          ),
-          ListItem(
-            onTap: () {
-              _handleRecoveryOnWebDAV(context, client);
-            },
-            title: Text(appLocalizations.recovery),
-            subtitle: Text(appLocalizations.remoteRecoveryDesc),
-          ),
-        ],
-        ListHeader(title: appLocalizations.local),
-        ListItem(
-          onTap: () {
-            _backupOnLocal(context);
-          },
-          title: Text(appLocalizations.backup),
-          subtitle: Text(appLocalizations.localBackupDesc),
-        ),
-        ListItem(
-          onTap: () {
-            _handleRecoveryOnLocal(context);
-          },
-          title: Text(appLocalizations.recovery),
-          subtitle: Text(appLocalizations.localRecoveryDesc),
-        ),
-        ListHeader(title: appLocalizations.options),
-        Consumer(builder: (_, ref, __) {
-          final recoveryStrategy = ref.watch(appSettingProvider.select(
-            (state) => state.recoveryStrategy,
-          ));
-          return ListItem(
-            onTap: () {
-              _handleUpdateRecoveryStrategy(ref);
-            },
-            title: Text(appLocalizations.recoveryStrategy),
-            trailing: FilledButton(
-              onPressed: () {
-                _handleUpdateRecoveryStrategy(ref);
-              },
-              child: Text(
-                Intl.message("recoveryStrategy_${recoveryStrategy.name}"),
-              ),
-            ),
-          );
-        }),
+            ])),
+        SettingsSection(
+            title: appLocalizations.options,
+            child: SettingsGroup(children: [
+              Consumer(builder: (_, ref, __) {
+                final recoveryStrategy = ref.watch(appSettingProvider.select(
+                  (state) => state.recoveryStrategy,
+                ));
+                return ListItem(
+                  onTap: () {
+                    _handleUpdateRecoveryStrategy(ref);
+                  },
+                  title: Text(appLocalizations.recoveryStrategy),
+                  subtitle: Text(Intl.message(
+                      "recoveryStrategy_${recoveryStrategy.name}")),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                );
+              }),
+            ])),
       ],
     );
   }
