@@ -87,6 +87,51 @@ void main() {
         currentProfileId: 'provider');
   });
 
+  testWidgets('desktop settings use the pane and scroll from the outer margin',
+      (tester) async {
+    await _mount(tester, const ToolsView(), width: 1220);
+    tester.view.physicalSize = const Size(1220, 500);
+    await tester.pumpAndSettle();
+    final row = find.ancestor(
+        of: find.byIcon(Icons.language_rounded),
+        matching: find.byType(ListTile));
+    expect(tester.getSize(row.first).width, greaterThan(1100));
+    expect(find.byType(Scrollbar), findsOneWidget);
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    expect(position.pixels, 0);
+    await tester.sendEventToBinding(const PointerScrollEvent(
+        position: Offset(1206, 220), scrollDelta: Offset(0, 100)));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+      'motion selector preserves the existing preference and respects system settings',
+      (tester) async {
+    globalState.config = globalState.config.copyWith(
+        appSetting: AppSettingProps.fromJson({'isAnimateToPage': false}));
+    final container = await _mount(tester, Consumer(builder: (context, ref, _) {
+      globalState.appController = AppController(context, ref);
+      return const ThemeManager(child: MotionModeItem());
+    }));
+    final item = find.byType(MotionModeItem);
+    bool reduced() => MediaQuery.of(tester.element(item)).disableAnimations;
+    expect(reduced(), isTrue);
+    await tester.tap(find.text(AppLocalizations.current.motionTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppLocalizations.current.motionFull));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).motionMode, AppMotionMode.full);
+    expect(reduced(), isFalse);
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pumpAndSettle();
+    expect(reduced(), isTrue);
+  });
+
   testWidgets('quick picker keeps distinct suffixes at double text size',
       (tester) async {
     const names = ['Service 01', 'Service 02'];
@@ -109,6 +154,48 @@ void main() {
       expect(text.didExceedMaxLines, isFalse);
       expect(text.size.height, greaterThan(40));
     }
+  });
+
+  testWidgets(
+      'dialog dismissal keeps the locale and only an explicit system choice clears it',
+      (tester) async {
+    globalState.config = globalState.config
+        .copyWith(appSetting: const AppSettingProps(locale: 'ru'));
+    final container = await _mount(tester, const ToolsView());
+    String? locale() => container.read(appSettingProvider).locale;
+    Future<void> open() async {
+      await tester.tap(find.byIcon(Icons.language_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    }
+
+    await open();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(locale(), 'ru');
+    await open();
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(locale(), 'ru');
+    await open();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(locale(), 'ru');
+    await open();
+    final selected = find.widgetWithText(RadioListTile<int>, 'Русский');
+    await tester
+        .tap(find.descendant(of: selected, matching: find.byType(Radio<int>)));
+    await tester.pumpAndSettle();
+    expect(locale(), 'ru');
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(locale(), 'en');
+    await open();
+    await tester.tap(find.text('Как в системе'));
+    await tester.pumpAndSettle();
+    expect(locale(), isNull);
   });
 
   testWidgets('profile warnings identify unusable subscriptions',
@@ -136,6 +223,124 @@ void main() {
         find.text(AppLocalizations.current.trafficExhausted), findsOneWidget);
     expect(find.text('51 минуту назад'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('app access keeps selection when the current mode is pressed',
+      (tester) async {
+    globalState.appState = globalState.appState.copyWith(packages: const [
+      Package(
+          packageName: 'app.one',
+          label: 'Demo',
+          system: false,
+          internet: true,
+          lastUpdateTime: 0),
+    ]);
+    final container = await _mount(tester, Consumer(builder: (context, ref, _) {
+      globalState.appController = AppController(context, ref);
+      return TextButton(
+          onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
+              builder: (_) => const Scaffold(body: AccessView()))),
+          child: const Text('Open'));
+    }), width: 320);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.current;
+    await tester.tap(find.text(strings.appAccessControl));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.excludeFromVpn));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final control = container.read(vpnSettingProvider).accessControl;
+    expect(control.enable, isTrue);
+    expect(control.rejectList, ['app.one']);
+  });
+
+  testWidgets('app switches unlock when managed fields disappear',
+      (tester) async {
+    final container = await _mount(tester, const ApplicationSettingView());
+    final strings = AppLocalizations.current;
+    final minimize = find.widgetWithText(ListTile, strings.minimizeOnExit);
+    expect(tester.widget<ListTile>(minimize).onTap, isNull);
+    expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, strings.autoRun))
+            .onTap,
+        isNotNull);
+    container.read(profilesProvider.notifier).updateProfile(
+        _managed.id, (profile) => profile.copyWith(providerHeaders: const {}));
+    await tester.pumpAndSettle();
+    expect(find.byType(OverrideProviderSettingsItem), findsNothing);
+    expect(tester.widget<ListTile>(minimize).onTap, isNotNull);
+  });
+
+  for (final reduced in [false, true]) {
+    testWidgets('open and close app settings, reduced motion $reduced',
+        (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearAccessibilityFeaturesTestValue);
+      platform.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduced);
+      globalState.appState =
+          globalState.appState.copyWith(viewSize: const Size(360, 900));
+      final container = await _mount(tester, const ToolsView());
+      final strings = AppLocalizations.current;
+      await tester.tap(find.text(strings.application));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final view = find.byType(ApplicationSettingView);
+      final route = ModalRoute.of(tester.element(view))!;
+      expect(route.animation!.isCompleted, reduced);
+      await tester.pumpAndSettle();
+      final minimize = find.widgetWithText(ListTile, strings.minimizeOnExit);
+      expect(tester.widget<ListTile>(minimize).onTap, isNull);
+      await tester.tap(find.text(strings.overrideProviderSettings));
+      await tester.pumpAndSettle();
+      expect(
+          container.read(appSettingProvider).overrideProviderSettings, isTrue);
+      expect(tester.widget<ListTile>(minimize).onTap, isNotNull);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(view, findsNothing);
+      expect(find.text(strings.application), findsOneWidget);
+    });
+  }
+
+  testWidgets('configuration requires opt-in and a matching applied profile',
+      (tester) async {
+    final container = await _mount(tester, const ToolsView(), width: 1100);
+    final item = find.text(AppLocalizations.current.runtimeConfig);
+    expect(item, findsNothing);
+    void setHeader(String? value) =>
+        container.read(profilesProvider.notifier).updateProfile(
+            'provider',
+            (p) => p.copyWith(providerHeaders: {
+                  if (value != null) 'gektusclashx-showconfig': value
+                }));
+    setHeader('false');
+    await tester.pumpAndSettle();
+    expect(item, findsNothing);
+    setHeader('true');
+    await tester.pumpAndSettle();
+    expect(item, findsOneWidget);
+    container.read(runtimeConfigProvider.notifier).state =
+        (id: 'local', config: {'name': 'old'});
+    expect(container.read(visibleRuntimeConfigProvider), isNull);
+    container.read(runtimeConfigProvider.notifier).state =
+        (id: 'provider', config: {'name': 'new'});
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    final viewer = find.byType(CodeEditor);
+    expect(tester.widget<CodeEditor>(viewer).readOnly, isTrue);
+    expect(tester.getSize(viewer).width, greaterThan(900));
+    setHeader(null);
+    await tester.pumpAndSettle();
+    expect(viewer, findsNothing);
+    expect(container.read(visibleRuntimeConfigProvider), isNull);
   });
 
   testWidgets(
