@@ -1709,6 +1709,7 @@ class AppController {
       Map<String, Object?> request, ProxySwitchResult? reply) async {
     if (!_isProxyIntentCurrent(profile, group, intent)) return;
     final key = (profile, group);
+    commonPrint.log(proxySwitchDiagnostic(reply));
     if (reply == null ||
         reply.status == 'unknown' ||
         reply.status == 'pending' ||

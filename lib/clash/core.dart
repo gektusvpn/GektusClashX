@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/diagnostics.dart';
 import 'package:gektusclashx/common/process_icon.dart';
 import 'package:gektusclashx/common/proxy_snapshot.dart';
 import 'package:gektusclashx/common/startup_diagnostics.dart';
@@ -107,11 +108,22 @@ class ClashCore {
   Future<void> cancelSetup(String operationId) =>
       clashInterface.cancelSetup(operationId);
 
-  Future<({String? snapshot, List<Group>? groups})> getProxiesGroups({
+  final _probes = ProbeDiagnostics();
+
+  Future<({String? snapshot, List<Group>? groups, bool needsGlobalChoice})>
+      getProxiesGroups({
     required String? snapshot,
   }) async {
     final reply = await clashInterface.getProxies(snapshot: snapshot);
-    return decodeProxyListReply(reply, snapshot, _buildProxyGroups);
+    final summary = _probes.update(reply['probes']);
+    if (summary != null) commonPrint.log(summary);
+    final decoded = decodeProxyListReply(reply, snapshot, _buildProxyGroups);
+    return (
+      snapshot: decoded.snapshot,
+      groups: decoded.groups,
+      needsGlobalChoice:
+          reply['proxies']?['GLOBAL']?['requires-choice'] == true,
+    );
   }
 
   List<Group> _buildProxyGroups(Map proxies) {
