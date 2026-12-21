@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/motion.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
@@ -570,8 +571,6 @@ class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
   static const _extendedWidth = 216.0;
   static const _actionPadding =
       EdgeInsets.fromLTRB(_desktopRailItemInset, 8, _desktopRailItemInset, 16);
-  static final _spatialSpring =
-      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
   static final _effectsSpring =
       SpringDescription.withDampingRatio(mass: 1, stiffness: 1600, ratio: 1);
 
@@ -616,7 +615,7 @@ class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
       return;
     }
     unawaited(_width.animateWith(SpringSimulation(
-        _spatialSpring, _width.value, target, _width.velocity,
+        defaultSpatialSpring, _width.value, target, _width.velocity,
         snapToEnd: true)));
     unawaited(_labels.animateWith(SpringSimulation(
         _effectsSpring, _labels.value, target, 0,

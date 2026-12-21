@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'package:gektusclashx/common/motion.dart';
+
 import 'tv_controls.dart';
 
 /// Adds the clear scale, outline, and glow used for D-pad focus on Android TV.
@@ -48,10 +50,10 @@ class _TVFocusEffectState extends State<TVFocusEffect> {
       onFocusChange: _handleFocusChange,
       child: AnimatedScale(
         scale: _focused && !MediaQuery.disableAnimationsOf(context) ? 1.025 : 1,
-        duration: const Duration(milliseconds: 150),
+        duration: fastEffectsDuration(context),
         curve: Curves.easeOutCubic,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: fastEffectsDuration(context),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
@@ -99,7 +101,9 @@ class _EffectGestureDetectorState extends State<EffectGestureDetector> {
   @override
   Widget build(BuildContext context) => AnimatedScale(
         scale: MediaQuery.disableAnimationsOf(context) ? 1 : _scale,
-        duration: kThemeAnimationDuration,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : kThemeAnimationDuration,
         curve: Curves.easeOut,
         child: GestureDetector(
           onLongPress: widget.onLongPress,
@@ -144,7 +148,8 @@ Widget proxyDecorator(
 ) =>
     AnimatedBuilder(
       animation: animation,
-      builder: (_, child) {
+      builder: (context, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child!;
         final animValue = Curves.easeInOut.transform(animation.value);
         final scale = lerpDouble(1, 1.02, animValue)!;
         return Transform.scale(
