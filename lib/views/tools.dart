@@ -248,8 +248,14 @@ class _LocaleItem extends ConsumerWidget {
   final FocusNode? focusNode;
 
   String _getLocaleString(BuildContext context, Locale? locale) {
-    if (locale == null) return AppLocalizations.of(context).defaultText;
-    return Intl.message(locale.toString());
+    return switch (locale?.languageCode) {
+      null => AppLocalizations.of(context).systemLanguage,
+      'en' => 'English',
+      'ja' => '日本語',
+      'ru' => 'Русский',
+      'zh' => '简体中文',
+      _ => Intl.message(locale.toString()),
+    };
   }
 
   @override
@@ -257,7 +263,6 @@ class _LocaleItem extends ConsumerWidget {
     final appLocale = AppLocalizations.of(context);
     final locale =
         ref.watch(appSettingProvider.select((state) => state.locale));
-    final subTitle = locale ?? appLocale.defaultText;
     final currentLocale = utils.getLocaleForString(locale);
     return ListItem<Locale?>.options(
       focusNode: focusNode,
@@ -265,7 +270,7 @@ class _LocaleItem extends ConsumerWidget {
         child: Icon(Icons.language_rounded),
       ),
       title: Text(appLocale.language),
-      subtitle: Text(Intl.message(subTitle)),
+      subtitle: Text(_getLocaleString(context, currentLocale)),
       trailing: Icon(
         Icons.expand_more_rounded,
         color: context.colorScheme.onSurfaceVariant,
@@ -300,6 +305,7 @@ class _ThemeItem extends StatelessWidget {
       trailing: const _SettingsChevron(),
       delegate: OpenDelegate(
         title: appLocale.theme,
+        maxWidth: 460,
         widget: const ThemeView(),
       ),
     );
