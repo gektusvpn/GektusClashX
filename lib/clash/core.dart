@@ -196,9 +196,8 @@ class ClashCore {
     return connections;
   }
 
-  void closeConnection(String id) {
-    clashInterface.closeConnection(id);
-  }
+  Future<bool> closeConnection(String id) async =>
+      clashInterface.closeConnection(id);
 
   Future<bool> closeConnections() async => clashInterface.closeConnections();
 

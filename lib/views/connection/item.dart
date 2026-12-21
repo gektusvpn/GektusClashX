@@ -1,17 +1,16 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/process_icon.dart';
+import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/plugins/app.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 enum ConnectionRowMode { active, log }
-
-/// Fixed row height so the Active list and the Log's CacheItemExtentListView can
-/// both use a constant extent — cheap virtualization, no per-item text measuring.
-const double kConnRowExtent = 76;
 
 // App icons are stable per process; cache the load future so the 2s connections
 // re-poll doesn't recreate it on every rebuild — recreating reset the FutureBuilder
@@ -22,22 +21,67 @@ final Map<String, Future<ImageProvider?>?> _packageIconCache = {};
 Future<ImageProvider?>? _packageIconFuture(String process) =>
     _packageIconCache.putIfAbsent(process, () => app?.getPackageIcon(process));
 
-// Short English connection age: now / 12s / 3m / 2h / 1d.
-String _shortAge(DateTime start) {
-  final s = DateTime.now().difference(start).inSeconds;
-  if (s < 5) return 'now';
-  if (s < 60) return '${s}s';
-  final m = s ~/ 60;
-  if (m < 60) return '${m}m';
-  final h = m ~/ 60;
-  if (h < 24) return '${h}h';
-  return '${h ~/ 24}d';
+class ConnectionList extends StatelessWidget {
+  const ConnectionList({
+    super.key,
+    required this.controller,
+    required this.state,
+    required this.mode,
+    this.onBlock,
+  });
+
+  final ScrollController controller;
+  final ConnectionsState state;
+  final ConnectionRowMode mode;
+  final ValueChanged<String>? onBlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final items = state.list;
+    final log = mode == ConnectionRowMode.log;
+    if (items.isEmpty) {
+      return NullStatus(
+          label: state.query.trim().isNotEmpty || state.keywords.isNotEmpty
+              ? strings.connectionsNotFound
+              : log
+                  ? strings.connectionsLogEmpty
+                  : strings.connectionsEmpty);
+    }
+
+    return CommonScrollBar(
+      controller: controller,
+      child: ListView.builder(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[log ? items.length - 1 - index : index];
+          return Padding(
+            key: ValueKey(item.id),
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Center(
+                child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Material(
+                color: context.colorScheme.surfaceContainer,
+                borderRadius: settingsRowRadius(index, items.length),
+                clipBehavior: Clip.antiAlias,
+                child: ConnectionRow(
+                  connection: item,
+                  mode: mode,
+                  onClickKeyword: context.commonScaffoldState?.addKeyword,
+                  onBlock: onBlock == null ? null : () => onBlock!(item.id),
+                ),
+              ),
+            )),
+          );
+        },
+      ),
+    );
+  }
 }
 
-/// One connection rendered as a dense, fixed-height 2-line row: the originating
-/// app's icon (with the destination country flag as a corner badge), host:port +
-/// down traffic on line 1, a row of badges (process · age · exit node) + up traffic
-/// on line 2, and (Active only) a disconnect button.
 class ConnectionRow extends StatelessWidget {
   const ConnectionRow({
     super.key,
@@ -49,102 +93,243 @@ class ConnectionRow extends StatelessWidget {
 
   final Connection connection;
   final ConnectionRowMode mode;
-  final Function(String)? onClickKeyword;
+  final ValueChanged<String>? onClickKeyword;
   final VoidCallback? onBlock;
 
   @override
   Widget build(BuildContext context) {
-    final m = connection.metadata;
-    final colorScheme = context.colorScheme;
-    final host = m.host.isNotEmpty ? m.host : m.destinationIP;
-    final hostLine =
-        m.destinationPort.isNotEmpty ? '$host:${m.destinationPort}' : host;
-    final down = TrafficValue(value: connection.download?.toInt()).show;
-    final up = TrafficValue(value: connection.upload?.toInt()).show;
+    final strings = AppLocalizations.of(context);
+    final meta = connection.metadata;
+    final colors = context.colorScheme;
+    final text = context.textTheme;
+    final supporting =
+        text.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
+    final isActive = mode == ConnectionRowMode.active;
+    final direct = connection.outbound == 'DIRECT';
+    final exit = _outboundLabel(strings);
+    final origin = [
+      if (meta.process.isNotEmpty) meta.process,
+      meta.network.toUpperCase(),
+    ].join(' · ');
+    final time = isActive
+        ? utils.getTimeText(
+            DateTime.now().difference(connection.start).inMilliseconds, strings)
+        : DateFormat.Hms().format(connection.start.toLocal());
+    final destination = connection.destination.isEmpty
+        ? strings.unknown
+        : connection.destination;
+    final outbound = Row(children: [
+      Icon(direct ? Icons.arrow_forward_rounded : Icons.route_outlined,
+          size: 18,
+          color: colors.primary,
+          semanticLabel: strings.connectionRoute),
+      const SizedBox(width: 6),
+      Expanded(
+          child: EmojiText(exit,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelLarge?.copyWith(color: colors.primary))),
+    ]);
+    final transfer = Wrap(spacing: 12, runSpacing: 4, children: [
+      if (connection.download != null)
+        _traffic(context, strings.download, Icons.south_rounded,
+            connection.download!),
+      if (connection.upload != null)
+        _traffic(
+            context, strings.upload, Icons.north_rounded, connection.upload!),
+      Text(time,
+          style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+    ]);
 
     return InkWell(
-      onTap: () {},
-      child: SizedBox(
-        height: kConnRowExtent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              _leading(context),
+      onTap: () => _showDetails(context),
+      child: LayoutBuilder(builder: (context, bounds) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final wide = bounds.maxWidth >= 840 * scale.clamp(1, 2);
+        final showIcon = bounds.maxWidth >= 350 && scale < 1.6;
+        return Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
+          child: Row(children: [
+            if (showIcon) ...[
+              _icon(context),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: EmojiText(
-                            hostLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        _traffic(context, Icons.south_rounded, down),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(child: _badges(context)),
-                        const SizedBox(width: 10),
-                        _traffic(context, Icons.north_rounded, up),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (mode == ConnectionRowMode.active && onBlock != null) ...[
-                const SizedBox(width: 10),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(),
-                  iconSize: 24,
-                  color: colorScheme.onSurfaceVariant,
-                  icon: const Icon(Icons.link_off_rounded),
-                  onPressed: onBlock,
-                ),
-                const SizedBox(width: 4),
-              ],
             ],
-          ),
-        ),
-      ),
+            Expanded(
+              flex: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(destination,
+                      style: text.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                  Text(origin,
+                      style: supporting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                  if (!wide) ...[outbound, transfer],
+                ],
+              ),
+            ),
+            if (wide) ...[
+              const SizedBox(width: 16),
+              Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      outbound,
+                      if (connection.chains.length > 1)
+                        EmojiText(connection.routeGroups.join(' / '),
+                            style: supporting,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis)
+                      else if (connection.matchedRule.isNotEmpty)
+                        Text(connection.matchedRule,
+                            style: supporting,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                    ],
+                  )),
+              const SizedBox(width: 16),
+              Expanded(
+                  flex: 3,
+                  child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: transfer)),
+            ],
+            if (isActive && onBlock != null)
+              IconButton(
+                tooltip: strings.connectionClose,
+                onPressed: onBlock,
+                icon: const Icon(Icons.link_off_rounded),
+              )
+            else
+              Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
+          ]),
+        );
+      }),
     );
   }
 
-  // App icon (or generic icon) with the destination country flag as a small corner
-  // badge. The badge renders only when a country is actually known.
-  Widget _leading(BuildContext context) => SizedBox(
-        width: 44,
-        height: 44,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            _icon(context),
-            Positioned(
-              right: -2,
-              bottom: -2,
-              child: ConnectionFlag(
-                connection: connection,
-                size: 20,
-                badge: true,
-              ),
-            ),
-          ],
-        ),
-      );
+  String _outboundLabel(AppLocalizations strings) =>
+      switch (connection.outbound) {
+        '' => strings.connectionRouteUnknown,
+        'DIRECT' => strings.connectionDirect,
+        final name => name,
+      };
+
+  Widget _traffic(
+      BuildContext context, String label, IconData icon, num value) {
+    final color = context.colorScheme.onSurfaceVariant;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 16, color: color, semanticLabel: label),
+      const SizedBox(width: 2),
+      Flexible(
+          child: Text(TrafficValue(value: value.toInt()).show,
+              style: context.textTheme.bodySmall?.copyWith(color: color))),
+    ]);
+  }
+
+  Future<void> _showDetails(BuildContext context) async {
+    final strings = AppLocalizations.of(context);
+    final meta = connection.metadata;
+    final keyword = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        Widget field(String label, String value, {String? filter}) => Row(
+              children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(label,
+                          style: context.textTheme.labelLarge
+                              ?.copyWith(color: context.colorScheme.primary)),
+                      const SizedBox(height: 4),
+                      Text.rich(TextSpan(children: emojiTextSpans(value)),
+                          style: context.textTheme.bodyLarge),
+                    ])),
+                if (filter != null && onClickKeyword != null)
+                  IconButton(
+                    icon: const Icon(Icons.filter_alt_outlined),
+                    tooltip: strings.connectionFilter,
+                    onPressed: () => Navigator.of(context).pop(filter),
+                  ),
+              ],
+            );
+        return AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.all(16),
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 500),
+          title: Row(children: [
+            Expanded(
+                child: Text(strings.connectionDetails,
+                    style: MediaQuery.textScalerOf(context).scale(16) > 20
+                        ? context.textTheme.titleMedium
+                        : null)),
+            CloseButton(onPressed: () => Navigator.of(context).pop()),
+          ]),
+          content: SelectionArea(
+              child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              field(strings.connectionProcess,
+                  meta.process.isEmpty ? strings.unknown : meta.process,
+                  filter: meta.process.isEmpty ? null : meta.process),
+              if (meta.sourceIP.isNotEmpty)
+                field(
+                    strings.source,
+                    Uri(
+                            host: meta.sourceIP,
+                            port: int.tryParse(meta.sourcePort))
+                        .authority),
+              field(
+                  strings.connectionDestination,
+                  [
+                    if (connection.destination.isNotEmpty)
+                      connection.destination
+                    else
+                      strings.unknown,
+                    if (meta.host.isNotEmpty &&
+                        meta.destinationIP.isNotEmpty &&
+                        meta.destinationIP != meta.host)
+                      meta.destinationIP,
+                    meta.network.toUpperCase(),
+                  ].join('\n')),
+              if (connection.chains.length > 1)
+                field(strings.connectionGroups,
+                    connection.routeGroups.join(' / ')),
+              field(strings.connectionOutbound, _outboundLabel(strings),
+                  filter:
+                      connection.outbound.isEmpty ? null : connection.outbound),
+              if (connection.matchedRule.isNotEmpty)
+                field(strings.connectionRule, connection.matchedRule),
+              field(
+                  strings.time,
+                  DateFormat.yMMMd()
+                      .add_Hms()
+                      .format(connection.start.toLocal())),
+              if (connection.download != null || connection.upload != null)
+                field(
+                    strings.traffic,
+                    [
+                      if (connection.download != null)
+                        '${strings.download}  ${TrafficValue(value: connection.download!.toInt()).show}',
+                      if (connection.upload != null)
+                        '${strings.upload}  ${TrafficValue(value: connection.upload!.toInt()).show}',
+                    ].join('\n')),
+            ],
+          )),
+        );
+      },
+    );
+    if (context.mounted && keyword != null) onClickKeyword?.call(keyword);
+  }
 
   // The originating app's icon (rounded square, tappable to filter by process).
   // Falls back to a generic icon when the connection has no app process (system
@@ -163,11 +348,6 @@ class ConnectionRow extends StatelessWidget {
     return FutureBuilder<ImageProvider?>(
       future: future,
       builder: (_, snapshot) {
-        // Neutral placeholder while the icon loads (cached) — never the globe, so
-        // app rows don't flash the generic icon.
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _square(context, child: const SizedBox.shrink());
-        }
         final icon = snapshot.data;
         if (icon == null) return _genericIcon(context);
         return GestureDetector(
@@ -189,7 +369,9 @@ class ConnectionRow extends StatelessWidget {
   Widget _genericIcon(BuildContext context) => _square(
         context,
         child: Icon(
-          Icons.public_rounded,
+          connection.metadata.process.isEmpty
+              ? Icons.public_rounded
+              : Icons.apps_rounded,
           size: 22,
           color: context.colorScheme.onSurfaceVariant,
         ),
@@ -205,80 +387,4 @@ class ConnectionRow extends StatelessWidget {
         alignment: Alignment.center,
         child: child,
       );
-
-  Widget _traffic(BuildContext context, IconData icon, String value) {
-    final c = context.colorScheme.onSurfaceVariant;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: c),
-        const SizedBox(width: 2),
-        Text(
-          value,
-          style: context.textTheme.bodyMedium?.copyWith(color: c),
-        ),
-      ],
-    );
-  }
-
-  // Bottom line: process · age · exit node, each as a small badge.
-  Widget _badges(BuildContext context) {
-    final style = context.textTheme.bodySmall?.copyWith(
-      color: context.colorScheme.onSurfaceVariant,
-    );
-    final process = connection.metadata.process;
-    final exit = connection.chains.isNotEmpty ? connection.chains.last : '';
-    return Row(
-      children: [
-        if (process.isNotEmpty) ...[
-          Flexible(
-            child: _badge(
-              context,
-              Text(
-                process,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-              ),
-              onTap: () => onClickKeyword?.call(process),
-            ),
-          ),
-          const SizedBox(width: 5),
-        ],
-        _badge(context, Text(_shortAge(connection.start), style: style)),
-        if (exit.isNotEmpty) ...[
-          const SizedBox(width: 5),
-          Flexible(
-            child: _badge(
-              context,
-              EmojiText(
-                exit,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-              ),
-              onTap: () => onClickKeyword?.call(exit),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _badge(BuildContext context, Widget child, {VoidCallback? onTap}) {
-    final box = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: child,
-    );
-    if (onTap == null) return box;
-    return InkWell(
-      borderRadius: BorderRadius.circular(7),
-      onTap: onTap,
-      child: box,
-    );
-  }
 }

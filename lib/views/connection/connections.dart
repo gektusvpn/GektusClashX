@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
@@ -7,20 +11,14 @@ import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/zashboard.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import 'item.dart';
 import 'requests.dart';
 
 enum _ConnTab { active, log }
 
-/// The merged "Connections" page: one nav entry hosting an Active/Log segmented
-/// switch over an IndexedStack of the two bodies. Owns the shared app-bar (actions,
-/// search, keyword chips) and routes the close-all action to the Active tab only.
 class ConnectionsView extends ConsumerStatefulWidget {
   const ConnectionsView({super.key});
 
@@ -31,23 +29,69 @@ class ConnectionsView extends ConsumerStatefulWidget {
 class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     with PageMixin {
   _ConnTab _tab = _ConnTab.active;
+  final _active = GlobalKey<_ActiveConnectionsBodyState>();
   String _query = '';
   List<String> _keywords = const [];
 
+  Future<void> _closeAll() async {
+    final strings = appLocalizations;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(strings.closeAllConnections),
+        content: Text(strings.connectionCloseWarning),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(strings.cancel)),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(strings.connectionCloseConfirm)),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      if (await clashCore.closeConnections()) return;
+    } catch (_) {
+      // IPC failures and a negative reply have the same recovery.
+    } finally {
+      _active.currentState?._syncPolling();
+    }
+    if (mounted) globalState.showNotifier(strings.connectionsCloseFailed);
+  }
+
   @override
   List<Widget> get actions => [
-        if (_tab == _ConnTab.active)
-          IconButton(
-            tooltip: appLocalizations.closeAllConnections,
-            onPressed: () async {
-              if (!await clashCore.closeConnections()) {
-                globalState.showNotifier('Could not close all connections');
-              }
-            },
-            icon: const Icon(Icons.delete_sweep_outlined),
+        if (_tab == _ConnTab.log)
+          const _ZashboardButton()
+        else
+          CommonPopupBox(
+            targetBuilder: (open, focus, states) => IconButton(
+              tooltip: appLocalizations.more,
+              focusNode: focus,
+              statesController: states,
+              onPressed: open,
+              icon: const Icon(Icons.more_vert),
+            ),
+            popup: CommonPopupMenu(
+              separateLastItem: true,
+              items: [
+                PopupMenuItemData(
+                  label: 'zashboard',
+                  icon: Icons.dashboard_outlined,
+                  onPressed: () => openZashboard(context,
+                      inApp: ref.read(appSettingProvider).zashboardInApp),
+                ),
+                PopupMenuItemData(
+                  label: appLocalizations.closeAllConnections,
+                  icon: Icons.link_off_rounded,
+                  onPressed: _closeAll,
+                ),
+              ],
+            ),
           ),
-        // Placed last so it sits to the right of the search button (default order).
-        const _ZashboardButton(),
       ];
 
   @override
@@ -75,7 +119,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
             !(ref.read(isAndroidTVProvider).valueOrNull ?? false),
       ),
       (prev, next) {
-        if (prev != next && next == true) {
+        if (prev != next && next) {
           initPageState();
         }
       },
@@ -86,58 +130,39 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   void _selectTab(_ConnTab tab) {
     if (_tab == tab) return;
     setState(() => _tab = tab);
-    // Re-push the app-bar so the close-all action appears/disappears with the tab.
-    initPageState();
+    context.commonScaffoldState?.actions = actions;
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-          child: Center(
-            child: CommonTabBar<_ConnTab>(
-              groupValue: _tab,
-              thumbColor: context.colorScheme.surface,
-              backgroundColor: context.colorScheme.surfaceContainerHighest,
-              onValueChanged: (value) {
-                if (value != null) _selectTab(value);
-              },
-              children: {
-                _ConnTab.active: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text(appLocalizations.connectionsActive),
-                ),
-                _ConnTab.log: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text(appLocalizations.connectionsLog),
-                ),
-              },
-            ),
-          ),
-        ),
-        Expanded(
-          child: IndexedStack(
-            index: _tab.index,
-            children: [
-              ActiveConnectionsBody(
-                query: _query,
-                keywords: _keywords,
-                active: _tab == _ConnTab.active,
-              ),
-              LogConnectionsBody(
-                query: _query,
-                keywords: _keywords,
-              ),
+  Widget build(BuildContext context) => DefaultTabController(
+        length: _ConnTab.values.length,
+        animationDuration:
+            MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
+        child: Column(children: [
+          TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            onTap: (index) => _selectTab(_ConnTab.values[index]),
+            tabs: [
+              Tab(text: appLocalizations.connectionsActive),
+              Tab(text: appLocalizations.connectionsLog),
             ],
           ),
-        ),
-      ],
-    );
-  }
+          Expanded(
+            child: IndexedStack(
+              index: _tab.index,
+              children: [
+                ActiveConnectionsBody(
+                  key: _active,
+                  query: _query,
+                  keywords: _keywords,
+                  active: _tab == _ConnTab.active,
+                ),
+                LogConnectionsBody(query: _query, keywords: _keywords),
+              ],
+            ),
+          ),
+        ]),
+      );
 }
 
 /// Opens zashboard pointed at this client's external-controller — in the
@@ -191,7 +216,7 @@ class ActiveConnectionsBody extends ConsumerStatefulWidget {
 class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
     with WidgetsBindingObserver {
   final _connectionsStateNotifier = ValueNotifier<ConnectionsState>(
-    const ConnectionsState(),
+    const ConnectionsState(loading: true),
   );
   final ScrollController _scrollController = ScrollController(
     keepScrollOffset: false,
@@ -199,8 +224,11 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
 
   Timer? timer;
   bool _isPageVisible = false;
+  bool _foreground = true;
+  bool _failed = false;
+  int _generation = 0;
 
-  bool get _shouldPoll => widget.active && _isPageVisible;
+  bool get _shouldPoll => widget.active && _isPageVisible && _foreground;
 
   @override
   void initState() {
@@ -218,7 +246,7 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
             !(ref.read(isAndroidTVProvider).valueOrNull ?? false),
       ),
       (prev, next) {
-        _isPageVisible = next == true;
+        _isPageVisible = next;
         _syncPolling();
       },
       fireImmediately: true,
@@ -243,44 +271,45 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
 
   void _syncPolling() {
     timer?.cancel();
-    timer = null;
-    if (_shouldPoll) {
-      _updateConnections();
-    }
+    final generation = ++_generation;
+    if (_shouldPoll) unawaited(_updateConnections(generation));
   }
 
-  Future<void> _updateConnections() async {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted && _shouldPoll) {
-        _connectionsStateNotifier.value =
-            _connectionsStateNotifier.value.copyWith(
-          connections: await clashCore.getConnections(),
-        );
-        timer = Timer(const Duration(seconds: 2), () async {
-          _updateConnections();
-        });
-      }
-    });
+  Future<void> _updateConnections(int generation) async {
+    List<Connection>? result;
+    try {
+      result = await clashCore.getConnections();
+    } catch (_) {
+      // The core may be restarting. Keep polling while the tab is visible.
+    }
+    if (!mounted || generation != _generation || !_shouldPoll) return;
+    if (_failed != (result == null)) setState(() => _failed = result == null);
+    _connectionsStateNotifier.value = _connectionsStateNotifier.value.copyWith(
+      connections: result ?? const [],
+      loading: false,
+    );
+    timer =
+        Timer(const Duration(seconds: 2), () => _updateConnections(generation));
   }
 
   Future<void> _handleBlockConnection(String id) async {
-    clashCore.closeConnection(id);
+    var closed = false;
+    try {
+      closed = await clashCore.closeConnection(id);
+    } catch (_) {
+      // Refresh after a lost response too.
+    }
     if (!mounted) return;
-    _connectionsStateNotifier.value = _connectionsStateNotifier.value.copyWith(
-      connections: await clashCore.getConnections(),
-    );
+    if (!closed) {
+      globalState.showNotifier(appLocalizations.connectionCloseFailed);
+    }
+    _syncPolling();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Don't keep polling getConnections() every 2s while the app is backgrounded.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      timer?.cancel();
-      timer = null;
-    } else if (state == AppLifecycleState.resumed) {
-      _syncPolling();
-    }
+    _foreground = state == AppLifecycleState.resumed;
+    _syncPolling();
   }
 
   @override
@@ -289,7 +318,6 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
     timer?.cancel();
     _connectionsStateNotifier.dispose();
     _scrollController.dispose();
-    timer = null;
     super.dispose();
   }
 
@@ -297,36 +325,20 @@ class _ActiveConnectionsBodyState extends ConsumerState<ActiveConnectionsBody>
   Widget build(BuildContext context) =>
       ValueListenableBuilder<ConnectionsState>(
         valueListenable: _connectionsStateNotifier,
-        builder: (_, state, __) {
-          final connections = state.list;
-          if (connections.isEmpty) {
-            return NullStatus(
-              label:
-                  appLocalizations.nullTip(appLocalizations.connectionsActive),
-            );
+        builder: (context, state, _) {
+          if (state.loading) {
+            return Center(
+                child: ExpressiveLoadingIndicator.page(context,
+                    semanticsLabel: appLocalizations.connectionsActive));
           }
-          return CommonScrollBar(
+          if (_failed) {
+            return NullStatus(label: appLocalizations.connectionsLoadFailed);
+          }
+          return ConnectionList(
             controller: _scrollController,
-            child: ListView.separated(
-              controller: _scrollController,
-              itemBuilder: (_, index) {
-                final connection = connections[index];
-                return ConnectionRow(
-                  key: Key(connection.id),
-                  connection: connection,
-                  onClickKeyword: (value) {
-                    context.commonScaffoldState?.addKeyword(value);
-                  },
-                  onBlock: () {
-                    _handleBlockConnection(connection.id);
-                  },
-                );
-              },
-              separatorBuilder: (context, index) => const Divider(
-                height: 0,
-              ),
-              itemCount: connections.length,
-            ),
+            state: state,
+            mode: ConnectionRowMode.active,
+            onBlock: _handleBlockConnection,
           );
         },
       );
