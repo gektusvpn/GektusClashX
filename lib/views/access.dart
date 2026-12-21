@@ -11,6 +11,7 @@ import 'package:gektusclashx/plugins/app.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
+import 'package:gektusclashx/widgets/settings_group.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 
 class AccessView extends ConsumerStatefulWidget {
@@ -82,7 +83,6 @@ class _AccessViewState extends ConsumerState<AccessView> {
 
   @override
   void dispose() {
-    _persist();
     _searchFocusNode.removeListener(_onSearchFocusChange);
     _searchFocusNode.dispose();
     _searchController.dispose();
@@ -184,52 +184,64 @@ class _AccessViewState extends ConsumerState<AccessView> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _persist();
       },
-      child: Column(
-        children: [
-          ListItem.switchItem(
-            title: Text(appLocale.appAccessControl),
-            delegate: SwitchDelegate(
-              value: _enabled,
-              onChanged: (v) => setState(() {
-                _enabled = v;
-                _dirty = true;
-              }),
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: DisabledMask(
-              status: !_enabled,
-              child: Column(
-                children: [
-                  Padding(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        ProfilePreferenceSwitch(
+                          title: appLocale.appAccessControl,
+                          description: !_enabled
+                              ? appLocale.accessControlDesc
+                              : isWhitelist
+                                  ? appLocale.accessControlAllowDesc
+                                  : appLocale.accessControlNotAllowDesc,
+                          value: _enabled,
+                          onChanged: (v) => setState(() {
+                            _enabled = v;
+                            _dirty = true;
+                          }),
+                        ),
+                        GestureDetector(
+                          excludeFromSemantics: true,
+                          onLongPress: _showModeHelp,
+                          child: SettingsChoices<AccessControlMode>(
+                            value: _mode,
+                            labels: {
+                              AccessControlMode.acceptSelected:
+                                  appLocale.includeInVpn,
+                              AccessControlMode.rejectSelected:
+                                  appLocale.excludeFromVpn,
+                            },
+                            icons: const {
+                              AccessControlMode.acceptSelected:
+                                  Icons.add_circle_outline_rounded,
+                              AccessControlMode.rejectSelected:
+                                  Icons.remove_circle_outline_rounded,
+                            },
+                            onChanged: (mode) {
+                              if (mode != _mode) _switchMode();
+                            },
+                          ),
+                        ),
+                      ]),
+                ),
+              ),
+              PinnedHeaderSliver(
+                child: Material(
+                  color: context.colorScheme.surface,
+                  child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: GestureDetector(
-                      onLongPress: _showModeHelp,
-                      child: SegmentedButton<AccessControlMode>(
-                        segments: [
-                          ButtonSegment(
-                            value: AccessControlMode.acceptSelected,
-                            label: Text(appLocale.includeInVpn),
-                            icon: const Icon(Icons.check_circle_outline,
-                                size: 18),
-                          ),
-                          ButtonSegment(
-                            value: AccessControlMode.rejectSelected,
-                            label: Text(appLocale.excludeFromVpn),
-                            icon: const Icon(Icons.remove_circle_outline,
-                                size: 18),
-                          ),
-                        ],
-                        selected: {_mode},
-                        onSelectionChanged: (_) => _switchMode(),
-                        showSelectedIcon: false,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                     child: TextField(
                       controller: _searchController,
                       focusNode: _searchFocusNode,
@@ -242,15 +254,19 @@ class _AccessViewState extends ConsumerState<AccessView> {
                       decoration: InputDecoration(
                         hintText: appLocale.search,
                         prefixIcon: const Icon(Icons.search, size: 20),
-                        isDense: true,
+                        filled: true,
+                        fillColor: context.colorScheme.surfaceContainerHigh,
                         contentPadding: const EdgeInsets.symmetric(
                             vertical: 8, horizontal: 12),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                          borderRadius: BorderRadius.circular(28),
                         ),
                         suffixIcon: _query.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, size: 18),
+                                tooltip: MaterialLocalizations.of(context)
+                                    .clearButtonTooltip,
+                                icon: const Icon(Icons.clear_rounded, size: 20),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _query = '');
@@ -261,83 +277,100 @@ class _AccessViewState extends ConsumerState<AccessView> {
                       onChanged: (v) => setState(() => _query = v),
                     ),
                   ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.android),
-                          tooltip: appLocale.systemApp,
-                          isSelected: _showSystem,
-                          onPressed: () => setState(() {
-                            _showSystem = !_showSystem;
-                            _dirty = true;
-                          }),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.wifi_off),
-                          tooltip: appLocale.noNetworkApp,
-                          isSelected: _showNoInternet,
-                          onPressed: () => setState(() {
-                            _showNoInternet = !_showNoInternet;
-                            _dirty = true;
-                          }),
-                        ),
-                        const Spacer(),
-                        if (_selectedSet.isNotEmpty)
-                          TextButton.icon(
-                            icon: const Icon(Icons.clear_all, size: 18),
-                            label: Text('${_selectedSet.length}'),
-                            onPressed: () => setState(() {
-                              _selectedSet.clear();
-                              _dirty = true;
-                            }),
-                          ),
-                      ],
+                ),
+              ),
+              SliverToBoxAdapter(
+                  child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.android),
+                      tooltip: appLocale.systemApp,
+                      isSelected: _showSystem,
+                      onPressed: () => setState(() {
+                        _showSystem = !_showSystem;
+                        _dirty = true;
+                      }),
                     ),
-                  ),
-                  Expanded(
-                    child: FutureBuilder(
-                      future: _loadCompleter.future,
-                      builder: (_, snap) {
-                        if (snap.connectionState != ConnectionState.done) {
-                          return Center(
-                              child: ExpressiveLoadingIndicator.page(context,
-                                  semanticsLabel: appLocale.appAccessControl));
-                        }
-                        if (filtered.isEmpty) {
-                          return Center(
-                            child: Text(
-                              appLocale.noData,
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                          );
-                        }
-                        return ListView.builder(
-                          controller: _scrollController,
-                          itemCount: filtered.length,
-                          itemExtent: 72,
-                          itemBuilder: (_, i) {
-                            final pkg = filtered[i];
-                            final selected =
-                                _selectedSet.contains(pkg.packageName);
-                            return _AppTile(
+                    IconButton(
+                      icon: const Icon(Icons.wifi_off),
+                      tooltip: appLocale.noNetworkApp,
+                      isSelected: _showNoInternet,
+                      onPressed: () => setState(() {
+                        _showNoInternet = !_showNoInternet;
+                        _dirty = true;
+                      }),
+                    ),
+                    IconButton(
+                      tooltip: appLocale.mode,
+                      icon: const Icon(Icons.help_outline_rounded),
+                      onPressed: _showModeHelp,
+                    ),
+                    const Spacer(),
+                    if (_selectedSet.isNotEmpty)
+                      Flexible(
+                          child: TextButton.icon(
+                        icon: Icon(Icons.clear_all,
+                            size: 18,
+                            semanticLabel: MaterialLocalizations.of(context)
+                                .deleteButtonTooltip),
+                        label: Text('${_selectedSet.length}'),
+                        onPressed: () => setState(() {
+                          _selectedSet.clear();
+                          _dirty = true;
+                        }),
+                      )),
+                  ],
+                ),
+              )),
+              FutureBuilder(
+                future: _loadCompleter.future,
+                builder: (_, snap) {
+                  if (snap.connectionState != ConnectionState.done ||
+                      filtered.isEmpty) {
+                    return SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: snap.connectionState != ConnectionState.done
+                            ? ExpressiveLoadingIndicator.page(context,
+                                semanticsLabel: appLocale.appAccessControl)
+                            : Text(appLocale.noData,
+                                style: context.textTheme.bodyLarge),
+                      ),
+                    );
+                  }
+                  return SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    sliver: SliverList.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final pkg = filtered[i];
+                        final selected = _selectedSet.contains(pkg.packageName);
+                        return Padding(
+                          key: ValueKey(pkg.packageName),
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Material(
+                            color: selected && _enabled
+                                ? context.colorScheme.secondaryContainer
+                                : context.colorScheme.surfaceContainerHigh,
+                            borderRadius: settingsRowRadius(i, filtered.length),
+                            clipBehavior: Clip.antiAlias,
+                            child: _AppTile(
                               package: pkg,
                               selected: selected,
-                              isWhitelist: isWhitelist,
                               onTap: () => _toggleApp(pkg.packageName),
-                            );
-                          },
+                            ),
+                          ),
                         );
                       },
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -347,74 +380,29 @@ class _AppTile extends StatelessWidget {
   const _AppTile({
     required this.package,
     required this.selected,
-    required this.isWhitelist,
     required this.onTap,
   });
 
   final Package package;
   final bool selected;
-  final bool isWhitelist;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final Color? color;
-    final IconData icon;
-    if (selected) {
-      color =
-          isWhitelist ? context.colorScheme.primary : context.colorScheme.error;
-      icon = isWhitelist ? Icons.check_circle : Icons.remove_circle;
-    } else {
-      color = null;
-      icon = Icons.radio_button_unchecked;
-    }
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 48,
-              height: 48,
-              child: FutureBuilder<ImageProvider?>(
-                future: app?.getPackageIcon(package.packageName),
-                builder: (_, snap) {
-                  if (snap.data == null) return const SizedBox();
-                  return Image(
-                    image: snap.data!,
-                    gaplessPlayback: true,
-                    width: 48,
-                    height: 48,
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    package.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    package.packageName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            Icon(icon, color: color),
-          ],
+  Widget build(BuildContext context) => CheckboxListTile(
+        value: selected,
+        onChanged: (_) => onTap(),
+        title:
+            Text(package.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(package.packageName,
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+        secondary: SizedBox.square(
+          dimension: 40,
+          child: FutureBuilder<ImageProvider?>(
+            future: app?.getPackageIcon(package.packageName),
+            builder: (_, snap) => snap.data == null
+                ? const Icon(Icons.apps_rounded)
+                : Image(image: snap.data!, gaplessPlayback: true),
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
