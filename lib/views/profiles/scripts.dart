@@ -178,25 +178,18 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     String raw, {
     Script? script,
   }) async {
-    if (content == raw) {
+    if (content == raw && title == (script?.label ?? '')) {
       return true;
     }
     final res = await globalState.showMessage(
-      message: TextSpan(
-        text: appLocalizations.saveChanges,
-      ),
+      message: TextSpan(text: appLocalizations.saveChanges),
+      cancelText: appLocalizations.discardChanges,
+      confirmText: appLocalizations.save,
     );
     if (res == true && mounted) {
-      _handleEditorSave(
-        context,
-        title,
-        content,
-        script: script,
-      );
-    } else {
-      return true;
+      await _handleEditorSave(context, title, content, script: script);
     }
-    return false;
+    return res == false;
   }
 
   void _handleToEditor({Script? script}) {

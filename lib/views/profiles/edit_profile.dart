@@ -252,16 +252,16 @@ class _EditProfileViewState extends State<EditProfileView> {
         }
         final res = await globalState.showMessage(
           title: title,
+          cancelText: appLocalizations.discardChanges,
+          confirmText: appLocalizations.save,
           message: TextSpan(
             text: appLocalizations.hasCacheChange,
           ),
         );
         if (res == true && context.mounted) {
-          _handleSaveEdit(context, content);
-        } else {
-          return true;
+          await _handleSaveEdit(context, content);
         }
-        return false;
+        return res == false;
       },
     );
     final data = await BaseNavigator.modal<String>(
@@ -281,18 +281,15 @@ class _EditProfileViewState extends State<EditProfileView> {
     );
   }
 
-  Future<void> _handleBack() async {
+  Future<bool> _handleBack() async {
     final res = await globalState.showMessage(
       title: appLocalizations.tip,
       message: TextSpan(text: appLocalizations.fileIsUpdate),
+      cancelText: appLocalizations.discardChanges,
+      confirmText: appLocalizations.save,
     );
-    if (res == true) {
-      _handleConfirm();
-    } else {
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
-    }
+    if (res == true && mounted) await _handleConfirm();
+    return res == false;
   }
 
   @override
@@ -416,13 +413,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     ];
     return CommonPopScope(
       canPop: fileData == null,
-      onPop: () {
-        if (fileData == null) {
-          return true;
-        }
-        _handleBack();
-        return false;
-      },
+      onPop: _handleBack,
       child: FloatLayout(
         floatingWidget: FloatWrapper(
           child: TVFocusEffect(

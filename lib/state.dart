@@ -321,6 +321,7 @@ class GlobalState {
     String? title,
     required InlineSpan message,
     String? confirmText,
+    String? cancelText,
     bool cancelable = true,
   }) async =>
       showCommonDialog<bool>(
@@ -333,7 +334,7 @@ class GlobalState {
                   onPressed: () {
                     Navigator.of(context).pop(false);
                   },
-                  child: Text(appLocalizations.cancel),
+                  child: Text(cancelText ?? appLocalizations.cancel),
                 ),
               TextButton(
                 onPressed: () {

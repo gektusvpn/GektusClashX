@@ -107,7 +107,7 @@ class _OverrideProfileViewState extends State<OverrideProfileView> {
         child: LayoutBuilder(
           builder: (_, constraints) {
             _currentMaxWidth = constraints.maxWidth - 104;
-            return CommonAutoHiddenScrollBar(
+            return CommonScrollBar(
               controller: _controller,
               child: CustomScrollView(
                 controller: _controller,
@@ -231,12 +231,11 @@ class _OverrideProfileViewState extends State<OverrideProfileView> {
                               message: TextSpan(
                                 text: appLocalizations.saveChanges,
                               ),
+                              cancelText: appLocalizations.discardChanges,
                               confirmText: appLocalizations.save,
                             );
-                            if (!context.mounted || res != true) {
-                              return true;
-                            }
-                            _handleSave(ref, newOverrideData);
+                            if (!context.mounted || res == null) return false;
+                            if (res) _handleSave(ref, newOverrideData);
                             return true;
                           },
                           child: IconButton(

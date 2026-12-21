@@ -14,7 +14,6 @@ import 'package:re_highlight/styles/atom-one-dark.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
 
 typedef EditingValueChangeBuilder = Widget Function(CodeLineEditingValue value);
-typedef TextEditingValueChangeBuilder = Widget Function(TextEditingValue value);
 
 class EditorPage extends ConsumerStatefulWidget {
   const EditorPage({
@@ -45,7 +44,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   late CodeLineEditingController _controller;
   late CodeFindController _findController;
   late TextEditingController _titleController;
-  late String _initialText;
+  late final String _initialText;
+  final _changed = ValueNotifier(false);
   final _focusNode = FocusNode();
 
   @override
@@ -55,6 +55,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     _initialText = _controller.text;
     _findController = CodeFindController(_controller);
     _titleController = TextEditingController(text: widget.title);
+    _controller.addListener(_trackChanges);
+    _titleController.addListener(_trackChanges);
     if (system.isDesktop) {
       return;
     }
@@ -83,6 +85,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
 
   @override
   void dispose() {
+    _controller.removeListener(_trackChanges);
+    _titleController.removeListener(_trackChanges);
+    _changed.dispose();
     _findController.dispose();
     _controller.dispose();
     _titleController.dispose();
@@ -96,11 +101,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         builder: (_, value, ___) => builder(value),
       );
 
-  Widget _wrapTitleController(TextEditingValueChangeBuilder builder) =>
-      ValueListenableBuilder(
-        valueListenable: _titleController,
-        builder: (_, value, ___) => builder(value),
-      );
+  // CodeEditor also notifies while attaching during build. Only propagate
+  // changes to the dirty flag to the route and the save button.
+  void _trackChanges() {
+    _changed.value = _titleController.text != widget.title ||
+        _controller.text != _initialText;
+  }
 
   Future<void> _handleImport() async {
     final option = await globalState.showCommonDialog<ImportOption>(
@@ -138,14 +144,22 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   Widget build(BuildContext context) {
     final isMobileView = ref.watch(isMobileViewProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return CommonPopScope(
-      canPop: widget.onPop == null,
-      onPop: () async {
-        if (widget.onPop == null) return true;
-        final res = await widget.onPop!(
-            context, _titleController.text, _controller.text);
-        if (res && context.mounted) return true;
-        return false;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_changed, _findController]),
+      builder: (context, child) {
+        final searching = _findController.value != null;
+        return CommonPopScope(
+          canPop: !searching && (widget.onPop == null || !_changed.value),
+          onPop: () async {
+            if (searching) {
+              _findController.close();
+              return false;
+            }
+            return widget.onPop!(
+                context, _titleController.text, _controller.text);
+          },
+          child: child!,
+        );
       },
       child: CommonScaffold(
         disableBackground: true,
@@ -162,17 +176,15 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           ),
           actions: genActions([
             if (widget.onSave != null)
-              _wrapController(
-                (_) => _wrapTitleController(
-                  (_) => IconButton(
-                    tooltip: appLocalizations.save,
-                    onPressed: _controller.text != _initialText ||
-                            _titleController.text != widget.title
-                        ? () => widget.onSave!(
-                            context, _titleController.text, _controller.text)
-                        : null,
-                    icon: const Icon(Icons.save_sharp),
-                  ),
+              ValueListenableBuilder(
+                valueListenable: _changed,
+                builder: (context, changed, _) => IconButton(
+                  tooltip: appLocalizations.save,
+                  onPressed: changed
+                      ? () => widget.onSave!(
+                          context, _titleController.text, _controller.text)
+                      : null,
+                  icon: const Icon(Icons.save_sharp),
                 ),
               ),
             if (widget.supportRemoteDownload)
@@ -270,23 +282,23 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   }
 }
 
-const double _kDefaultFindPanelHeight = 52;
-
 class FindPanel extends StatelessWidget implements PreferredSizeWidget {
   const FindPanel({
     super.key,
     required this.controller,
     required this.readOnly,
     required this.isMobileView,
-  }) : height = (isMobileView
-                ? _kDefaultFindPanelHeight * 2
-                : _kDefaultFindPanelHeight) +
-            8;
+  });
 
   final CodeFindController controller;
   final bool readOnly;
   final bool isMobileView;
-  final double height;
+  static const _padding = EdgeInsets.symmetric(vertical: 8, horizontal: 16);
+  static const _gap = 4.0;
+  double get height =>
+      _padding.vertical +
+      kMinInteractiveDimension +
+      (isMobileView ? kMinInteractiveDimension + _gap : 0);
 
   @override
   Size get preferredSize => Size(
@@ -300,8 +312,7 @@ class FindPanel extends StatelessWidget implements PreferredSizeWidget {
       return const SizedBox.shrink();
     }
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      margin: const EdgeInsets.only(bottom: 8),
+      padding: _padding,
       color: context.colorScheme.surface,
       alignment: Alignment.centerLeft,
       height: height,
@@ -361,7 +372,7 @@ class FindPanel extends StatelessWidget implements PreferredSizeWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           bar,
-          const SizedBox(height: 4),
+          const SizedBox(height: _gap),
           _buildFindInput(context, value),
         ],
       );
