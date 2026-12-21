@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1052,15 +1052,19 @@ class HomeBackScope extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (Platform.isAndroid) {
-      final isAndroidTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final tv = ref.watch(isAndroidTVProvider).valueOrNull;
+      final isAndroidTV = tv ?? false;
+      // Allow Android's back-to-home preview when Back should just background
+      // the activity. TV, local actions and an explicit exit still need Flutter.
+      final systemBack = tv == false &&
+          ref.watch(versionProvider) >= 33 &&
+          !ref.watch(backBlockProvider) &&
+          (ref.watch(runTimeProvider.select((time) => time != null)) ||
+              ref.watch(effectiveAppSettingProvider.select((s) => s.minimizeOnExit)));
       return CommonPopScope(
+        canPop: systemBack,
         onPop: () async {
-          final canPop = Navigator.canPop(context);
-          if (canPop) {
-            Navigator.pop(context);
-            return false;
-          }
           if (isAndroidTV && focusTVNavigationDrawer()) {
             return false;
           }

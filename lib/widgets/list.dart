@@ -45,19 +45,14 @@ class CheckboxDelegate<T> extends Delegate {
   final ValueChanged<bool?>? onChanged;
 }
 
-class OpenDelegate extends Delegate {
+class OpenDelegate extends NextDelegate {
   const OpenDelegate({
-    required this.title,
-    required this.widget,
-    this.maxWidth,
-    this.action,
-    this.blur = false,
+    required super.title,
+    required super.widget,
+    super.maxWidth,
+    super.action,
+    super.blur,
   });
-  final Widget widget;
-  final String title;
-  final double? maxWidth;
-  final Widget? action;
-  final bool blur;
 }
 
 class NextDelegate extends Delegate {
@@ -277,40 +272,15 @@ class ListItem<T> extends ConsumerWidget {
     final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
     // A setting is one D-pad stop: OK on the row operates its control.
     Widget control(Widget child) => ExcludeFocus(excluding: isTV, child: child);
-    if (delegate is OpenDelegate) {
+    // Android full pages need the themed PageRoute to follow the back gesture.
+    if (delegate is OpenDelegate &&
+        globalState.appState.viewMode == ViewMode.mobile &&
+        (isTV || Theme.of(context).platform != TargetPlatform.android)) {
       final openDelegate = delegate as OpenDelegate;
-      final child = SafeArea(
-        child: openDelegate.widget,
-      );
+      final child = SafeArea(child: openDelegate.widget);
       return OpenContainer(
-        closedBuilder: (_, action) {
-          void openAction() {
-            final isMobile = globalState.appState.viewMode == ViewMode.mobile;
-            if (!isMobile) {
-              showExtend(
-                context,
-                props: ExtendProps(
-                  blur: openDelegate.blur,
-                  maxWidth: openDelegate.maxWidth,
-                ),
-                builder: (_, type) => AdaptiveSheetScaffold(
-                  actions: [
-                    if (openDelegate.action != null) openDelegate.action!,
-                  ],
-                  type: type,
-                  body: child,
-                  title: openDelegate.title,
-                ),
-              );
-              return;
-            }
-            action();
-          }
-
-          return _buildListTile(
-            onTap: openAction,
-          );
-        },
+        tappable: false,
+        closedBuilder: (_, action) => _buildListTile(onTap: action),
         openBuilder: (_, action) => CommonScaffold.open(
           key: Key(openDelegate.title),
           onBack: action,

@@ -40,7 +40,7 @@ class BaseNavigator {
 /// MaterialPageRoute, rather than only the BaseNavigator helpers.
 const appPageTransitionsTheme = PageTransitionsTheme(
   builders: <TargetPlatform, PageTransitionsBuilder>{
-    TargetPlatform.android: PredictiveBackFullscreenPageTransitionsBuilder(),
+    TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
     TargetPlatform.windows: _DesktopTransitions(),
     TargetPlatform.linux: _DesktopTransitions(),
     TargetPlatform.macOS: _DesktopTransitions(),

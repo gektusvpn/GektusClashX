@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:gektusclashx/state.dart';
 
-class CommonPopScope extends StatelessWidget {
+class CommonPopScope extends StatefulWidget {
   const CommonPopScope({
     super.key,
     required this.child,
@@ -18,24 +18,34 @@ class CommonPopScope extends StatelessWidget {
   final FutureOr<bool> Function()? onPop;
 
   @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: canPop ?? onPop == null,
-        onPopInvokedWithResult: onPop == null
-            ? null
-            : (didPop, __) async {
-                if (didPop) {
-                  return;
-                }
-                final res = await onPop!();
-                if (!context.mounted) {
-                  return;
-                }
-                if (!res) {
-                  return;
-                }
-                Navigator.of(context).pop();
-              },
-        child: child,
+  State<CommonPopScope> createState() => _CommonPopScopeState();
+}
+
+class _CommonPopScopeState extends State<CommonPopScope> {
+  bool _pending = false;
+
+  Future<void> _handleBlockedPop(bool didPop, Object? result) async {
+    final onPop = widget.onPop;
+    if (didPop || _pending || onPop == null || (widget.canPop ?? false)) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    _pending = true;
+    try {
+      final allowed = await onPop();
+      // A confirmation can outlive its page or open a different route.
+      if (allowed && mounted && route.isCurrent) {
+        Navigator.of(context).pop(result);
+      }
+    } finally {
+      _pending = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope<Object?>(
+        canPop: widget.canPop ?? widget.onPop == null,
+        onPopInvokedWithResult: _handleBlockedPop,
+        child: widget.child,
       );
 }
 

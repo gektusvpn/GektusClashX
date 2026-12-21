@@ -52,8 +52,7 @@ class CommonScaffold extends ConsumerStatefulWidget {
           automaticallyImplyLeading: false,
           actions: actions,
           disableBackground: disableBackground,
-          leading: IconButton(
-            icon: const BackButtonIcon(),
+          leading: BackButton(
             onPressed: () {
               onBack();
             },
