@@ -3,6 +3,10 @@ import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+
+const _morphInterval = Duration(milliseconds: 650);
+const _rotationDuration = Duration(milliseconds: 4666);
 
 /// A short, indeterminate wait inside a control that supplies the surface.
 class ExpressiveLoadingIndicator extends StatefulWidget {
@@ -43,8 +47,7 @@ class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator>
   @override
   void initState() {
     super.initState();
-    _motion =
-        AnimationController(vsync: this, duration: const Duration(seconds: 4));
+    _motion = AnimationController(vsync: this, duration: _morphInterval);
     _showTimer = Timer(const Duration(milliseconds: 200), () {
       setState(() => _visible = true);
       _updateMotion();
@@ -86,8 +89,11 @@ class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator>
                   child: MediaQuery.disableAnimationsOf(context)
                       ? Icon(Icons.hourglass_top_rounded,
                           size: widget.dimension * .75, color: widget.color)
-                      : CustomPaint(
-                          painter: _LoadingShapePainter(_motion, widget.color),
+                      : RepaintBoundary(
+                          child: CustomPaint(
+                            painter:
+                                _LoadingShapePainter(_motion, widget.color),
+                          ),
                         ),
                 ),
               ),
@@ -97,22 +103,33 @@ class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator>
 class _LoadingShapePainter extends CustomPainter {
   _LoadingShapePainter(this.motion, this.color) : super(repaint: motion);
 
+  static final _spring = SpringSimulation(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: .6),
+    0,
+    1,
+    0,
+    snapToEnd: true,
+    tolerance: const Tolerance(distance: .01, velocity: .1),
+  );
   static const _samples = 72;
   static final _shapes = [
     _contour(lobes: 12, depth: 0.10),
     _contour(lobes: 9, depth: 0.07),
-    _contour(lobes: 5, depth: 0.065),
+    _contour(pentagon: true),
     _contour(yScale: 0.53, exponent: 0.67),
     _contour(lobes: 8, depth: 0.15),
     _contour(lobes: 4, depth: 0.15),
     _contour(yScale: 0.68),
   ];
 
-  final Animation<double> motion;
+  final _path = Path();
+  late final _paint = Paint()..color = color;
+  final AnimationController motion;
   final Color color;
 
   // Match angular samples so each contour morphs continuously into the next.
   static List<Offset> _contour({
+    bool pentagon = false,
     int lobes = 0,
     double depth = 0,
     double yScale = 1,
@@ -122,7 +139,11 @@ class _LoadingShapePainter extends CustomPainter {
         final angle = index * 2 * math.pi / _samples;
         final x = math.cos(angle);
         final y = math.sin(angle);
-        final radius = 1 - depth * (1 - math.cos(lobes * angle));
+        const halfSide = math.pi / 5;
+        final radius = pentagon
+            ? math.cos(halfSide) /
+                math.cos((angle + math.pi / 2) % (2 * halfSide) - halfSide)
+            : 1 - depth * (1 - math.cos(lobes * angle));
         return Offset(
           x.sign * math.pow(x.abs(), exponent) * radius,
           y.sign * math.pow(y.abs(), exponent) * radius * yScale,
@@ -131,18 +152,28 @@ class _LoadingShapePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final phase = motion.value * _shapes.length;
-    final index = phase.floor() % _shapes.length;
-    final progress = Curves.easeInOutCubic.transform(phase - phase.floor());
+    // One clock, two independent periods. A full cycle of shapes need not
+    // coincide with a full revolution, so neither angle resets at the seam.
+    final micros = (motion.lastElapsedDuration ?? Duration.zero).inMicroseconds;
+    final step = micros ~/ _morphInterval.inMicroseconds;
+    final index = step % _shapes.length;
+    final progress = _spring.x((micros % _morphInterval.inMicroseconds) /
+        Duration.microsecondsPerSecond);
+    final spin = micros %
+        _rotationDuration.inMicroseconds /
+        _rotationDuration.inMicroseconds;
+    final angle = 2 * math.pi * spin + (step % 4 + progress) * math.pi / 2;
     final current = _shapes[index];
     final next = _shapes[(index + 1) % _shapes.length];
     Offset point(int index) =>
         Offset.lerp(current[index], next[index], progress)!;
 
-    var previous = point(_samples - 1);
-    final start = (previous + point(0)) / 2;
-    final path = Path()..moveTo(start.dx, start.dy);
-    for (var index = 0; index < _samples; index++) {
+    var previous = point(0);
+    final start = (point(_samples - 1) + previous) / 2;
+    final path = _path
+      ..reset()
+      ..moveTo(start.dx, start.dy);
+    for (var index = 1; index < _samples; index++) {
       final current = point(index);
       final midpoint = (previous + current) / 2;
       path.quadraticBezierTo(
@@ -156,9 +187,9 @@ class _LoadingShapePainter extends CustomPainter {
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2)
-      ..rotate(2 * math.pi * motion.value)
+      ..rotate(angle)
       ..scale(radius)
-      ..drawPath(path, Paint()..color = color)
+      ..drawPath(path, _paint)
       ..restore();
   }
 
