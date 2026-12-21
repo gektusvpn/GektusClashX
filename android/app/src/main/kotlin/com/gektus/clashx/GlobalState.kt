@@ -29,7 +29,7 @@ object GlobalState {
 
 
     val runState: MutableLiveData<RunState> = MutableLiveData(RunState.STOP)
-    val currentMode: MutableLiveData<String> = MutableLiveData("rule")
+    val currentMode: MutableLiveData<String> = MutableLiveData()
     val globalModeEnabled: MutableLiveData<Boolean> = MutableLiveData(true)
 
 
@@ -160,9 +160,9 @@ object GlobalState {
     fun readPersistedMode(): String? {
         val prefs = CommonGlobalState.application
             .getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
-        val configJson = prefs.getString("flutter.clash_config", null) ?: return null
+        val configJson = prefs.getString("flutter.config", null) ?: return null
         return try {
-            org.json.JSONObject(configJson).optString("mode", "").ifBlank { null }
+            org.json.JSONObject(configJson).optJSONObject("patchClashConfig")?.optString("mode")?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             null
         }
@@ -211,15 +211,8 @@ object GlobalState {
 
     fun handleChangeMode(mode: String) {
         Log.d(TAG, "handleChangeMode: $mode")
-        currentMode.postValue(mode)
-        // Headless limitation: the clash mode lives in ClashConfig and only reaches the
-        // core through setupConfig/updateConfig (a full Dart-built config patch), NOT
-        // through the AIDL state path (Service.setState -> RemoteService.setState ->
-        // Core.setState) — the CoreState payload carries vpn-props/profile-name/bypass
-        // only, no mode field. So with no Flutter engine there is no clean way to apply
-        // the mode headlessly; we stash it as pendingMode and apply it when the app next
-        // opens (widgets may visually revert until then). Reusing setState for the mode
-        // would require extending the CoreState contract on both Dart and Go sides.
+        // Only a confirmed core response may update the widget. Queue a tap
+        // during cold start until Flutter has installed the matching profile.
         getCurrentTilePlugin()?.handleChangeMode(mode)
             ?: run { TilePlugin.setPendingMode(mode) }
     }
