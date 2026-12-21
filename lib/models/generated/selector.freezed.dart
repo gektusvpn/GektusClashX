@@ -2679,7 +2679,7 @@ mixin _$ProxyGroupSelectorState {
   num get sortNum => throw _privateConstructorUsedError;
   GroupType get groupType => throw _privateConstructorUsedError;
   List<Proxy> get proxies => throw _privateConstructorUsedError;
-  int get columns => throw _privateConstructorUsedError;
+  ProxiesLayout get layout => throw _privateConstructorUsedError;
 
   /// Create a copy of ProxyGroupSelectorState
   /// with the given fields replaced by the non-null parameter values.
@@ -2701,7 +2701,7 @@ abstract class $ProxyGroupSelectorStateCopyWith<$Res> {
       num sortNum,
       GroupType groupType,
       List<Proxy> proxies,
-      int columns});
+      ProxiesLayout layout});
 }
 
 /// @nodoc
@@ -2726,7 +2726,7 @@ class _$ProxyGroupSelectorStateCopyWithImpl<$Res,
     Object? sortNum = null,
     Object? groupType = null,
     Object? proxies = null,
-    Object? columns = null,
+    Object? layout = null,
   }) {
     return _then(_value.copyWith(
       testUrl: freezed == testUrl
@@ -2753,10 +2753,10 @@ class _$ProxyGroupSelectorStateCopyWithImpl<$Res,
           ? _value.proxies
           : proxies // ignore: cast_nullable_to_non_nullable
               as List<Proxy>,
-      columns: null == columns
-          ? _value.columns
-          : columns // ignore: cast_nullable_to_non_nullable
-              as int,
+      layout: null == layout
+          ? _value.layout
+          : layout // ignore: cast_nullable_to_non_nullable
+              as ProxiesLayout,
     ) as $Val);
   }
 }
@@ -2777,7 +2777,7 @@ abstract class _$$ProxyGroupSelectorStateImplCopyWith<$Res>
       num sortNum,
       GroupType groupType,
       List<Proxy> proxies,
-      int columns});
+      ProxiesLayout layout});
 }
 
 /// @nodoc
@@ -2801,7 +2801,7 @@ class __$$ProxyGroupSelectorStateImplCopyWithImpl<$Res>
     Object? sortNum = null,
     Object? groupType = null,
     Object? proxies = null,
-    Object? columns = null,
+    Object? layout = null,
   }) {
     return _then(_$ProxyGroupSelectorStateImpl(
       testUrl: freezed == testUrl
@@ -2828,10 +2828,10 @@ class __$$ProxyGroupSelectorStateImplCopyWithImpl<$Res>
           ? _value._proxies
           : proxies // ignore: cast_nullable_to_non_nullable
               as List<Proxy>,
-      columns: null == columns
-          ? _value.columns
-          : columns // ignore: cast_nullable_to_non_nullable
-              as int,
+      layout: null == layout
+          ? _value.layout
+          : layout // ignore: cast_nullable_to_non_nullable
+              as ProxiesLayout,
     ));
   }
 }
@@ -2846,7 +2846,7 @@ class _$ProxyGroupSelectorStateImpl implements _ProxyGroupSelectorState {
       required this.sortNum,
       required this.groupType,
       required final List<Proxy> proxies,
-      required this.columns})
+      required this.layout})
       : _proxies = proxies;
 
   @override
@@ -2868,11 +2868,11 @@ class _$ProxyGroupSelectorStateImpl implements _ProxyGroupSelectorState {
   }
 
   @override
-  final int columns;
+  final ProxiesLayout layout;
 
   @override
   String toString() {
-    return 'ProxyGroupSelectorState(testUrl: $testUrl, proxiesSortType: $proxiesSortType, proxyCardType: $proxyCardType, sortNum: $sortNum, groupType: $groupType, proxies: $proxies, columns: $columns)';
+    return 'ProxyGroupSelectorState(testUrl: $testUrl, proxiesSortType: $proxiesSortType, proxyCardType: $proxyCardType, sortNum: $sortNum, groupType: $groupType, proxies: $proxies, layout: $layout)';
   }
 
   @override
@@ -2889,7 +2889,7 @@ class _$ProxyGroupSelectorStateImpl implements _ProxyGroupSelectorState {
             (identical(other.groupType, groupType) ||
                 other.groupType == groupType) &&
             const DeepCollectionEquality().equals(other._proxies, _proxies) &&
-            (identical(other.columns, columns) || other.columns == columns));
+            (identical(other.layout, layout) || other.layout == layout));
   }
 
   @override
@@ -2901,7 +2901,7 @@ class _$ProxyGroupSelectorStateImpl implements _ProxyGroupSelectorState {
       sortNum,
       groupType,
       const DeepCollectionEquality().hash(_proxies),
-      columns);
+      layout);
 
   /// Create a copy of ProxyGroupSelectorState
   /// with the given fields replaced by the non-null parameter values.
@@ -2921,7 +2921,7 @@ abstract class _ProxyGroupSelectorState implements ProxyGroupSelectorState {
       required final num sortNum,
       required final GroupType groupType,
       required final List<Proxy> proxies,
-      required final int columns}) = _$ProxyGroupSelectorStateImpl;
+      required final ProxiesLayout layout}) = _$ProxyGroupSelectorStateImpl;
 
   @override
   String? get testUrl;
@@ -2936,7 +2936,7 @@ abstract class _ProxyGroupSelectorState implements ProxyGroupSelectorState {
   @override
   List<Proxy> get proxies;
   @override
-  int get columns;
+  ProxiesLayout get layout;
 
   /// Create a copy of ProxyGroupSelectorState
   /// with the given fields replaced by the non-null parameter values.

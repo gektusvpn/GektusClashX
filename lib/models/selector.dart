@@ -150,7 +150,7 @@ class ProxyGroupSelectorState with _$ProxyGroupSelectorState {
     required num sortNum,
     required GroupType groupType,
     required List<Proxy> proxies,
-    required int columns,
+    required ProxiesLayout layout,
   }) = _ProxyGroupSelectorState;
 }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
@@ -33,6 +34,32 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     super.initState();
     _tabsScrollController.addListener(_updateTabsOverflow);
     _handleTabListen();
+    if (!widget.isAndroidTV) {
+      ref.listenManual(currentPageLabelProvider, (_, page) {
+        if (page == PageLabel.proxies) unawaited(_suggestHold());
+      }, fireImmediately: true);
+    }
+  }
+
+  Future<void> _suggestHold() async {
+    const key = 'locations.tabHoldHintSeen';
+    final prefs = await preferences.sharedPreferencesCompleter.future;
+    if (!mounted ||
+        prefs == null ||
+        (prefs.getBool(key) ?? false) ||
+        ref.read(currentPageLabelProvider) != PageLabel.proxies ||
+        ref.read(currentGroupsStateProvider).value.isEmpty ||
+        ![TargetPlatform.android, TargetPlatform.iOS]
+            .contains(Theme.of(context).platform)) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(appLocalizations.proxyHoldHint),
+      showCloseIcon: true,
+    ));
+    await prefs.setBool(key, true);
   }
 
   @override
@@ -81,6 +108,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         builder: (_, ref, ___) {
           final isMobileView = ref.watch(isMobileViewProvider);
           return IconButton(
+            tooltip: appLocalizations.allProxyGroups,
             onPressed: _showMoreMenu,
             mouseCursor: SystemMouseCursors.click,
             icon: isMobileView
@@ -491,68 +519,82 @@ class ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   Widget build(BuildContext context) {
     final state = ref.watch(proxyGroupSelectorStateProvider(groupName));
     final proxies = state.proxies;
-    final columns = widget.isAndroidTV ? 3 : state.columns;
     final proxyCardType = state.proxyCardType;
+    final titles = compactProxyTitles(proxies.map((proxy) => proxy.name));
     final sortedProxies = globalState.appController.getSortProxies(
       proxies,
       state.testUrl,
     );
-    return Align(
-      alignment: Alignment.topCenter,
-      child: CommonAutoHiddenScrollBar(
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns = widget.isAndroidTV
+          ? 3
+          : proxyGridColumns(context, constraints.maxWidth, state.layout,
+              proxyCardType, ProxiesType.tab);
+      return CommonScrollBar(
         controller: _controller,
-        child: GridView.builder(
-          controller: _controller,
-          padding: EdgeInsets.only(
-            top: widget.isAndroidTV ? 12 : 16,
-            left: 16,
-            right: 16,
-            bottom: widget.isAndroidTV
-                ? 24
-                : MediaQuery.paddingOf(context).bottom + 16,
-          ),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: widget.isAndroidTV ? 20 : 8,
-            crossAxisSpacing: widget.isAndroidTV ? 20 : 8,
-            mainAxisExtent: getItemHeight(proxyCardType),
-          ),
-          itemCount: sortedProxies.length,
-          itemBuilder: (_, index) {
-            final proxy = sortedProxies[index];
-            final card = ProxyCard(
-              testUrl: state.testUrl,
-              groupType: state.groupType,
-              type: proxyCardType,
-              key: ValueKey('$groupName.${proxy.name}'),
-              proxy: proxy,
-              groupName: groupName,
-              isAndroidTV: widget.isAndroidTV,
-            );
-            if (!widget.isAndroidTV) return card;
-            return Focus(
-              canRequestFocus: false,
-              onKeyEvent: (_, event) {
-                if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-                  return KeyEventResult.ignored;
-                }
-                if (index % columns == 0 &&
-                    event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-                  focusTVNavigationDrawer();
-                  return KeyEventResult.handled;
-                }
-                if (index < columns &&
-                    event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                  widget.onMoveToTabs?.call();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: card,
-            );
-          },
-        ),
-      ),
-    );
+        child: CustomScrollView(controller: _controller, slivers: [
+          if (!widget.isAndroidTV && state.groupType != GroupType.Selector)
+            SliverToBoxAdapter(
+                child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child:
+                  ProxyGroupSelection(name: groupName, type: state.groupType),
+            )),
+          SliverPadding(
+              padding: EdgeInsets.only(
+                top: widget.isAndroidTV ? 12 : 16,
+                left: 16,
+                right: 16,
+                bottom: widget.isAndroidTV
+                    ? 24
+                    : MediaQuery.paddingOf(context).bottom + 16,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: widget.isAndroidTV ? 20 : 8,
+                  crossAxisSpacing: widget.isAndroidTV ? 20 : proxyGridGap,
+                  mainAxisExtent: getItemHeight(proxyCardType),
+                ),
+                itemCount: sortedProxies.length,
+                itemBuilder: (_, index) {
+                  final proxy = sortedProxies[index];
+                  final card = ProxyCard(
+                    compactTitle: titles[proxy.name],
+                    enableSwipe: false,
+                    testUrl: state.testUrl,
+                    groupType: state.groupType,
+                    type: proxyCardType,
+                    key: ValueKey('$groupName.${proxy.name}'),
+                    proxy: proxy,
+                    groupName: groupName,
+                    isAndroidTV: widget.isAndroidTV,
+                  );
+                  if (!widget.isAndroidTV) return card;
+                  return Focus(
+                    canRequestFocus: false,
+                    onKeyEvent: (_, event) {
+                      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+                        return KeyEventResult.ignored;
+                      }
+                      if (index % columns == 0 &&
+                          event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                        focusTVNavigationDrawer();
+                        return KeyEventResult.handled;
+                      }
+                      if (index < columns &&
+                          event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                        widget.onMoveToTabs?.call();
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: card,
+                  );
+                },
+              )),
+        ]),
+      );
+    });
   }
 }

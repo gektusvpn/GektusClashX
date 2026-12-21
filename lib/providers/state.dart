@@ -418,7 +418,6 @@ ProxyGroupSelectorState proxyGroupSelectorState(Ref ref, String groupName) {
     ),
   );
   final sortNum = ref.watch(sortNumProvider);
-  final columns = ref.watch(getProxiesColumnsProvider);
   final query =
       ref.watch(proxiesQueryProvider.select((state) => state.toLowerCase()));
   final proxies = group?.all
@@ -432,7 +431,7 @@ ProxyGroupSelectorState proxyGroupSelectorState(Ref ref, String groupName) {
     sortNum: sortNum,
     groupType: group?.type ?? GroupType.Selector,
     proxies: proxies,
-    columns: columns,
+    layout: proxiesStyle.layout,
   );
 }
 
