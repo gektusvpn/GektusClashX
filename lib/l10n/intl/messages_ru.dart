@@ -246,11 +246,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "basicConfigDesc": MessageLookupByLibrary.simpleMessage(
       "Переопределение конфигурации ядра",
     ),
+    "batteryExempt": MessageLookupByLibrary.simpleMessage(
+      "Ограничения энергосбережения для приложения сняты.",
+    ),
     "batteryOptimization": MessageLookupByLibrary.simpleMessage(
-      "Оптимизация батареи",
+      "Работа VPN в фоне",
     ),
     "batteryOptimizationDesc": MessageLookupByLibrary.simpleMessage(
-      "Исключить приложение, чтобы система не убивала VPN в фоне",
+      "Разрешить VPN работать без ограничений энергосбережения. Расход заряда может увеличиться.",
+    ),
+    "batteryPromptBody": MessageLookupByLibrary.simpleMessage(
+      "Чтобы VPN реже отключался при заблокированном экране, разрешите приложению работать без ограничений энергосбережения. Это может увеличить расход заряда.",
+    ),
+    "batteryPromptNever": MessageLookupByLibrary.simpleMessage(
+      "Больше не напоминать",
+    ),
+    "batteryPromptSetup": MessageLookupByLibrary.simpleMessage("Настроить"),
+    "batteryPromptTitle": MessageLookupByLibrary.simpleMessage(
+      "Работа VPN в фоне",
     ),
     "bind": MessageLookupByLibrary.simpleMessage("Привязать"),
     "blacklistMode": MessageLookupByLibrary.simpleMessage(

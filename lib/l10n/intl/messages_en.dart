@@ -247,11 +247,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "basicConfigDesc": MessageLookupByLibrary.simpleMessage(
       "Override network, DNS, and core settings",
     ),
+    "batteryExempt": MessageLookupByLibrary.simpleMessage(
+      "The app is exempt from battery optimization.",
+    ),
     "batteryOptimization": MessageLookupByLibrary.simpleMessage(
-      "Battery optimization",
+      "VPN in the background",
     ),
     "batteryOptimizationDesc": MessageLookupByLibrary.simpleMessage(
-      "Exempt the app so the system doesn\'t kill the VPN in the background",
+      "Exempt the VPN from battery optimization. This may increase battery use.",
+    ),
+    "batteryPromptBody": MessageLookupByLibrary.simpleMessage(
+      "Allow unrestricted battery use to help keep the VPN connected when the screen is locked. This may increase battery use.",
+    ),
+    "batteryPromptNever": MessageLookupByLibrary.simpleMessage(
+      "Don’t remind me again",
+    ),
+    "batteryPromptSetup": MessageLookupByLibrary.simpleMessage("Set up"),
+    "batteryPromptTitle": MessageLookupByLibrary.simpleMessage(
+      "Keep VPN running in the background",
     ),
     "bind": MessageLookupByLibrary.simpleMessage("Bind"),
     "blacklistMode": MessageLookupByLibrary.simpleMessage("Blacklist mode"),

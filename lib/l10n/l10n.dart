@@ -1524,6 +1524,46 @@ class AppLocalizations {
     return Intl.message('Core', name: 'core', desc: '', args: []);
   }
 
+  /// `Keep VPN running in the background`
+  String get batteryPromptTitle {
+    return Intl.message(
+      'Keep VPN running in the background',
+      name: 'batteryPromptTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow unrestricted battery use to help keep the VPN connected when the screen is locked. This may increase battery use.`
+  String get batteryPromptBody {
+    return Intl.message(
+      'Allow unrestricted battery use to help keep the VPN connected when the screen is locked. This may increase battery use.',
+      name: 'batteryPromptBody',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Set up`
+  String get batteryPromptSetup {
+    return Intl.message(
+      'Set up',
+      name: 'batteryPromptSetup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Don’t remind me again`
+  String get batteryPromptNever {
+    return Intl.message(
+      'Don’t remind me again',
+      name: 'batteryPromptNever',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `An open-source, ad-free proxy client built on Mihomo.`
   String get desc {
     return Intl.message(
@@ -4939,20 +4979,30 @@ class AppLocalizations {
     );
   }
 
-  /// `Battery optimization`
+  /// `VPN in the background`
   String get batteryOptimization {
     return Intl.message(
-      'Battery optimization',
+      'VPN in the background',
       name: 'batteryOptimization',
       desc: '',
       args: [],
     );
   }
 
-  /// `Exempt the app so the system doesn't kill the VPN in the background`
+  /// `The app is exempt from battery optimization.`
+  String get batteryExempt {
+    return Intl.message(
+      'The app is exempt from battery optimization.',
+      name: 'batteryExempt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Exempt the VPN from battery optimization. This may increase battery use.`
   String get batteryOptimizationDesc {
     return Intl.message(
-      'Exempt the app so the system doesn\'t kill the VPN in the background',
+      'Exempt the VPN from battery optimization. This may increase battery use.',
       name: 'batteryOptimizationDesc',
       desc: '',
       args: [],

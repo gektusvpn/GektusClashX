@@ -196,9 +196,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "backupSuccess": MessageLookupByLibrary.simpleMessage("バックアップ成功"),
     "basicConfig": MessageLookupByLibrary.simpleMessage("基本設定"),
     "basicConfigDesc": MessageLookupByLibrary.simpleMessage("基本設定をグローバルに変更"),
-    "batteryOptimization": MessageLookupByLibrary.simpleMessage("バッテリー最適化"),
+    "batteryExempt": MessageLookupByLibrary.simpleMessage(
+      "このアプリはバッテリー最適化の対象外です。",
+    ),
+    "batteryOptimization": MessageLookupByLibrary.simpleMessage(
+      "VPN のバックグラウンド動作",
+    ),
     "batteryOptimizationDesc": MessageLookupByLibrary.simpleMessage(
-      "バックグラウンドでVPNが終了されないようアプリを除外します",
+      "VPN をバッテリー最適化の対象から除外します。電池の消費量が増える場合があります。",
+    ),
+    "batteryPromptBody": MessageLookupByLibrary.simpleMessage(
+      "画面ロック中にVPNが切断されにくくなるよう、バッテリー使用の制限を解除します。電池の消費が増えることがあります。",
+    ),
+    "batteryPromptNever": MessageLookupByLibrary.simpleMessage("今後表示しない"),
+    "batteryPromptSetup": MessageLookupByLibrary.simpleMessage("設定する"),
+    "batteryPromptTitle": MessageLookupByLibrary.simpleMessage(
+      "バックグラウンドでVPNを維持",
     ),
     "bind": MessageLookupByLibrary.simpleMessage("バインド"),
     "blacklistMode": MessageLookupByLibrary.simpleMessage("ブラックリストモード"),
