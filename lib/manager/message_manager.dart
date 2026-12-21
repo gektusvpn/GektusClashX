@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/widgets/fade_box.dart';
-import 'package:flutter/material.dart';
+import 'package:gektusclashx/widgets/text.dart';
 
 class MessageManager extends StatefulWidget {
   const MessageManager({
@@ -113,9 +114,9 @@ class MessageManagerState extends State<MessageManager> {
                             horizontal: 12,
                             vertical: 16,
                           ),
-                          child: Text(
-                            messages.last.text,
-                          ),
+                          child: Text.rich(TextSpan(
+                            children: emojiTextSpans(messages.last.text),
+                          )),
                         ),
                       ),
                     ),

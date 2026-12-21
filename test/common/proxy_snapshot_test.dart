@@ -5,6 +5,27 @@ import 'package:gektusclashx/models/models.dart';
 
 void main() {
   const group = Group(name: 'Route', type: GroupType.Selector);
+  test('only a live selection disappearing in the same profile is reported',
+      () {
+    final changes = LocationChanges();
+    const saved = {'Route': 'Berlin'};
+    final before = group.copyWith(now: 'Berlin', all: const [
+      Proxy(name: 'Berlin', type: 'Vless'),
+      Proxy(name: 'EU', type: 'Fallback'),
+    ]);
+    final after = group
+        .copyWith(now: 'EU', all: const [Proxy(name: 'EU', type: 'Fallback')]);
+    expect(changes.observe('A', saved, [before]), isEmpty);
+    expect(changes.observe('B', saved, [after]), isEmpty);
+    expect(changes.observe('A', saved, [after]), isEmpty);
+    expect(changes.observe('A', saved, [before]), isEmpty);
+    expect(changes.observe('A', saved, [after]), [after]);
+    expect(changes.observe('A', saved, [after]), isEmpty);
+    expect(changes.observe('A', saved, [before]), isEmpty);
+    changes.reset();
+    expect(changes.observe('A', saved, [after]), isEmpty);
+  });
+
   const context = (
     profile: 'profile',
     globalOverride: false,

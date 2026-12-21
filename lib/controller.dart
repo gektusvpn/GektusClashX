@@ -1269,7 +1269,12 @@ class AppController {
         : _ref.read(currentProfileIdProvider) == committed.id &&
             _ref.read(currentProfileProvider)?.lastUpdateDate ==
                 committed.lastUpdateDate;
-    globalState.lastRuntimeConfig = params.config;
+    _ref.read(runtimeConfigProvider.notifier).state =
+        effectiveProfile != null && effectiveProfile.showRuntimeConfig
+            ? (id: effectiveProfile.id, config: params.config)
+            : null;
+    // A poll during a switch may still describe the previous core config.
+    _groupsProfileId = effectiveProfile?.id;
     setup.publishView();
     if (appliedProfileStillSelected()) {
       final syncNetwork = !overrideNetwork &&
@@ -1346,6 +1351,8 @@ class AppController {
   }
 
   Future<void> handleChangeProfile() async {
+    _locationChanges.reset();
+    if (!_headless) globalState.dismissNotifier(_locationNotice);
     ++_groupsRefresh;
     _proxyListReceipt = null;
     _delayOrderDirty = false;
@@ -1464,6 +1471,26 @@ class AppController {
   }
 
   ProxyListReceipt? _proxyListReceipt;
+  String? _groupsProfileId;
+  final _locationChanges = LocationChanges();
+  static const _locationNotice = 'location-change';
+  String? _promptedGlobalProfile;
+
+  void _reportRemovedLocations(List<Group> groups) {
+    if (_headless) return;
+    final profile = _ref.read(currentProfileProvider);
+    if (profile == null || profile.id != _groupsProfileId) return;
+    final changes =
+        _locationChanges.observe(profile.id, profile.selectedMap, groups);
+    if (changes.isEmpty) return;
+    globalState.showNotifier(
+      changes.length == 1
+          ? appLocalizations.locationRemoved(
+              changes.first.name, changes.first.realNow)
+          : appLocalizations.locationsRemoved,
+      id: _locationNotice,
+    );
+  }
 
   ProxyListContext get _proxyListContext => (
         profile: _ref.read(currentProfileIdProvider),
@@ -1505,6 +1532,19 @@ class AppController {
       }
       _ref.read(groupsProvider.notifier).value =
           _applyGlobalGroupOverride(newGroups);
+      // A headless reload can remove the only usable GLOBAL choice. Prompt
+      // once when the UI sees that state, including on a cold start.
+      if (!_headless &&
+          reply.needsGlobalChoice &&
+          _ref.read(patchClashConfigProvider).mode == Mode.global) {
+        if (_promptedGlobalProfile != context.profile) {
+          _promptedGlobalProfile = context.profile;
+          unawaited(changeMode(Mode.global));
+        }
+      } else {
+        _promptedGlobalProfile = null;
+        _reportRemovedLocations(newGroups);
+      }
       final token = reply.snapshot;
       _proxyListReceipt = token == null
           ? null
@@ -2705,7 +2745,6 @@ class AppController {
     );
   }
 
-  String? _promptedGlobalProfile;
   int _modeIntent = 0;
 
   Future<void> changeMode(Mode mode) async {
