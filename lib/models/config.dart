@@ -227,7 +227,11 @@ class ThemeProps with _$ThemeProps {
   }) = _ThemeProps;
 
   factory ThemeProps.fromJson(Map<String, Object?> json) =>
-      _$ThemePropsFromJson(json);
+      // Explicit null follows the system accent. A missing key is a legacy
+      // configuration and uses the normal default from the generated reader.
+      json.containsKey('primaryColor') && json['primaryColor'] == null
+          ? _$ThemePropsFromJson(json).copyWith(primaryColor: null)
+          : _$ThemePropsFromJson(json);
 
   factory ThemeProps.safeFromJson(Map<String, Object?>? json) {
     if (json == null) {

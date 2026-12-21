@@ -51,7 +51,7 @@ Config configState(Ref ref) {
 final locationsStyleProvider = Provider<ProxiesStyle>((ref) {
   final base = ref.watch(proxiesStyleSettingProvider);
   final (custom, header) = ref.watch(currentProfileProvider.select((p) => (
-        p?.proxiesViewOverride,
+        p?.activeLocationsView,
         p?.managedLocationsView,
       )));
   final tv = ref.watch(isAndroidTVProvider).valueOrNull ?? false;

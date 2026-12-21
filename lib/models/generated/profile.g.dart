@@ -48,6 +48,8 @@ _$ProfileImpl _$$ProfileImplFromJson(Map<String, dynamic> json) =>
           ? null
           : ProxiesStyle.fromJson(
               json['proxiesViewOverride'] as Map<String, dynamic>?),
+      useProxiesViewOverride: json['useProxiesViewOverride'] as bool? ?? true,
+      usePersonalPalette: json['usePersonalPalette'] as bool? ?? false,
       unfoldSet: (json['unfoldSet'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toSet() ??
@@ -73,6 +75,8 @@ Map<String, dynamic> _$$ProfileImplToJson(_$ProfileImpl instance) =>
       'autoUpdate': instance.autoUpdate,
       'selectedMap': instance.selectedMap,
       'proxiesViewOverride': instance.proxiesViewOverride,
+      'useProxiesViewOverride': instance.useProxiesViewOverride,
+      'usePersonalPalette': instance.usePersonalPalette,
       'unfoldSet': instance.unfoldSet.toList(),
       'overrideData': instance.overrideData,
       'providerHeaders': instance.providerHeaders,

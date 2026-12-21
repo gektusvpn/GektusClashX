@@ -61,6 +61,9 @@ class Profile with _$Profile {
     @Default(true) bool autoUpdate,
     @Default({}) SelectedMap selectedMap,
     ProxiesStyle? proxiesViewOverride,
+    // Previously saved overrides were always enabled.
+    @Default(true) bool useProxiesViewOverride,
+    @Default(false) bool usePersonalPalette,
     @Default({}) Set<String> unfoldSet,
     @Default(OverrideData()) OverrideData overrideData,
     @JsonKey(includeToJson: false, includeFromJson: false)
@@ -155,6 +158,11 @@ extension ProfileExtension on Profile {
 
   ProfileType get type =>
       url.isEmpty == true ? ProfileType.file : ProfileType.url;
+
+  bool get showRuntimeConfig => subscriptionHeaders.showConfig;
+
+  ProxiesStyle? get activeLocationsView =>
+      useProxiesViewOverride ? proxiesViewOverride : null;
 
   String? get managedLocationsView {
     final view = providerHeaders['gektusclashx-view']?.trim();

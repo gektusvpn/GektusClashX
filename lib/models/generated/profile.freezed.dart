@@ -237,7 +237,10 @@ mixin _$Profile {
   SubscriptionInfo? get subscriptionInfo => throw _privateConstructorUsedError;
   bool get autoUpdate => throw _privateConstructorUsedError;
   Map<String, String> get selectedMap => throw _privateConstructorUsedError;
-  ProxiesStyle? get proxiesViewOverride => throw _privateConstructorUsedError;
+  ProxiesStyle? get proxiesViewOverride =>
+      throw _privateConstructorUsedError; // Previously saved overrides were always enabled.
+  bool get useProxiesViewOverride => throw _privateConstructorUsedError;
+  bool get usePersonalPalette => throw _privateConstructorUsedError;
   Set<String> get unfoldSet => throw _privateConstructorUsedError;
   OverrideData get overrideData => throw _privateConstructorUsedError;
   @JsonKey(includeToJson: false, includeFromJson: false)
@@ -269,6 +272,8 @@ abstract class $ProfileCopyWith<$Res> {
       bool autoUpdate,
       Map<String, String> selectedMap,
       ProxiesStyle? proxiesViewOverride,
+      bool useProxiesViewOverride,
+      bool usePersonalPalette,
       Set<String> unfoldSet,
       OverrideData overrideData,
       @JsonKey(includeToJson: false, includeFromJson: false) bool isUpdating,
@@ -304,6 +309,8 @@ class _$ProfileCopyWithImpl<$Res, $Val extends Profile>
     Object? autoUpdate = null,
     Object? selectedMap = null,
     Object? proxiesViewOverride = freezed,
+    Object? useProxiesViewOverride = null,
+    Object? usePersonalPalette = null,
     Object? unfoldSet = null,
     Object? overrideData = null,
     Object? isUpdating = null,
@@ -350,6 +357,14 @@ class _$ProfileCopyWithImpl<$Res, $Val extends Profile>
           ? _value.proxiesViewOverride
           : proxiesViewOverride // ignore: cast_nullable_to_non_nullable
               as ProxiesStyle?,
+      useProxiesViewOverride: null == useProxiesViewOverride
+          ? _value.useProxiesViewOverride
+          : useProxiesViewOverride // ignore: cast_nullable_to_non_nullable
+              as bool,
+      usePersonalPalette: null == usePersonalPalette
+          ? _value.usePersonalPalette
+          : usePersonalPalette // ignore: cast_nullable_to_non_nullable
+              as bool,
       unfoldSet: null == unfoldSet
           ? _value.unfoldSet
           : unfoldSet // ignore: cast_nullable_to_non_nullable
@@ -426,6 +441,8 @@ abstract class _$$ProfileImplCopyWith<$Res> implements $ProfileCopyWith<$Res> {
       bool autoUpdate,
       Map<String, String> selectedMap,
       ProxiesStyle? proxiesViewOverride,
+      bool useProxiesViewOverride,
+      bool usePersonalPalette,
       Set<String> unfoldSet,
       OverrideData overrideData,
       @JsonKey(includeToJson: false, includeFromJson: false) bool isUpdating,
@@ -462,6 +479,8 @@ class __$$ProfileImplCopyWithImpl<$Res>
     Object? autoUpdate = null,
     Object? selectedMap = null,
     Object? proxiesViewOverride = freezed,
+    Object? useProxiesViewOverride = null,
+    Object? usePersonalPalette = null,
     Object? unfoldSet = null,
     Object? overrideData = null,
     Object? isUpdating = null,
@@ -508,6 +527,14 @@ class __$$ProfileImplCopyWithImpl<$Res>
           ? _value.proxiesViewOverride
           : proxiesViewOverride // ignore: cast_nullable_to_non_nullable
               as ProxiesStyle?,
+      useProxiesViewOverride: null == useProxiesViewOverride
+          ? _value.useProxiesViewOverride
+          : useProxiesViewOverride // ignore: cast_nullable_to_non_nullable
+              as bool,
+      usePersonalPalette: null == usePersonalPalette
+          ? _value.usePersonalPalette
+          : usePersonalPalette // ignore: cast_nullable_to_non_nullable
+              as bool,
       unfoldSet: null == unfoldSet
           ? _value._unfoldSet
           : unfoldSet // ignore: cast_nullable_to_non_nullable
@@ -542,6 +569,8 @@ class _$ProfileImpl implements _Profile {
       this.autoUpdate = true,
       final Map<String, String> selectedMap = const {},
       this.proxiesViewOverride,
+      this.useProxiesViewOverride = true,
+      this.usePersonalPalette = false,
       final Set<String> unfoldSet = const {},
       this.overrideData = const OverrideData(),
       @JsonKey(includeToJson: false, includeFromJson: false)
@@ -583,6 +612,13 @@ class _$ProfileImpl implements _Profile {
 
   @override
   final ProxiesStyle? proxiesViewOverride;
+// Previously saved overrides were always enabled.
+  @override
+  @JsonKey()
+  final bool useProxiesViewOverride;
+  @override
+  @JsonKey()
+  final bool usePersonalPalette;
   final Set<String> _unfoldSet;
   @override
   @JsonKey()
@@ -609,7 +645,7 @@ class _$ProfileImpl implements _Profile {
 
   @override
   String toString() {
-    return 'Profile(id: $id, label: $label, currentGroupName: $currentGroupName, url: $url, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, proxiesViewOverride: $proxiesViewOverride, unfoldSet: $unfoldSet, overrideData: $overrideData, isUpdating: $isUpdating, providerHeaders: $providerHeaders)';
+    return 'Profile(id: $id, label: $label, currentGroupName: $currentGroupName, url: $url, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, proxiesViewOverride: $proxiesViewOverride, useProxiesViewOverride: $useProxiesViewOverride, usePersonalPalette: $usePersonalPalette, unfoldSet: $unfoldSet, overrideData: $overrideData, isUpdating: $isUpdating, providerHeaders: $providerHeaders)';
   }
 
   @override
@@ -634,6 +670,10 @@ class _$ProfileImpl implements _Profile {
                 .equals(other._selectedMap, _selectedMap) &&
             (identical(other.proxiesViewOverride, proxiesViewOverride) ||
                 other.proxiesViewOverride == proxiesViewOverride) &&
+            (identical(other.useProxiesViewOverride, useProxiesViewOverride) ||
+                other.useProxiesViewOverride == useProxiesViewOverride) &&
+            (identical(other.usePersonalPalette, usePersonalPalette) ||
+                other.usePersonalPalette == usePersonalPalette) &&
             const DeepCollectionEquality()
                 .equals(other._unfoldSet, _unfoldSet) &&
             (identical(other.overrideData, overrideData) ||
@@ -658,6 +698,8 @@ class _$ProfileImpl implements _Profile {
       autoUpdate,
       const DeepCollectionEquality().hash(_selectedMap),
       proxiesViewOverride,
+      useProxiesViewOverride,
+      usePersonalPalette,
       const DeepCollectionEquality().hash(_unfoldSet),
       overrideData,
       isUpdating,
@@ -691,6 +733,8 @@ abstract class _Profile implements Profile {
       final bool autoUpdate,
       final Map<String, String> selectedMap,
       final ProxiesStyle? proxiesViewOverride,
+      final bool useProxiesViewOverride,
+      final bool usePersonalPalette,
       final Set<String> unfoldSet,
       final OverrideData overrideData,
       @JsonKey(includeToJson: false, includeFromJson: false)
@@ -718,7 +762,12 @@ abstract class _Profile implements Profile {
   @override
   Map<String, String> get selectedMap;
   @override
-  ProxiesStyle? get proxiesViewOverride;
+  ProxiesStyle?
+      get proxiesViewOverride; // Previously saved overrides were always enabled.
+  @override
+  bool get useProxiesViewOverride;
+  @override
+  bool get usePersonalPalette;
   @override
   Set<String> get unfoldSet;
   @override
