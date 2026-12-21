@@ -1,0 +1,110 @@
+--- a/adapter/adapter.go
++++ b/adapter/adapter.go
+@@ -8,7 +8,6 @@
+ 	"net"
+ 	"net/url"
+ 	"slices"
+-	"strings"
+ 	stdatomic "sync/atomic"
+ 	"time"
+ 
+@@ -24,6 +23,29 @@
+ )
+ 
+ var UnifiedDelay = atomic.NewBool(false)
++
++// Process totals only. Never retain URLs, addresses, node names or errors.
++var probeTotals struct {
++	ok, failed, warmOK, warmFailed, warmSkipped stdatomic.Uint64
++}
++
++type ProbeTotals struct {
++	OK          uint64 `json:"ok"`
++	Failed      uint64 `json:"failed"`
++	WarmOK      uint64 `json:"warmOK"`
++	WarmFailed  uint64 `json:"warmFailed"`
++	WarmSkipped uint64 `json:"warmSkipped"`
++}
++
++func URLTestTotals() ProbeTotals {
++	return ProbeTotals{
++		OK:          probeTotals.ok.Load(),
++		Failed:      probeTotals.failed.Load(),
++		WarmOK:      probeTotals.warmOK.Load(),
++		WarmFailed:  probeTotals.warmFailed.Load(),
++		WarmSkipped: probeTotals.warmSkipped.Load(),
++	}
++}
+ 
+ const (
+ 	defaultHistoriesNum = 10
+@@ -232,6 +254,11 @@
+ 			alive = false
+ 		}
+ 
++		if alive {
++			probeTotals.ok.Add(1)
++		} else {
++			probeTotals.failed.Add(1)
++		}
+ 		state.alive.Store(alive)
+ 		state.history.Put(record)
+ 		if state.history.Len() > defaultHistoriesNum {
+@@ -268,8 +295,14 @@
+ 		return
+ 	}
+ 
++	var dialed stdatomic.Bool
+ 	transport := &http.Transport{
+ 		DialContext: func(context.Context, string, string) (net.Conn, error) {
++			// This probe owns one connection. Never hand a stale socket back
++			// to the transport if it retries an idempotent HEAD after EOF.
++			if dialed.Swap(true) {
++				return nil, net.ErrClosed
++			}
+ 			return instance, nil
+ 		},
+ 		// from http.DefaultTransport
+@@ -296,27 +329,30 @@
+ 		return
+ 	}
+ 
++	elapsed := time.Since(start)
+ 	_ = resp.Body.Close()
+ 
+-	if unifiedDelay {
++	// A warm measurement is optional. Keep the first response and its
++	// original timing together if the peer closes or the deadline expires.
++	if unifiedDelay && (resp.Close || ctx.Err() != nil) {
++		probeTotals.warmSkipped.Add(1)
++	} else if unifiedDelay {
+ 		second := time.Now()
+-		var ignoredErr error
+-		var secondResp *http.Response
+-		secondResp, ignoredErr = client.Do(req)
+-		if ignoredErr == nil {
+-			resp = secondResp
+-			_ = resp.Body.Close()
+-			start = second
++		if warm, probeErr := client.Do(req); probeErr == nil {
++			elapsed = time.Since(second)
++			probeTotals.warmOK.Add(1)
++			resp = warm
++			_ = warm.Body.Close()
+ 		} else {
+-			if strings.HasPrefix(url, "http://") {
+-				log.Errorln("%s failed to get the second response from %s: %v", p.Name(), url, ignoredErr)
+-				log.Warnln("It is recommended to use HTTPS for provider.health-check.url and group.url to ensure better reliability. Due to some proxy providers hijacking test addresses and not being compatible with repeated HEAD requests, using HTTP may result in failed tests.")
++			probeTotals.warmFailed.Add(1)
++			if log.Level() == log.DEBUG {
++				log.Debugln("[URLTest] Warm HEAD unavailable, using the first response")
+ 			}
+ 		}
+ 	}
+ 
+ 	satisfied = resp != nil && (expectedStatus == nil || expectedStatus.Check(uint16(resp.StatusCode)))
+-	t = uint16(time.Since(start) / time.Millisecond)
++	t = uint16(elapsed / time.Millisecond)
+ 	if t == 0 {
+ 		// a zero delay means a failed test to callers, so report a test
+ 		// that completed in under a millisecond as 1 ms

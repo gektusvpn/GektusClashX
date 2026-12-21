@@ -51,6 +51,25 @@ the group next selects a route. Unchanged responses retain Mihomo's original
 objects and history. Changed lists get their own native health-check batch
 with the existing interval, timeout and lazy policy.
 
+## Unified delay
+
+Mihomo measures latency with a HEAD request and, when unified delay is enabled,
+tries a second HEAD on the same connection to exclude setup time. The unified
+delay patch skips the second request when the first response closes the
+connection. It also prevents the HTTP transport from reusing a closed socket
+on a retry. If the second request fails, the first response keeps its original
+duration and status. The optional failure is reported only at debug level.
+The initial request can still fail and the configured status criteria still
+apply. TestUnifiedDelayProbe exercises these cases on a loopback server.
+
+The application reads anonymous, process-wide probe totals from the normal
+proxy snapshot, including unchanged responses. No extra probe or timer is
+started. `ok` and `failed` describe final results including the status check.
+`warmOK` counts second HTTP responses regardless of status. `warmFailed`
+counts failed second requests, and `warmSkipped` counts closed connections
+or expired contexts after the first response. These counters reset on process
+restart. They contain no URLs, names or error strings.
+
 ## GEO updates
 
 The GEO patch shares one installer between manual, controller, scheduled and
