@@ -308,6 +308,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "delete": MessageLookupByLibrary.simpleMessage("削除"),
     "deleteMultipTip": m2,
     "deleteProfileConfirmation": m3,
+    "deleteSelectedColor": MessageLookupByLibrary.simpleMessage("選択した色を削除"),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
       "Mihomo ベースのオープンソースのプロキシクライアントです。広告はありません。",
@@ -320,6 +321,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "direct": MessageLookupByLibrary.simpleMessage("ダイレクト"),
     "disableVpn": MessageLookupByLibrary.simpleMessage("無効にする"),
+    "discardChanges": MessageLookupByLibrary.simpleMessage("破棄"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免責事項"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
       "本ソフトウェアは学習交流や科学研究などの非営利目的でのみ使用されます。商用利用は厳禁です。いかなる商用活動も本ソフトウェアとは無関係です。",
@@ -473,10 +475,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "loose": MessageLookupByLibrary.simpleMessage("疎"),
     "manageProfiles": MessageLookupByLibrary.simpleMessage("管理"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
-      "これらの設定はプロバイダーによって管理されています",
+      "これらの設定はVPNプロバイダーによって管理されています",
     ),
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
-      "これらのパラメータはプロバイダーによって管理されています",
+      "これらのパラメータはVPNプロバイダーによって管理されています",
     ),
     "maximizeWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最大化"),
     "memoryInfo": MessageLookupByLibrary.simpleMessage("メモリ情報"),
@@ -576,16 +578,20 @@ class MessageLookup extends MessageLookupByLibrary {
       "ネットワーク設定を上書き",
     ),
     "overrideNetworkSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "プロバイダー設定のネットワーク設定を無視",
+      "VPNプロバイダー設定のネットワーク設定を無視",
     ),
     "overrideOriginRules": MessageLookupByLibrary.simpleMessage("元のルールを上書き"),
     "overrideProviderSettings": MessageLookupByLibrary.simpleMessage("上書き"),
     "overrideProviderSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "プロバイダーの設定を無視して手動で管理",
+      "VPNプロバイダーの設定を無視して手動で管理",
     ),
     "palette": MessageLookupByLibrary.simpleMessage("パレット"),
     "password": MessageLookupByLibrary.simpleMessage("パスワード"),
     "paste": MessageLookupByLibrary.simpleMessage("貼り付け"),
+    "personalPalette": MessageLookupByLibrary.simpleMessage("自分の配色"),
+    "personalPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "更新後もこのサブスクリプションで自分の配色を使用します。",
+    ),
     "pinWindow": MessageLookupByLibrary.simpleMessage("ウィンドウを最前面に固定"),
     "plans": MessageLookupByLibrary.simpleMessage("プラン"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
@@ -627,7 +633,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロファイルを追加できませんでした",
     ),
     "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
-      "サブスクリプションを取得または適用できませんでした。リンクを確認するか、提供元にお問い合わせください。",
+      "サブスクリプションを取得または適用できませんでした。リンクを確認するか、VPNプロバイダーにお問い合わせください。",
     ),
     "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションが見つかりません。リンクを確認して、もう一度お試しください。",
@@ -667,7 +673,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
       "表示設定はVPNプロバイダーが指定します。",
     ),
-    "providers": MessageLookupByLibrary.simpleMessage("プロバイダー"),
+    "providerPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "配色はVPNプロバイダーが指定します。",
+    ),
+    "providers": MessageLookupByLibrary.simpleMessage("ソース"),
     "proxies": MessageLookupByLibrary.simpleMessage("プロキシ"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("プロキシ設定"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("プロキシグループ"),
@@ -687,7 +696,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyPinned": MessageLookupByLibrary.simpleMessage("固定"),
     "proxyPort": MessageLookupByLibrary.simpleMessage("プロキシポート"),
     "proxyPortDesc": MessageLookupByLibrary.simpleMessage("Clashのリスニングポートを設定"),
-    "proxyProviders": MessageLookupByLibrary.simpleMessage("プロキシプロバイダー"),
+    "proxyProviders": MessageLookupByLibrary.simpleMessage("プロキシソース"),
     "proxyRestoreAuto": MessageLookupByLibrary.simpleMessage("自動選択に戻す"),
     "proxySharedLayout": MessageLookupByLibrary.simpleMessage(
       "個別設定のないプロファイルで共有する表示設定",
@@ -755,7 +764,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロファイルのルールに従って接続先ごとにロケーションを選びます。",
     ),
     "ruleName": MessageLookupByLibrary.simpleMessage("ルール名"),
-    "ruleProviders": MessageLookupByLibrary.simpleMessage("ルールプロバイダー"),
+    "ruleProviders": MessageLookupByLibrary.simpleMessage("ルールソース"),
     "ruleTarget": MessageLookupByLibrary.simpleMessage("ルール対象"),
     "running": MessageLookupByLibrary.simpleMessage("実行中"),
     "save": MessageLookupByLibrary.simpleMessage("保存"),
@@ -823,7 +832,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "サブスクリプションリンクをクリップボードにコピーしました",
     ),
     "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
-      "プロバイダから受け取ったリンクを貼り付けてください。",
+      "VPNプロバイダーから受け取ったリンクを貼り付けてください。",
     ),
     "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
       "https:// または http:// で始まる有効なリンクを入力してください。",
@@ -850,6 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("システム"),
     "systemApp": MessageLookupByLibrary.simpleMessage("システムアプリ"),
     "systemFont": MessageLookupByLibrary.simpleMessage("システムフォント"),
+    "systemLanguage": MessageLookupByLibrary.simpleMessage("システム設定に従う"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("システムプロキシ"),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "HTTPプロキシをVpnServiceに接続",
@@ -867,7 +877,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "testProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定"),
     "testUrl": MessageLookupByLibrary.simpleMessage("URLテスト"),
     "testingProxyLatency": MessageLookupByLibrary.simpleMessage("遅延を測定中"),
-    "textScale": MessageLookupByLibrary.simpleMessage("テキストスケーリング"),
+    "textScale": MessageLookupByLibrary.simpleMessage("文字サイズ"),
     "thanks": MessageLookupByLibrary.simpleMessage("貢献に感謝"),
     "theme": MessageLookupByLibrary.simpleMessage("テーマ"),
     "themeColor": MessageLookupByLibrary.simpleMessage("テーマカラー"),
@@ -904,7 +914,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "unpinWindow": MessageLookupByLibrary.simpleMessage("最前面の固定を解除"),
     "update": MessageLookupByLibrary.simpleMessage("更新"),
     "updateAllGeoData": MessageLookupByLibrary.simpleMessage("すべての地理データを更新"),
-    "updateAllProviders": MessageLookupByLibrary.simpleMessage("すべてのプロバイダーを更新"),
+    "updateAllProviders": MessageLookupByLibrary.simpleMessage("すべてのソースを更新"),
     "updateChannel": MessageLookupByLibrary.simpleMessage("更新チャンネル"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
       "新機能を早期に試せます。不具合が含まれる場合があります。",

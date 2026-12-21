@@ -849,20 +849,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Ignore provider settings and manage manually`
+  /// `Ignore VPN provider settings and manage manually`
   String get overrideProviderSettingsDesc {
     return Intl.message(
-      'Ignore provider settings and manage manually',
+      'Ignore VPN provider settings and manage manually',
       name: 'overrideProviderSettingsDesc',
       desc: '',
       args: [],
     );
   }
 
-  /// `These settings are managed by your provider`
+  /// `These settings are managed by your VPN provider`
   String get managedByProvider {
     return Intl.message(
-      'These settings are managed by your provider',
+      'These settings are managed by your VPN provider',
       name: 'managedByProvider',
       desc: '',
       args: [],
@@ -879,20 +879,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Ignore network settings from provider config`
+  /// `Ignore network settings from your VPN provider`
   String get overrideNetworkSettingsDesc {
     return Intl.message(
-      'Ignore network settings from provider config',
+      'Ignore network settings from your VPN provider',
       name: 'overrideNetworkSettingsDesc',
       desc: '',
       args: [],
     );
   }
 
-  /// `These parameters are managed by your provider`
+  /// `These parameters are managed by your VPN provider`
   String get managedByProviderNetwork {
     return Intl.message(
-      'These parameters are managed by your provider',
+      'These parameters are managed by your VPN provider',
       name: 'managedByProviderNetwork',
       desc: '',
       args: [],
@@ -1129,10 +1129,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Paste the subscription link from your provider.`
+  /// `Paste the subscription link from your VPN provider.`
   String get subscriptionLinkHint {
     return Intl.message(
-      'Paste the subscription link from your provider.',
+      'Paste the subscription link from your VPN provider.',
       name: 'subscriptionLinkHint',
       desc: '',
       args: [],
@@ -3034,25 +3034,25 @@ class AppLocalizations {
     );
   }
 
-  /// `Providers`
+  /// `Sources`
   String get providers {
-    return Intl.message('Providers', name: 'providers', desc: '', args: []);
+    return Intl.message('Sources', name: 'providers', desc: '', args: []);
   }
 
-  /// `Proxy providers`
+  /// `Proxy sources`
   String get proxyProviders {
     return Intl.message(
-      'Proxy providers',
+      'Proxy sources',
       name: 'proxyProviders',
       desc: '',
       args: [],
     );
   }
 
-  /// `Rule providers`
+  /// `Rule sources`
   String get ruleProviders {
     return Intl.message(
-      'Rule providers',
+      'Rule sources',
       name: 'ruleProviders',
       desc: '',
       args: [],
@@ -3689,6 +3689,11 @@ class AppLocalizations {
     return Intl.message('Memory info', name: 'memoryInfo', desc: '', args: []);
   }
 
+  /// `Discard`
+  String get discardChanges {
+    return Intl.message('Discard', name: 'discardChanges', desc: '', args: []);
+  }
+
   /// `Cancel`
   String get cancel {
     return Intl.message('Cancel', name: 'cancel', desc: '', args: []);
@@ -4089,9 +4094,9 @@ class AppLocalizations {
     );
   }
 
-  /// `Text Scaling`
+  /// `Text size`
   String get textScale {
-    return Intl.message('Text Scaling', name: 'textScale', desc: '', args: []);
+    return Intl.message('Text size', name: 'textScale', desc: '', args: []);
   }
 
   /// `Data limit reached`
@@ -4111,6 +4116,16 @@ class AppLocalizations {
       name: 'profileActions',
       desc: '',
       args: [name],
+    );
+  }
+
+  /// `Delete selected color`
+  String get deleteSelectedColor {
+    return Intl.message(
+      'Delete selected color',
+      name: 'deleteSelectedColor',
+      desc: '',
+      args: [],
     );
   }
 
@@ -4909,10 +4924,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Send device identifier, app version and device name to proxy provider server`
+  /// `Send device identifier, app version and device name to your VPN provider’s server`
   String get settingsSendDeviceDataSubtitle {
     return Intl.message(
-      'Send device identifier, app version and device name to proxy provider server',
+      'Send device identifier, app version and device name to your VPN provider’s server',
       name: 'settingsSendDeviceDataSubtitle',
       desc: '',
       args: [],
@@ -5244,6 +5259,16 @@ class AppLocalizations {
     );
   }
 
+  /// `System default`
+  String get systemLanguage {
+    return Intl.message(
+      'System default',
+      name: 'systemLanguage',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Test this group`
   String get testCurrentGroup {
     return Intl.message(
@@ -5399,10 +5424,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Update all providers`
+  /// `Refresh all sources`
   String get updateAllProviders {
     return Intl.message(
-      'Update all providers',
+      'Refresh all sources',
       name: 'updateAllProviders',
       desc: '',
       args: [],
@@ -5489,10 +5514,10 @@ class AppLocalizations {
     );
   }
 
-  /// `The subscription could not be loaded or applied. Check the link or contact your provider.`
+  /// `The subscription could not be loaded or applied. Check the link or contact your VPN provider.`
   String get profileImportInvalidResponse {
     return Intl.message(
-      'The subscription could not be loaded or applied. Check the link or contact your provider.',
+      'The subscription could not be loaded or applied. Check the link or contact your VPN provider.',
       name: 'profileImportInvalidResponse',
       desc: '',
       args: [],
@@ -5574,6 +5599,36 @@ class AppLocalizations {
     return Intl.message(
       'New locations were automatically selected for some groups.',
       name: 'locationsRemoved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Personal palette`
+  String get personalPalette {
+    return Intl.message(
+      'Personal palette',
+      name: 'personalPalette',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use my colors for this subscription, even after updates.`
+  String get personalPaletteDesc {
+    return Intl.message(
+      'Use my colors for this subscription, even after updates.',
+      name: 'personalPaletteDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your VPN provider sets the colors.`
+  String get providerPaletteDesc {
+    return Intl.message(
+      'Your VPN provider sets the colors.',
+      name: 'providerPaletteDesc',
       desc: '',
       args: [],
     );

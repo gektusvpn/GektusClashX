@@ -442,6 +442,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
     "deleteMultipTip": m2,
     "deleteProfileConfirmation": m3,
+    "deleteSelectedColor": MessageLookupByLibrary.simpleMessage(
+      "Delete selected color",
+    ),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
       "An open-source, ad-free proxy client built on Mihomo.",
@@ -456,6 +459,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "direct": MessageLookupByLibrary.simpleMessage("Direct"),
     "disableVpn": MessageLookupByLibrary.simpleMessage("Disable"),
+    "discardChanges": MessageLookupByLibrary.simpleMessage("Discard"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("Disclaimer"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
       "This software is only used for non-commercial purposes such as learning exchanges and scientific research. It is strictly prohibited to use this software for commercial purposes. Any commercial activity, if any, has nothing to do with this software.",
@@ -668,10 +672,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "loose": MessageLookupByLibrary.simpleMessage("Loose"),
     "manageProfiles": MessageLookupByLibrary.simpleMessage("Manage"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
-      "These settings are managed by your provider",
+      "These settings are managed by your VPN provider",
     ),
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
-      "These parameters are managed by your provider",
+      "These parameters are managed by your VPN provider",
     ),
     "maximizeWindow": MessageLookupByLibrary.simpleMessage("Maximize window"),
     "megabyteUnit": MessageLookupByLibrary.simpleMessage("MB"),
@@ -790,7 +794,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Override network settings",
     ),
     "overrideNetworkSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "Ignore network settings from provider config",
+      "Ignore network settings from your VPN provider",
     ),
     "overrideOriginRules": MessageLookupByLibrary.simpleMessage(
       "Override the original rule",
@@ -799,12 +803,16 @@ class MessageLookup extends MessageLookupByLibrary {
       "Override",
     ),
     "overrideProviderSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "Ignore provider settings and manage manually",
+      "Ignore VPN provider settings and manage manually",
     ),
     "palette": MessageLookupByLibrary.simpleMessage("Palette"),
     "password": MessageLookupByLibrary.simpleMessage("Password"),
     "paste": MessageLookupByLibrary.simpleMessage("Paste"),
     "pasteFromClipboard": MessageLookupByLibrary.simpleMessage("Paste"),
+    "personalPalette": MessageLookupByLibrary.simpleMessage("Personal palette"),
+    "personalPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "Use my colors for this subscription, even after updates.",
+    ),
     "pinWindow": MessageLookupByLibrary.simpleMessage("Pin window"),
     "plans": MessageLookupByLibrary.simpleMessage("Plans"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
@@ -858,7 +866,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Could not add the profile",
     ),
     "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
-      "The subscription could not be loaded or applied. Check the link or contact your provider.",
+      "The subscription could not be loaded or applied. Check the link or contact your VPN provider.",
     ),
     "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
       "The subscription was not found. Check the link and try again.",
@@ -898,7 +906,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
       "Your VPN provider sets the layout.",
     ),
-    "providers": MessageLookupByLibrary.simpleMessage("Providers"),
+    "providerPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "Your VPN provider sets the colors.",
+    ),
+    "providers": MessageLookupByLibrary.simpleMessage("Sources"),
     "proxies": MessageLookupByLibrary.simpleMessage("Proxies"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Proxies setting"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Proxy group"),
@@ -922,7 +933,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyPortDesc": MessageLookupByLibrary.simpleMessage(
       "Set the Clash listening port",
     ),
-    "proxyProviders": MessageLookupByLibrary.simpleMessage("Proxy providers"),
+    "proxyProviders": MessageLookupByLibrary.simpleMessage("Proxy sources"),
     "proxyRestoreAuto": MessageLookupByLibrary.simpleMessage(
       "Resume automatic selection",
     ),
@@ -1013,7 +1024,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Profile rules determine which location handles each connection.",
     ),
     "ruleName": MessageLookupByLibrary.simpleMessage("Rule name"),
-    "ruleProviders": MessageLookupByLibrary.simpleMessage("Rule providers"),
+    "ruleProviders": MessageLookupByLibrary.simpleMessage("Rule sources"),
     "ruleTarget": MessageLookupByLibrary.simpleMessage("Rule target"),
     "running": MessageLookupByLibrary.simpleMessage("Running"),
     "runtimeConfig": MessageLookupByLibrary.simpleMessage("Runtime config"),
@@ -1050,7 +1061,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "serviceLinks": MessageLookupByLibrary.simpleMessage("Links"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "settingsSendDeviceDataSubtitle": MessageLookupByLibrary.simpleMessage(
-      "Send device identifier, app version and device name to proxy provider server",
+      "Send device identifier, app version and device name to your VPN provider’s server",
     ),
     "settingsSendDeviceDataTitle": MessageLookupByLibrary.simpleMessage(
       "Send HWID",
@@ -1114,7 +1125,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Subscription link copied to clipboard",
     ),
     "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
-      "Paste the subscription link from your provider.",
+      "Paste the subscription link from your VPN provider.",
     ),
     "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
       "Enter a valid link starting with https:// or http://.",
@@ -1145,6 +1156,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("System"),
     "systemApp": MessageLookupByLibrary.simpleMessage("System APP"),
     "systemFont": MessageLookupByLibrary.simpleMessage("System font"),
+    "systemLanguage": MessageLookupByLibrary.simpleMessage("System default"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("System proxy"),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Attach HTTP proxy to VpnService",
@@ -1167,7 +1179,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "testingProxyLatency": MessageLookupByLibrary.simpleMessage(
       "Testing latency",
     ),
-    "textScale": MessageLookupByLibrary.simpleMessage("Text Scaling"),
+    "textScale": MessageLookupByLibrary.simpleMessage("Text size"),
     "thanks": MessageLookupByLibrary.simpleMessage("Thanks for contribution"),
     "theme": MessageLookupByLibrary.simpleMessage("Theme"),
     "themeColor": MessageLookupByLibrary.simpleMessage("Theme color"),
@@ -1218,7 +1230,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Update All Geo Files",
     ),
     "updateAllProviders": MessageLookupByLibrary.simpleMessage(
-      "Update all providers",
+      "Refresh all sources",
     ),
     "updateChannel": MessageLookupByLibrary.simpleMessage("Update channel"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(

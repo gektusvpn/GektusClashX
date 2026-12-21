@@ -455,6 +455,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "delete": MessageLookupByLibrary.simpleMessage("Удалить"),
     "deleteMultipTip": m2,
     "deleteProfileConfirmation": m3,
+    "deleteSelectedColor": MessageLookupByLibrary.simpleMessage(
+      "Удалить выбранный цвет",
+    ),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
       "Прокси-клиент на базе Mihomo с открытым исходным кодом и без рекламы.",
@@ -469,6 +472,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "direct": MessageLookupByLibrary.simpleMessage("Прямой"),
     "disableVpn": MessageLookupByLibrary.simpleMessage("Отключить"),
+    "discardChanges": MessageLookupByLibrary.simpleMessage("Не сохранять"),
     "disclaimer": MessageLookupByLibrary.simpleMessage(
       "Отказ от ответственности",
     ),
@@ -703,10 +707,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "loose": MessageLookupByLibrary.simpleMessage("Свободный"),
     "manageProfiles": MessageLookupByLibrary.simpleMessage("Управление"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
-      "Заблокированными настройками управляет ваш провайдер",
+      "Заблокированные настройки задаёт VPN-провайдер",
     ),
     "managedByProviderNetwork": MessageLookupByLibrary.simpleMessage(
-      "Этими параметрами управляет ваш провайдер",
+      "Эти параметры задаёт VPN-провайдер",
     ),
     "maximizeWindow": MessageLookupByLibrary.simpleMessage("Развернуть окно"),
     "megabyteUnit": MessageLookupByLibrary.simpleMessage("МБ"),
@@ -835,7 +839,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Переопределение сетевых настроек",
     ),
     "overrideNetworkSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "Игнорировать сетевые настройки из конфига провайдера",
+      "Игнорировать сетевые настройки VPN-провайдера",
     ),
     "overrideOriginRules": MessageLookupByLibrary.simpleMessage(
       "Переопределить оригинальное правило",
@@ -844,12 +848,16 @@ class MessageLookup extends MessageLookupByLibrary {
       "Переопределение",
     ),
     "overrideProviderSettingsDesc": MessageLookupByLibrary.simpleMessage(
-      "Игнорировать настройки от провайдера и управлять вручную",
+      "Использовать свои настройки вместо настроек VPN-провайдера",
     ),
     "palette": MessageLookupByLibrary.simpleMessage("Палитра"),
     "password": MessageLookupByLibrary.simpleMessage("Пароль"),
     "paste": MessageLookupByLibrary.simpleMessage("Вставить"),
     "pasteFromClipboard": MessageLookupByLibrary.simpleMessage("Вставить"),
+    "personalPalette": MessageLookupByLibrary.simpleMessage("Своя палитра"),
+    "personalPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "Мои цвета сохранятся при обновлении подписки.",
+    ),
     "pinWindow": MessageLookupByLibrary.simpleMessage("Закрепить окно"),
     "plans": MessageLookupByLibrary.simpleMessage("Тарифы"),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
@@ -903,7 +911,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Не удалось добавить профиль",
     ),
     "profileImportInvalidResponse": MessageLookupByLibrary.simpleMessage(
-      "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к провайдеру.",
+      "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к VPN-провайдеру.",
     ),
     "profileImportLinkNotFound": MessageLookupByLibrary.simpleMessage(
       "Подписка по этой ссылке не найдена. Проверьте ссылку и попробуйте ещё раз.",
@@ -943,7 +951,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage(
       "Вид задаёт VPN-провайдер.",
     ),
-    "providers": MessageLookupByLibrary.simpleMessage("Провайдеры"),
+    "providerPaletteDesc": MessageLookupByLibrary.simpleMessage(
+      "Цвета задаёт VPN-провайдер.",
+    ),
+    "providers": MessageLookupByLibrary.simpleMessage("Источники"),
     "proxies": MessageLookupByLibrary.simpleMessage("Прокси"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Настройка прокси"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Группа прокси"),
@@ -969,7 +980,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyPortDesc": MessageLookupByLibrary.simpleMessage(
       "Установить порт прослушивания прокси-сервера",
     ),
-    "proxyProviders": MessageLookupByLibrary.simpleMessage("Провайдеры прокси"),
+    "proxyProviders": MessageLookupByLibrary.simpleMessage("Источники прокси"),
     "proxyRestoreAuto": MessageLookupByLibrary.simpleMessage(
       "Вернуть автовыбор",
     ),
@@ -1070,7 +1081,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Маршрут задают правила профиля.",
     ),
     "ruleName": MessageLookupByLibrary.simpleMessage("Название правила"),
-    "ruleProviders": MessageLookupByLibrary.simpleMessage("Провайдеры правил"),
+    "ruleProviders": MessageLookupByLibrary.simpleMessage("Источники правил"),
     "ruleTarget": MessageLookupByLibrary.simpleMessage("Цель правила"),
     "running": MessageLookupByLibrary.simpleMessage("Запущено"),
     "runtimeConfig": MessageLookupByLibrary.simpleMessage(
@@ -1105,7 +1116,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "serviceLinks": MessageLookupByLibrary.simpleMessage("Ссылки"),
     "settings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "settingsSendDeviceDataSubtitle": MessageLookupByLibrary.simpleMessage(
-      "Отправлять идентификатор устройства, версию приложения и название устройства на сервер прокси-провайдера",
+      "Отправлять идентификатор устройства, версию приложения и название устройства на сервер VPN-провайдера",
     ),
     "settingsSendDeviceDataTitle": MessageLookupByLibrary.simpleMessage(
       "Отправлять HWID",
@@ -1171,7 +1182,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Ссылка подписки скопирована в буфер обмена",
     ),
     "subscriptionLinkHint": MessageLookupByLibrary.simpleMessage(
-      "Вставьте ссылку, которую вы получили от провайдера.",
+      "Вставьте ссылку от VPN-провайдера.",
     ),
     "subscriptionLinkInvalid": MessageLookupByLibrary.simpleMessage(
       "Проверьте ссылку. Она должна начинаться с https:// или http://.",
@@ -1206,6 +1217,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("Система"),
     "systemApp": MessageLookupByLibrary.simpleMessage("Системное приложение"),
     "systemFont": MessageLookupByLibrary.simpleMessage("Системный шрифт"),
+    "systemLanguage": MessageLookupByLibrary.simpleMessage("Как в системе"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("Системный прокси"),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Использовать HTTP-прокси через VPN",
@@ -1236,7 +1248,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "testingProxyLatency": MessageLookupByLibrary.simpleMessage(
       "Проверяем задержку",
     ),
-    "textScale": MessageLookupByLibrary.simpleMessage("Масштабирование текста"),
+    "textScale": MessageLookupByLibrary.simpleMessage("Размер текста"),
     "thanks": MessageLookupByLibrary.simpleMessage("Спасибо за вклад"),
     "theme": MessageLookupByLibrary.simpleMessage("Тема"),
     "themeColor": MessageLookupByLibrary.simpleMessage("Цвет темы"),
@@ -1291,7 +1303,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Обновить все геофайлы",
     ),
     "updateAllProviders": MessageLookupByLibrary.simpleMessage(
-      "Обновить все провайдеры",
+      "Обновить все источники",
     ),
     "updateChannel": MessageLookupByLibrary.simpleMessage("Ветка обновлений"),
     "updateChannelDescription": MessageLookupByLibrary.simpleMessage(
