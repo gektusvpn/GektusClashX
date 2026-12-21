@@ -249,6 +249,167 @@ void main() {
     });
   }
 
+  for (final width in [360.0, 1100.0]) {
+    testWidgets('switching routing mode needs an explicit choice at $width',
+        (tester) async {
+      final controller =
+          await _mount(tester, width: width, rail: width >= 1100 ? 216 : 0);
+      final strings = AppLocalizations.current;
+      final container =
+          ProviderScope.containerOf(tester.element(find.byType(ProxiesView)));
+      expect(find.text(strings.rule), findsNothing);
+      expect(find.text(strings.global), findsNothing);
+      Future<void> openPicker() async {
+        await tester.tap(find.byTooltip(strings.locationActions));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.global), findsNothing);
+        final actions = find.byType(MenuItemButton);
+        expect(
+            find.descendant(
+                of: actions.last, matching: find.text(strings.settings)),
+            findsOneWidget);
+        expect(
+            tester.getTopLeft(actions.last).dy -
+                tester
+                    .getBottomLeft(actions.at(actions.evaluate().length - 2))
+                    .dy,
+            greaterThan(0));
+        await tester.tap(find.text(strings.action_mode));
+        await tester.pumpAndSettle();
+        final choices = find.byType(RadioListTile<Mode>);
+        expect(
+            tester.getTopLeft(choices.last).dy -
+                tester.getBottomLeft(choices.first).dy,
+            6);
+        expect(find.text(strings.globalModeDescription), findsOneWidget);
+        expect(find.text(strings.ruleModeDescription), findsOneWidget);
+      }
+
+      await openPicker();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(controller.modes, isEmpty);
+      await openPicker();
+      await tester.tap(find.text(strings.global));
+      await tester.pumpAndSettle();
+      expect(controller.modes, [Mode.global]);
+      // The shortcut only appears after the core acknowledges the new mode.
+      expect(find.byIcon(Icons.public), findsNothing);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .updateState((config) => config.copyWith(mode: Mode.global));
+      await tester.pumpAndSettle();
+      await tester.tap(width >= 1100
+          ? find.text(strings.global)
+          : find.byTooltip('${strings.action_mode} (${strings.global})'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.rule));
+      await tester.pumpAndSettle();
+      expect(controller.modes, [Mode.global, Mode.rule]);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .updateState((config) => config.copyWith(mode: Mode.rule));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.public), findsNothing);
+    });
+  }
+
+  testWidgets('provider can hide mode switching from location actions',
+      (tester) async {
+    await _mount(tester, globalAllowed: false);
+    final strings = AppLocalizations.current;
+    await tester.tap(find.byTooltip(strings.locationActions));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.settings), findsOneWidget);
+    expect(find.text(strings.action_mode), findsNothing);
+  });
+
+  testWidgets(
+      'latency tooltip is short and its accessible label names the group',
+      (tester) async {
+    await _mount(tester);
+    final strings = AppLocalizations.current;
+    expect(find.byTooltip(strings.testProxyLatency), findsNWidgets(3));
+    expect(find.bySemanticsLabel(strings.proxyGroupDelay('First')),
+        findsOneWidget);
+  });
+
+  testWidgets('current group action measures only the visible tab',
+      (tester) async {
+    final controller = await _mount(tester, tabs: true);
+    final strings = AppLocalizations.current;
+    await tester.drag(
+        find.byType(ProxyCard).hitTestable().first, const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(strings.locationActions));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.testAllDelay), findsOneWidget);
+    await tester.tap(find.text(strings.testCurrentGroup));
+    await tester.pumpAndSettle();
+    expect(controller.checks.map((e) => e.name), ['Backup']);
+  });
+
+  for (final width in [360.0, 1100.0]) {
+    testWidgets('location settings at $width use an adaptive route',
+        (tester) async {
+      await _mount(tester, width: width);
+      final strings = AppLocalizations.current;
+      await tester.tap(find.byTooltip(strings.locationActions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.settings));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxiesSetting), findsOneWidget);
+      expect(
+          tester
+              .widget<AdaptiveSheetScaffold>(find.byType(AdaptiveSheetScaffold))
+              .type,
+          width == 360 ? SheetType.page : SheetType.sideSheet);
+      expect(
+          find.descendant(
+              of: find.byType(ProxiesSetting),
+              matching: find.byType(ProxyCardContent)),
+          findsNothing);
+      await tester.tap(find.byType(width == 360 ? BackButton : CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxiesSetting), findsNothing);
+    });
+
+    for (final tabs in [false, true]) {
+      testWidgets(
+          'all-group check keeps cards stationary at $width, tabs=$tabs',
+          (tester) async {
+        final controller = await _mount(tester, width: width, tabs: tabs);
+        final pending = controller.pending = Completer<void>();
+        final strings = AppLocalizations.current;
+        final card = find.byType(ProxyCard).hitTestable().first;
+        final before = tester.getRect(card);
+        await tester.tap(find.byTooltip(strings.locationActions));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.testAllDelay));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(tester.getRect(card), before);
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(tester.getRect(card), before);
+      });
+    }
+  }
+
+  testWidgets('testing all groups preserves the expansion set', (tester) async {
+    final controller = await _mount(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ProxiesView)));
+    await tester.tap(find.byTooltip(AppLocalizations.current.locationActions));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppLocalizations.current.testAllDelay));
+    await tester.pumpAndSettle();
+    expect(controller.checks.map((e) => e.name), contains('Backup'));
+    expect(container.read(unfoldSetProvider), {'First'});
+  });
+
   testWidgets(
       'both horizontal gestures on a card change tabs without a latency check',
       (tester) async {
