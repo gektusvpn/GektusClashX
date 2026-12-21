@@ -13,6 +13,8 @@ class ProxySwitchResult {
     required this.selectionChanged,
     this.selections = const {},
     this.cleanup,
+    this.alreadyClosed = 0,
+    this.closeFailed = 0,
     this.error,
   });
 
@@ -27,6 +29,8 @@ class ProxySwitchResult {
   final bool selectionChanged;
   final Map<String, String> selections;
   final String? cleanup;
+  final int alreadyClosed;
+  final int closeFailed;
   final String? error;
 
   bool get accepted => status == 'accepted';
@@ -47,6 +51,8 @@ class ProxySwitchResult {
         selections:
             Map<String, String>.from(map['selections'] as Map? ?? const {}),
         cleanup: map['cleanup'] as String?,
+        alreadyClosed: map['already-closed'] as int? ?? 0,
+        closeFailed: map['close-failed'] as int? ?? 0,
         error: map['error'] as String?,
       );
     } catch (_) {

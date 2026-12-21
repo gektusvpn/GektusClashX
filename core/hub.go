@@ -755,7 +755,8 @@ func handleCloseConnections() bool {
 	runLock.Lock()
 	trackers := takeTrackedConnections()
 	runLock.Unlock()
-	return closeTrackedConnections(trackers)
+	_, failed := closeTrackedConnections(trackers)
+	return failed == 0
 }
 
 func handleResetConnections() bool {

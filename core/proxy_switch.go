@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
+	"os"
 	"sync/atomic"
 
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
@@ -33,6 +36,8 @@ type proxySwitchResult struct {
 	SelectionChanged bool              `json:"selection-changed"`
 	ModeChanged      bool              `json:"mode-changed"`
 	Cleanup          string            `json:"cleanup,omitempty"`
+	AlreadyClosed    int               `json:"already-closed,omitempty"`
+	CloseFailed      int               `json:"close-failed,omitempty"`
 	Selections       map[string]string `json:"selections,omitempty"`
 	Error            string            `json:"error,omitempty"`
 }
@@ -229,7 +234,8 @@ func runProxySwitch(req proxySwitchRequest) proxySwitchResult {
 	runLock.Unlock()
 	if receipt != nil && result.Cleanup == "closing" {
 		result.Cleanup = "closed"
-		if !closeTrackedConnections(close) {
+		result.AlreadyClosed, result.CloseFailed = closeTrackedConnections(close)
+		if result.CloseFailed > 0 {
 			result.Cleanup = "close-failed"
 		}
 		runLock.Lock()
@@ -265,11 +271,34 @@ func claimTrackedConnections(trackers []statistic.Tracker) []statistic.Tracker {
 	return claimed
 }
 
-func closeTrackedConnections(trackers []statistic.Tracker) bool {
-	ok := true
+// A layered connection can join several close errors. Every layer must
+// have been closed already to suppress the warning.
+func alreadyClosedError(err error) bool {
+	switch e := err.(type) {
+	case interface{ Unwrap() []error }:
+		errs := e.Unwrap()
+		for _, nested := range errs {
+			if nested != nil && !alreadyClosedError(nested) {
+				return false
+			}
+		}
+		return len(errs) != 0
+	case interface{ Unwrap() error }:
+		return alreadyClosedError(e.Unwrap())
+	default:
+		return errors.Is(err, net.ErrClosed) || errors.Is(err, os.ErrClosed)
+	}
+}
+
+// The peer or the forwarding loop may finish a session between the
+// snapshot and Close. Only an actual failure needs a warning in the UI.
+func closeTrackedConnections(trackers []statistic.Tracker) (alreadyClosed, failed int) {
 	for _, tracker := range trackers {
-		if err := tracker.Close(); err != nil {
-			ok = false
+		err := tracker.Close()
+		if alreadyClosedError(err) {
+			alreadyClosed++
+		} else if err != nil {
+			failed++
 		}
 	}
 	runLock.Lock()
@@ -277,5 +306,5 @@ func closeTrackedConnections(trackers []statistic.Tracker) bool {
 	for _, tracker := range trackers {
 		delete(closingTrackers, tracker.ID())
 	}
-	return ok
+	return alreadyClosed, failed
 }

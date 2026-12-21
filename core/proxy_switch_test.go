@@ -231,7 +231,7 @@ func TestProxySwitchCloseFailurePreservesChoice(t *testing.T) {
 	t.Cleanup(func() { statistic.DefaultManager.Leave(f) })
 	req := switchRequest(t, "close-failure", "route", "REJECT", true)
 	if result := switchResult(t, req); result.Status != "accepted" ||
-		result.Selected != "REJECT" || result.Cleanup != "close-failed" {
+		result.Selected != "REJECT" || result.Cleanup != "close-failed" || result.CloseFailed != 1 {
 		t.Fatalf("close error obscured the successful selection: %+v", result)
 	}
 }
@@ -256,6 +256,38 @@ func (c switchUDPSocket) Close() error              { return c.socket.Close() }
 func (c switchUDPSocket) RemoteDestination() string { return "" }
 func (c switchUDPSocket) Chains() C.Chain           { return nil }
 func (c switchUDPSocket) ProviderChains() C.Chain   { return nil }
+
+func TestProxySwitchCloseErrors(t *testing.T) {
+	closed := fmt.Errorf("transport: %w", net.ErrClosed)
+	if !alreadyClosedError(closed) || !alreadyClosedError(errors.Join(closed, net.ErrClosed)) {
+		t.Fatal("wrapped closed sockets were treated as errors")
+	}
+	if alreadyClosedError(errors.Join(closed, errors.New("shutdown failed"))) {
+		t.Fatal("a real failure was hidden by another layer")
+	}
+}
+
+func TestProxySwitchAlreadyClosedSocket(t *testing.T) {
+	geoHome(t)
+	applySwitchFixture(t, "select", nil, []string{"DIRECT", "REJECT"})
+	socket, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	track := statistic.NewUDPTracker(switchUDPSocket{socket: socket}, statistic.DefaultManager,
+		&C.Metadata{}, nil, 0, 0, false)
+	t.Cleanup(func() { _ = track.Close() })
+	// Simulate the transport closing before the tracker is removed.
+	if err := socket.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := switchRequest(t, "already-closed", "route", "REJECT", true)
+	result := switchResult(t, req)
+	if result.Status != "accepted" || result.Cleanup != "closed" ||
+		result.AlreadyClosed != 1 || result.CloseFailed != 0 {
+		t.Fatalf("already closed socket reported as failure: %+v", result)
+	}
+}
 
 func TestProxySwitchClosesTrackedUDPSocketOnlyWhenRequested(t *testing.T) {
 	geoHome(t)
