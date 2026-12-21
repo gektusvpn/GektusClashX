@@ -49,10 +49,13 @@ class _RetryController extends _Controller {
   _RetryController(super.context, super.ref);
 
   int restarts = 0;
+  CoreRestartReason? restartReason;
   int starts = 0;
 
   @override
-  Future<void> restartCore() async {
+  Future<void> restartCore(
+      {CoreRestartReason reason = CoreRestartReason.manual}) async {
+    restartReason = reason;
     restarts++;
   }
 
@@ -225,6 +228,7 @@ void main() {
     await tester.pumpAndSettle();
     await retry;
     expect(controller.restarts, 1);
+    expect(controller.restartReason, CoreRestartReason.listenerRetry);
     expect(controller.starts, 0);
   });
 

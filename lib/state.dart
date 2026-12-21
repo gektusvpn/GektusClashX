@@ -277,12 +277,14 @@ class GlobalState {
     // null → desktop (service is null), which is success. Roll back the optimistic
     // state so the UI doesn't show a live tunnel that isn't there (it never self-heals).
     if (started == false) {
+      commonPrint.log('core VPN start unconfirmed');
       startTime = null;
       await clashCore.stopListener();
       stopUpdateTasks();
       return false;
     }
     startUpdateTasks(tasks);
+    commonPrint.log('core VPN started');
     return true;
   }
 
@@ -309,6 +311,7 @@ class GlobalState {
     await clashCore.stopListener();
     await service?.stopVpn();
     stopUpdateTasks();
+    commonPrint.log('core VPN stop requested');
   }
 
   Future<bool?> showMessage({

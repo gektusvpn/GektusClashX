@@ -43,6 +43,14 @@ const _androidAutoCheckUpdateDefaultKey =
 const _desktopAutoCheckUpdateDefaultKey =
     'desktopAutoCheckUpdateDefaultInitializedV1';
 
+enum CoreRestartReason {
+  manual,
+  recovery,
+  authorization,
+  listenerRetry,
+  coreUpdate
+}
+
 class _CoreUnavailable implements Exception {}
 
 class _ProfileCompatibilityCheckSuperseded implements Exception {
@@ -252,7 +260,7 @@ class AppController {
     if (retry != true || epoch != _statusEpoch || globalState.isStart) return;
     try {
       if (result.status == ListenerStatus.unavailable) {
-        await restartCore();
+        await restartCore(reason: CoreRestartReason.listenerRetry);
       } else if (result.status == ListenerStatus.config) {
         await applyProfile(silence: true);
       }
@@ -263,11 +271,29 @@ class AppController {
     }
   }
 
-  Future<void> restartCore() =>
-      _restartCore(restore: () => applyProfile(silence: true));
+  Future<void> restartCore(
+          {CoreRestartReason reason = CoreRestartReason.manual}) =>
+      _restartCore(reason: reason, restore: () => applyProfile(silence: true));
 
-  Future<void> _restartCore({required Future<void> Function() restore}) async {
-    commonPrint.log('restart core');
+  Future<void> _restartCore({
+    required CoreRestartReason reason,
+    required Future<void> Function() restore,
+  }) async {
+    final timer = Stopwatch()..start();
+    final event = 'core restart reason=${reason.name}';
+    commonPrint.log('$event begin');
+    try {
+      final vpn = await _restoreCore(restore);
+      commonPrint.log(
+          '$event complete vpn=$vpn elapsed=${timer.elapsedMilliseconds}ms');
+    } catch (error) {
+      commonPrint.log(
+          '$event failed error=${diagnosticError(error)} elapsed=${timer.elapsedMilliseconds}ms');
+      rethrow;
+    }
+  }
+
+  Future<String> _restoreCore(Future<void> Function() restore) async {
     ++_groupsRefresh;
     _proxyListReceipt = null;
     if (system.isDesktop) {
@@ -296,11 +322,14 @@ class AppController {
               _ref.read(runTimeProvider.notifier).isStart,
         );
         if (!started && system.isDesktop) await _updateStatus(false);
+        return started ? 'restored' : 'unconfirmed';
       } on CoreCompatibilityException catch (error) {
         await _updateStatus(false);
         unawaited(_showCoreCompatibilityNotice(error, background: true));
+        return 'incompatible';
       }
     }
+    return 'inactive';
   }
 
   // Serializes VPN toggles. A stop issued while a (possibly ~70s) start is in
@@ -1027,7 +1056,7 @@ class AppController {
   Future<void> _updateClashConfig() async {
     final updateParams = _ref.read(updateParamsProvider);
     if (await _needsAuthorizedRestart(updateParams.tun.enable)) {
-      return restartCore();
+      return restartCore(reason: CoreRestartReason.authorization);
     }
     final realTunEnable = _ref.read(realTunEnableProvider);
     final message = await clashCore.updateConfig(
@@ -1171,13 +1200,15 @@ class AppController {
         // This operation owns _configSetup. Calling restartCore() here would
         // enqueue applyProfile behind itself. Revalidate and apply in this
         // same queue slot, before resuming any previously running listeners.
-        return _restartCore(restore: () async {
-          _ref.read(realTunEnableProvider.notifier).value = true;
-          if (!stillSelected()) {
-            throw const _ProfileCompatibilityCheckSuperseded();
-          }
-          await _applyClashConfig(usePending: usePending);
-        });
+        return _restartCore(
+            reason: CoreRestartReason.authorization,
+            restore: () async {
+              _ref.read(realTunEnableProvider.notifier).value = true;
+              if (!stillSelected()) {
+                throw const _ProfileCompatibilityCheckSuperseded();
+              }
+              await _applyClashConfig(usePending: usePending);
+            });
       }
       final realTunEnable = _ref.read(realTunEnableProvider);
       setup = await globalState.getSetupParams(
@@ -2368,7 +2399,8 @@ class AppController {
     }
     // Desktop only (clashService is null on Android): on an unexpected core-process
     // death, respawn it AND re-init/re-apply (and re-start the tunnel if it was up).
-    clashService?.onCoreCrash = (_) => restartCore();
+    clashService?.onCoreCrash =
+        (_) => restartCore(reason: CoreRestartReason.recovery);
     var coreUnavailable = false;
     try {
       await startupStage('core.init', _initCore);
