@@ -1504,16 +1504,6 @@ class AppLocalizations {
     return Intl.message('Core', name: 'core', desc: '', args: []);
   }
 
-  /// `Tab animation`
-  String get tabAnimation {
-    return Intl.message(
-      'Tab animation',
-      name: 'tabAnimation',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.`
   String get desc {
     return Intl.message(
@@ -3649,16 +3639,6 @@ class AppLocalizations {
     );
   }
 
-  /// `Fades between main sections`
-  String get tabAnimationDesc {
-    return Intl.message(
-      'Fades between main sections',
-      name: 'tabAnimationDesc',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Are you sure you want to save?`
   String get saveTip {
     return Intl.message(
@@ -5074,6 +5054,98 @@ class AppLocalizations {
     return Intl.message(
       'Server unreachable',
       name: 'webDavUnreachable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count, plural, one{{count} year ago} other{{count} years ago}}`
+  String yearsAgo(int count) {
+    return Intl.plural(
+      count,
+      one: '$count year ago',
+      other: '$count years ago',
+      name: 'yearsAgo',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, one{{count} month ago} other{{count} months ago}}`
+  String monthsAgo(int count) {
+    return Intl.plural(
+      count,
+      one: '$count month ago',
+      other: '$count months ago',
+      name: 'monthsAgo',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, one{{count} day ago} other{{count} days ago}}`
+  String daysAgo(int count) {
+    return Intl.plural(
+      count,
+      one: '$count day ago',
+      other: '$count days ago',
+      name: 'daysAgo',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, one{{count} hour ago} other{{count} hours ago}}`
+  String hoursAgo(int count) {
+    return Intl.plural(
+      count,
+      one: '$count hour ago',
+      other: '$count hours ago',
+      name: 'hoursAgo',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, one{{count} minute ago} other{{count} minutes ago}}`
+  String minutesAgo(int count) {
+    return Intl.plural(
+      count,
+      one: '$count minute ago',
+      other: '$count minutes ago',
+      name: 'minutesAgo',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, one{{count} entry} other{{count} entries}}`
+  String providerEntries(int count) {
+    return Intl.plural(
+      count,
+      one: '$count entry',
+      other: '$count entries',
+      name: 'providerEntries',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Tab animation`
+  String get tabAnimation {
+    return Intl.message(
+      'Tab animation',
+      name: 'tabAnimation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Fades between main sections`
+  String get tabAnimationDesc {
+    return Intl.message(
+      'Fades between main sections',
+      name: 'tabAnimationDesc',
       desc: '',
       args: [],
     );

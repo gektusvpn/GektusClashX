@@ -14,22 +14,14 @@ extension DateTimeExtension on DateTime {
     final currentDateTime = DateTime.now();
     final difference = currentDateTime.difference(this);
     final days = difference.inDays;
-    if (days >= 365) {
-      return "${(days / 365).floor()} ${appLocalizations.years}${appLocalizations.ago}";
+    if (days >= 365) return appLocalizations.yearsAgo(days ~/ 365);
+    if (days >= 30) return appLocalizations.monthsAgo(days ~/ 30);
+    if (days >= 1) return appLocalizations.daysAgo(days);
+    if (difference.inHours >= 1) {
+      return appLocalizations.hoursAgo(difference.inHours);
     }
-    if (days >= 30) {
-      return "${(days / 30).floor()} ${appLocalizations.months}${appLocalizations.ago}";
-    }
-    if (days >= 1) {
-      return "$days ${appLocalizations.days}${appLocalizations.ago}";
-    }
-    final hours = difference.inHours;
-    if (hours >= 1) {
-      return "$hours ${appLocalizations.hours}${appLocalizations.ago}";
-    }
-    final minutes = difference.inMinutes;
-    if (minutes >= 1) {
-      return "$minutes ${appLocalizations.minutes}${appLocalizations.ago}";
+    if (difference.inMinutes >= 1) {
+      return appLocalizations.minutesAgo(difference.inMinutes);
     }
     return appLocalizations.just;
   }

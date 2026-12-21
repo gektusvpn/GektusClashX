@@ -161,7 +161,6 @@
   "systemProxy": "システムプロキシ",
   "project": "プロジェクト",
   "core": "コア",
-  "tabAnimation": "タブアニメーション",
   "desc": "ClashMetaベースのマルチプラットフォームプロキシクライアント。シンプルで使いやすく、オープンソースで広告なし。",
   "startVpn": "VPNを開始中...",
   "stopVpn": "VPNを停止中...",
@@ -433,7 +432,6 @@
   "saveChanges": "変更を保存しますか？",
   "generalDesc": "一般設定を変更",
   "findProcessModeDesc": "有効化するとパフォーマンスが若干低下します",
-  "tabAnimationDesc": "メイン画面の切り替え時にフェードします",
   "saveTip": "保存してもよろしいですか？",
   "colorSchemes": "カラースキーム",
   "palette": "パレット",
@@ -605,5 +603,55 @@
   "profileImportInvalidResponse": "サブスクリプションを取得または適用できませんでした。リンクを確認するか、提供元にお問い合わせください。",
   "profileImportCheckLink": "リンクを確認",
   "webDavReachable": "サーバーに接続できます",
-  "webDavUnreachable": "サーバーに接続できません"
+  "webDavUnreachable": "サーバーに接続できません",
+  "yearsAgo": "{count}年前",
+  "@yearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "monthsAgo": "{count}か月前",
+  "@monthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count}日前",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count}時間前",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesAgo": "{count}分前",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerEntries": "{count} 件",
+  "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabAnimation": "タブアニメーション",
+  "tabAnimationDesc": "メイン画面の切り替え時にフェードします"
 }

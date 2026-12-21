@@ -187,7 +187,6 @@
   "systemProxy": "Системный прокси",
   "project": "Проект",
   "core": "Ядро",
-  "tabAnimation": "Анимация вкладок",
   "desc": "Многоплатформенный прокси-клиент на основе ClashMeta, простой и удобный в использовании, с открытым исходным кодом и без рекламы.",
   "startVpn": "Запуск VPN...",
   "stopVpn": "Остановка VPN...",
@@ -461,7 +460,6 @@
   "saveChanges": "Сохранить изменения?",
   "generalDesc": "Изменение общих настроек",
   "findProcessModeDesc": "Может незначительно снизить производительность",
-  "tabAnimationDesc": "Плавная смена основных разделов",
   "saveTip": "Сохранить изменения?",
   "colorSchemes": "Цветовые схемы",
   "palette": "Палитра",
@@ -661,5 +659,55 @@
   "profileImportInvalidResponse": "Не удалось загрузить или применить подписку. Проверьте ссылку или обратитесь к провайдеру.",
   "profileImportCheckLink": "Проверить ссылку",
   "webDavReachable": "Сервер доступен",
-  "webDavUnreachable": "Сервер недоступен"
+  "webDavUnreachable": "Сервер недоступен",
+  "yearsAgo": "{count, plural, one{{count} год назад} few{{count} года назад} other{{count} лет назад}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "monthsAgo": "{count, plural, one{{count} месяц назад} few{{count} месяца назад} other{{count} месяцев назад}}",
+  "@monthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count, plural, one{{count} день назад} few{{count} дня назад} other{{count} дней назад}}",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count, plural, one{{count} час назад} few{{count} часа назад} other{{count} часов назад}}",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesAgo": "{count, plural, one{{count} минуту назад} few{{count} минуты назад} other{{count} минут назад}}",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerEntries": "{count, plural, one{{count} запись} few{{count} записи} other{{count} записей}}",
+  "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabAnimation": "Анимация вкладок",
+  "tabAnimationDesc": "Плавная смена основных разделов"
 }

@@ -20,43 +20,61 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'ru';
 
-  static String m0(label) =>
+  static String m0(count) =>
+      "${Intl.plural(count, one: '${count} день назад', few: '${count} дня назад', other: '${count} дней назад')}";
+
+  static String m1(label) =>
       "Вы уверены, что хотите удалить выбранные ${label}?";
 
-  static String m1(name) => "Удалить профиль «${name}»?";
+  static String m2(name) => "Удалить профиль «${name}»?";
 
-  static String m2(label) => "Вы уверены, что хотите удалить текущий ${label}?";
+  static String m3(label) => "Вы уверены, что хотите удалить текущий ${label}?";
 
-  static String m3(label) => "${label} не может быть пустым";
+  static String m4(label) => "${label} не может быть пустым";
 
-  static String m4(label) => "Текущий ${label} уже существует";
+  static String m5(label) => "Текущий ${label} уже существует";
 
-  static String m5(label) => "Сейчас ${label} нет";
+  static String m6(count) =>
+      "${Intl.plural(count, one: '${count} час назад', few: '${count} часа назад', other: '${count} часов назад')}";
 
-  static String m6(label) => "${label} должно быть числом";
+  static String m7(count) =>
+      "${Intl.plural(count, one: '${count} минуту назад', few: '${count} минуты назад', other: '${count} минут назад')}";
 
-  static String m7(label) => "${label} должен быть числом от 1024 до 49151";
+  static String m8(count) =>
+      "${Intl.plural(count, one: '${count} месяц назад', few: '${count} месяца назад', other: '${count} месяцев назад')}";
 
-  static String m8(milliseconds) => "${milliseconds} мс";
+  static String m9(label) => "Сейчас ${label} нет";
 
-  static String m9(count) => "Выбрано ${count} элементов";
+  static String m10(label) => "${label} должно быть числом";
 
-  static String m10(days) => "Осталось ${days} дн.";
+  static String m11(label) => "${label} должен быть числом от 1024 до 49151";
 
-  static String m11(days) => "Ваша подписка истекает через ${days} дн.";
+  static String m12(count) =>
+      "${Intl.plural(count, one: '${count} запись', few: '${count} записи', other: '${count} записей')}";
 
-  static String m12(date) => "Сброс трафика ${date}";
+  static String m13(milliseconds) => "${milliseconds} мс";
 
-  static String m13(total) => "из ${total}";
+  static String m14(count) => "Выбрано ${count} элементов";
 
-  static String m14(date) => "до ${date}";
+  static String m15(days) => "Осталось ${days} дн.";
 
-  static String m15(label) => "${label} должен быть URL";
+  static String m16(days) => "Ваша подписка истекает через ${days} дн.";
 
-  static String m16(days, time) => "${days} д. ${time}";
+  static String m17(date) => "Сброс трафика ${date}";
 
-  static String m17(port) =>
+  static String m18(total) => "из ${total}";
+
+  static String m19(date) => "до ${date}";
+
+  static String m20(label) => "${label} должен быть URL";
+
+  static String m21(days, time) => "${days} д. ${time}";
+
+  static String m22(port) =>
       "Не удалось открыть локальный порт ${port}. Проверьте, не использует ли его другое приложение.";
+
+  static String m23(count) =>
+      "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', other: '${count} лет назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -338,6 +356,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dashboard": MessageLookupByLibrary.simpleMessage("Главная"),
     "day": MessageLookupByLibrary.simpleMessage("день"),
     "days": MessageLookupByLibrary.simpleMessage("дней"),
+    "daysAgo": m0,
     "daysGenitive": MessageLookupByLibrary.simpleMessage("дня"),
     "defaultNameserver": MessageLookupByLibrary.simpleMessage(
       "Сервер имен по умолчанию",
@@ -352,9 +371,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("Задержка"),
     "delaySort": MessageLookupByLibrary.simpleMessage("Сортировка по задержке"),
     "delete": MessageLookupByLibrary.simpleMessage("Удалить"),
-    "deleteMultipTip": m0,
-    "deleteProfileConfirmation": m1,
-    "deleteTip": m2,
+    "deleteMultipTip": m1,
+    "deleteProfileConfirmation": m2,
+    "deleteTip": m3,
     "desc": MessageLookupByLibrary.simpleMessage(
       "Многоплатформенный прокси-клиент на основе ClashMeta, простой и удобный в использовании, с открытым исходным кодом и без рекламы.",
     ),
@@ -401,7 +420,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Редактировать профиль",
     ),
     "email": MessageLookupByLibrary.simpleMessage("Почта"),
-    "emptyTip": m3,
+    "emptyTip": m4,
     "en": MessageLookupByLibrary.simpleMessage("Английский"),
     "enableOverride": MessageLookupByLibrary.simpleMessage(
       "Включить переопределение",
@@ -414,7 +433,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Скрывать приложение из списка последних задач в фоновом режиме",
     ),
     "excludeFromVpn": MessageLookupByLibrary.simpleMessage("Исключить из VPN"),
-    "existsTip": m4,
+    "existsTip": m5,
     "exit": MessageLookupByLibrary.simpleMessage("Выход"),
     "expand": MessageLookupByLibrary.simpleMessage("Стандартный"),
     "expandAll": MessageLookupByLibrary.simpleMessage("Развернуть всё"),
@@ -510,6 +529,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "hour": MessageLookupByLibrary.simpleMessage("час"),
     "hours": MessageLookupByLibrary.simpleMessage("Часов"),
+    "hoursAgo": m6,
     "hoursGenitive": MessageLookupByLibrary.simpleMessage("часов"),
     "hoursPlural": MessageLookupByLibrary.simpleMessage("часа"),
     "hwidDeviceLimitMessage": MessageLookupByLibrary.simpleMessage(
@@ -609,10 +629,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "minimizeWindow": MessageLookupByLibrary.simpleMessage("Свернуть окно"),
     "minutes": MessageLookupByLibrary.simpleMessage("Минут"),
+    "minutesAgo": m7,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Смешанный порт"),
     "mode": MessageLookupByLibrary.simpleMessage("Режим"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Монохром"),
     "months": MessageLookupByLibrary.simpleMessage("Месяцев"),
+    "monthsAgo": m8,
     "more": MessageLookupByLibrary.simpleMessage("Еще"),
     "name": MessageLookupByLibrary.simpleMessage("Имя"),
     "nameSort": MessageLookupByLibrary.simpleMessage("Сортировка по имени"),
@@ -670,8 +692,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullScriptTip": MessageLookupByLibrary.simpleMessage(
       "Скрипты отсутствуют",
     ),
-    "nullTip": m5,
-    "numberTip": m6,
+    "nullTip": m9,
+    "numberTip": m10,
     "oneColumn": MessageLookupByLibrary.simpleMessage("Один столбец"),
     "oneline": MessageLookupByLibrary.simpleMessage("Линия"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("Только иконка"),
@@ -754,7 +776,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Введите другой порт",
     ),
-    "portTip": m7,
+    "portTip": m11,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Использовать HTTP/3 для DOH (если доступно)",
     ),
@@ -821,13 +843,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "profiles": MessageLookupByLibrary.simpleMessage("Профили"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Сортировка профилей"),
     "project": MessageLookupByLibrary.simpleMessage("Проект"),
+    "providerEntries": m12,
     "providers": MessageLookupByLibrary.simpleMessage("Провайдеры"),
     "proxies": MessageLookupByLibrary.simpleMessage("Прокси"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("Настройка прокси"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("Группа прокси"),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("Таймаут"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("т/а"),
-    "proxyLatencyValue": m8,
+    "proxyLatencyValue": m13,
     "proxyNameserver": MessageLookupByLibrary.simpleMessage(
       "Прокси-сервер имен",
     ),
@@ -948,7 +971,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("Выбрать профиль"),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m9,
+    "selectedCountTitle": m14,
     "sendToTv": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sendToTvTitle": MessageLookupByLibrary.simpleMessage("Отправить на ТВ"),
     "sentSuccessfullyMessage": MessageLookupByLibrary.simpleMessage(
@@ -994,7 +1017,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "submit": MessageLookupByLibrary.simpleMessage("Отправить"),
     "subscription": MessageLookupByLibrary.simpleMessage("Подписка"),
     "subscriptionActive": MessageLookupByLibrary.simpleMessage("Активна"),
-    "subscriptionDaysLeft": m10,
+    "subscriptionDaysLeft": m15,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage(
       "Истекает сегодня",
     ),
@@ -1007,7 +1030,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiredStatus": MessageLookupByLibrary.simpleMessage(
       "Истекла",
     ),
-    "subscriptionExpiresInDays": m11,
+    "subscriptionExpiresInDays": m16,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "Подписка скоро истекает",
     ),
@@ -1027,18 +1050,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage(
       "Ссылка на подписку",
     ),
-    "subscriptionRefillOn": m12,
+    "subscriptionRefillOn": m17,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика сегодня",
     ),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "Сброс трафика завтра",
     ),
-    "subscriptionTrafficLimit": m13,
+    "subscriptionTrafficLimit": m18,
     "subscriptionUnlimited": MessageLookupByLibrary.simpleMessage(
       "Бессрочная подписка",
     ),
-    "subscriptionUntil": m14,
+    "subscriptionUntil": m19,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage(
       "Срок действия",
     ),
@@ -1148,7 +1171,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Загрузить профиль по ссылке",
     ),
-    "urlTip": m15,
+    "urlTip": m20,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -1156,7 +1179,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Значение"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Яркие"),
     "view": MessageLookupByLibrary.simpleMessage("Просмотр"),
-    "vpnConnectionTimeWithDays": m16,
+    "vpnConnectionTimeWithDays": m21,
     "vpnDesc": MessageLookupByLibrary.simpleMessage(
       "Изменение настроек, связанных с VPN",
     ),
@@ -1169,7 +1192,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось включить VPN",
     ),
-    "vpnStartPort": m17,
+    "vpnStartPort": m22,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "Не удалось запустить адаптер TUN. Проверьте права приложения и настройки TUN.",
     ),
@@ -1198,6 +1221,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("Написать"),
     "years": MessageLookupByLibrary.simpleMessage("Лет"),
+    "yearsAgo": m23,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage(
       "Открывать zashboard в приложении",
     ),

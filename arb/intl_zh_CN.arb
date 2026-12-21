@@ -161,7 +161,6 @@
   "systemProxy": "系统代理",
   "project": "项目",
   "core": "内核",
-  "tabAnimation": "选项卡动画",
   "desc": "基于ClashMeta的多平台代理客户端，简单易用，开源无广告。",
   "startVpn": "正在启动VPN...",
   "stopVpn": "正在停止VPN...",
@@ -433,7 +432,6 @@
   "saveChanges": "是否保存更改？",
   "generalDesc": "修改通用设置",
   "findProcessModeDesc": "开启后会有一定性能损耗",
-  "tabAnimationDesc": "使用淡入淡出切换主要页面",
   "saveTip": "确定要保存吗？",
   "colorSchemes": "配色方案",
   "palette": "调色板",
@@ -605,5 +603,55 @@
   "profileImportInvalidResponse": "无法加载或应用订阅。请检查链接或联系提供商。",
   "profileImportCheckLink": "检查链接",
   "webDavReachable": "服务器可访问",
-  "webDavUnreachable": "服务器不可访问"
+  "webDavUnreachable": "服务器不可访问",
+  "yearsAgo": "{count}年前",
+  "@yearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "monthsAgo": "{count}个月前",
+  "@monthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count}天前",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count}小时前",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesAgo": "{count}分钟前",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerEntries": "{count} 条记录",
+  "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabAnimation": "选项卡动画",
+  "tabAnimationDesc": "使用淡入淡出切换主要页面"
 }

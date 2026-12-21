@@ -193,7 +193,6 @@
   "systemProxy": "System proxy",
   "project": "Project",
   "core": "Core",
-  "tabAnimation": "Tab animation",
   "desc": "A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.",
   "startVpn": "Starting VPN...",
   "stopVpn": "Stopping VPN...",
@@ -467,7 +466,6 @@
   "saveChanges": "Do you want to save the changes?",
   "generalDesc": "Modify general settings",
   "findProcessModeDesc": "There is a certain performance loss after opening",
-  "tabAnimationDesc": "Fades between main sections",
   "saveTip": "Are you sure you want to save?",
   "colorSchemes": "Color schemes",
   "palette": "Palette",
@@ -667,5 +665,55 @@
   "profileImportInvalidResponse": "The subscription could not be loaded or applied. Check the link or contact your provider.",
   "profileImportCheckLink": "Check link",
   "webDavReachable": "Server reachable",
-  "webDavUnreachable": "Server unreachable"
+  "webDavUnreachable": "Server unreachable",
+  "yearsAgo": "{count, plural, one{{count} year ago} other{{count} years ago}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "monthsAgo": "{count, plural, one{{count} month ago} other{{count} months ago}}",
+  "@monthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count, plural, one{{count} day ago} other{{count} days ago}}",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count, plural, one{{count} hour ago} other{{count} hours ago}}",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesAgo": "{count, plural, one{{count} minute ago} other{{count} minutes ago}}",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerEntries": "{count, plural, one{{count} entry} other{{count} entries}}",
+  "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabAnimation": "Tab animation",
+  "tabAnimationDesc": "Fades between main sections"
 }
