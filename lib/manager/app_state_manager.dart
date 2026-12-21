@@ -153,7 +153,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
           clashCore.stopLog();
         }
         globalState.startGroupsUpdateTask();
-        globalState.appController.updateGroupsDebounce();
+        unawaited(globalState.appController.updateGroups());
         // Optimistically restart timers from the cached state so the runtime
         // display doesn't stall while the probe below is in flight...
         if (globalState.isStart) {

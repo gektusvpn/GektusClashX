@@ -81,20 +81,15 @@ class GlobalState {
   // card instead of its type (Fallback/URLTest/Selector).
   final groupDescriptions = ValueNotifier<Map<String, String>>({});
   // Opt-in flag parsed from the GLOBAL proxy-group (`gektusclashx-override: true`).
-  // Only when this is set do we apply the curated-GLOBAL behaviour (global mode
-  // shows just GLOBAL, GLOBAL.all is curated, all groups are enumerated for rule
-  // mode). Without it everything behaves exactly as before.
+  // In this mode the global view only shows the curated GLOBAL selector.
   final globalOverrideEnabled = ValueNotifier<bool>(false);
   // Curated member list for the GLOBAL group, parsed from the profile YAML
   // (the proxy-groups entry named GLOBAL). Populated only when the override flag
   // above is set; updateGroups then filters and reorders the core's GLOBAL group
   // to exactly these names, in this order.
   final globalGroupOrder = ValueNotifier<List<String>>([]);
-  // All proxy-group names in profile-declaration order. Used only under the
-  // GLOBAL override to order the service groups that getProxiesGroups appends
-  // from the core's proxies map — that map's keys arrive alphabetically (Go's
-  // json.Marshal sorts map keys), so without this the rule-mode group tabs would
-  // sort alphabetically instead of following the config.
+  // Preserve declaration order for service groups omitted from GLOBAL.all.
+  // Go's JSON encoder otherwise sorts the proxy map alphabetically.
   final proxyGroupOrder = ValueNotifier<List<String>>([]);
   final navigatorKey = GlobalKey<NavigatorState>();
   AppController? _appController;

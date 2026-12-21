@@ -392,7 +392,9 @@ ProxiesSelectorState proxiesSelectorState(Ref ref) {
   ));
   return ProxiesSelectorState(
     groupNames: groupNames,
-    currentGroupName: currentGroupName,
+    currentGroupName: groupNames.contains(currentGroupName)
+        ? currentGroupName
+        : groupNames.firstOrNull,
   );
 }
 

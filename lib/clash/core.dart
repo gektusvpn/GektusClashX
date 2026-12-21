@@ -135,24 +135,17 @@ class ClashCore {
             .where(isGroup)
             .toList();
     final groupNames = [UsedProxy.GLOBAL.name, ...fromGlobal];
-    // Only when GLOBAL opts in via `gektusclashx-override`: a curated GLOBAL lists
-    // just a subset, so the service groups used by rules (YouTube, Telegram, …)
-    // wouldn't otherwise surface. Enumerate them from the full proxy map so
-    // every defined group is available (the hidden flag still controls display).
-    if (globalState.globalOverrideEnabled.value) {
-      final seen = {UsedProxy.GLOBAL.name, ...fromGlobal};
-      // proxies.keys arrive alphabetically (Go's json.Marshal sorts map keys),
-      // so enumerate in profile-declaration order first, then append any leftover
-      // groups not named in proxy-groups (still alphabetical, but a rare tail).
-      final declared = globalState.proxyGroupOrder.value;
-      final extra = declared
-          .where((name) => !seen.contains(name) && isGroup(name))
-          .toList();
-      groupNames.addAll(extra);
-      seen.addAll(extra);
-      groupNames.addAll(
-        proxies.keys.where((name) => !seen.contains(name) && isGroup(name)),
-      );
+    // An explicit GLOBAL may reference only a subset of groups. Keep the
+    // complete graph for rule mode and nested proxy descriptions.
+    final seen = groupNames.toSet();
+    for (final name in [
+      ...globalState.proxyGroupOrder.value,
+      ...proxies.keys
+    ]) {
+      if (!seen.contains(name) && isGroup(name)) {
+        groupNames.add(name);
+        seen.add(name);
+      }
     }
     final groupsRaw = groupNames.map((groupName) {
       final group = Map<String, dynamic>.from(proxies[groupName] as Map);

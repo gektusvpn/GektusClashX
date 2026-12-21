@@ -271,7 +271,7 @@ final proxiesListSelectorStateProvider =
 typedef ProxiesListSelectorStateRef
     = AutoDisposeProviderRef<ProxiesListSelectorState>;
 String _$proxiesSelectorStateHash() =>
-    r'7bd67f71ec73cf976c4a2329a82235a5272f7720';
+    r'df25729b8474b53825d1d3636a6081c9c6206806';
 
 /// See also [proxiesSelectorState].
 @ProviderFor(proxiesSelectorState)
@@ -1343,7 +1343,7 @@ class _GetProxyCardStateProviderElement
   String get proxyName => (origin as GetProxyCardStateProvider).proxyName;
 }
 
-String _$getProxyNameHash() => r'204a477ea18c8e1eeef55b3efd3d47e45b0d2350';
+String _$getProxyNameHash() => r'3f33f3a3a7c92d31a301913695ab654da7177716';
 
 /// See also [getProxyName].
 @ProviderFor(getProxyName)

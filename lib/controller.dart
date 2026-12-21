@@ -1441,10 +1441,7 @@ class AppController {
     return retry;
   }
 
-  /// When the profile declares an explicit GLOBAL proxy-group, restrict the
-  /// core's auto-generated GLOBAL group to exactly those members, in the
-  /// declared order. Names not present in the core's GLOBAL are skipped; an
-  /// empty/absent override (or one that matches nothing) leaves groups as-is.
+  /// Respect the provider's ordering for an explicitly curated GLOBAL.
   List<Group> _applyGlobalGroupOverride(List<Group> groups) {
     final order = globalState.globalGroupOrder.value;
     if (order.isEmpty) return groups;
@@ -1452,22 +1449,12 @@ class AppController {
     if (index == -1) return groups;
     final global = groups[index];
     final byName = {for (final p in global.all) p.name: p};
-    final groupByName = {for (final g in groups) g.name: g};
-    final curated = <Proxy>[];
-    for (final name in order) {
-      final existing = byName[name];
-      if (existing != null) {
-        curated.add(existing);
-        continue;
-      }
-      // Name declared in GLOBAL but missing from the core's GLOBAL.all (e.g. a
-      // referenced group). Synthesize it from the full group list so the
-      // curated list stays complete; selection/now resolves through groups.
-      final group = groupByName[name];
-      if (group != null) {
-        curated.add(Proxy(name: group.name, type: group.type.value));
-      }
-    }
+    // Show only real members. A provider can add a live member outside the
+    // curated list, in which case the active card must still be reachable.
+    final curated = <Proxy>[
+      for (final name in {...order, global.realNow})
+        if (byName[name] case final Proxy proxy) proxy,
+    ];
     if (curated.isEmpty) return groups;
     final result = List<Group>.from(groups);
     result[index] = global.copyWith(all: curated);

@@ -311,10 +311,12 @@ extension GroupExt on Group {
   String get realNow => now ?? "";
 
   String getCurrentSelectedName(String proxyName) {
-    if (type.isComputedSelected || fixed != null) {
-      return realNow.isNotEmpty ? realNow : proxyName;
+    // A saved pin can outlive membership. Only now describes the active route.
+    if (realNow.isNotEmpty) return realNow;
+    if (all.isNotEmpty && !all.any((member) => member.name == proxyName)) {
+      return '';
     }
-    return proxyName.isNotEmpty ? proxyName : realNow;
+    return proxyName;
   }
 }
 
