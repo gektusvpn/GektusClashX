@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
@@ -20,6 +21,8 @@ import 'package:gektusclashx/views/dashboard/dashboard.dart';
 import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
 import 'package:gektusclashx/views/news/news.dart';
 import 'package:gektusclashx/views/profiles/profile_switcher.dart';
+import 'package:gektusclashx/widgets/download_progress.dart';
+import 'package:gektusclashx/widgets/scaffold.dart';
 
 import '../fixtures/news_feed.dart';
 import '../support/news_test_app.dart';
@@ -34,6 +37,9 @@ class _TestConnectionController extends AppController {
 
   @override
   Future<void> openAppUpdateDownload() async => updateDownloads++;
+
+  @override
+  Future<void> downloadAndroidAppUpdate() async => updateDownloads++;
 
   @override
   Future<void> installAndroidAppUpdate() async => updateInstalls++;
@@ -365,8 +371,7 @@ void main() {
       (tester) async {
     final container = await _pumpHome(
       tester,
-      const Size(360, 900),
-      textScaler: const TextScaler.linear(1.4),
+      const Size(520, 900),
     );
     final action = find.byType(HomeActionArea);
     final connect =
@@ -398,6 +403,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final install in [false, true]) {
+    testWidgets(
+        'rail explains failed update before recovery (install: $install)',
+        (tester) async {
+      await _pumpHome(tester, const Size(1080, 850));
+      final controller = globalState.appController as _TestConnectionController;
+      controller.appUpdateState.value = AppUpdateState(
+        release: const {'tag_name': 'v1.0.1'},
+        phase: AppUpdatePhase.failed,
+        failure: install
+            ? AppUpdateFailure.permissionDenied
+            : AppUpdateFailure.downloadFailed,
+        apk: install ? File('fixture.apk') : null,
+      );
+      await tester.pumpAndSettle();
+      final error = install ? 'Ошибка установки' : 'Ошибка загрузки';
+      final action = install ? 'Установить' : 'Повторить';
+      final details = find.byTooltip('$error. Показать подробности');
+      expect(find.text(error), findsOneWidget);
+      expect(find.text(action), findsNothing);
+      await tester.tap(find.byTooltip('Свернуть меню'));
+      await tester.pumpAndSettle();
+      expect(find.text(error), findsNothing);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(controller.updateDownloads + controller.updateInstalls, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.byTooltip('Развернуть меню'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(error));
+      await tester.pumpAndSettle();
+      expect(find.text(action), findsOneWidget);
+      await tester.tap(find.text(action));
+      expect(controller.updateDownloads, install ? 0 : 1);
+      expect(controller.updateInstalls, install ? 1 : 0);
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets(
       'the rail offers the app update and moves the VPN action above tabs',
       (tester) async {
@@ -415,9 +461,9 @@ void main() {
     final update = find.byType(RailUpdateAction);
     final button =
         find.descendant(of: update, matching: find.byType(IconButton));
-    expect(tester.getSize(button), const Size(56, 56));
+    expect(tester.getSize(button), const Size(184, 56));
     expect(find.byTooltip('Новая версия v0.6.0'), findsOneWidget);
-    expect(find.text('Новая версия'), findsNothing);
+    expect(find.text('Новая версия'), findsOneWidget);
     expect(find.text('Доступна новая версия:'), findsNothing);
     expect(tester.getRect(fab).bottom, lessThan(tester.getRect(location).top));
     expect(tester.getRect(button).top,
@@ -425,6 +471,15 @@ void main() {
     expect(tester.element(fab), same(connection));
     await tester.tap(button);
     expect(controller.updateDownloads, 1);
+    controller.appUpdateState.value = const AppUpdateState(
+        release: release, phase: AppUpdatePhase.downloading, progress: 0.58);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(button), const Size(184, 56));
+    expect(tester.widget<DownloadProgress>(find.byType(DownloadProgress)).value,
+        0.58);
+    expect(find.textContaining(RegExp(r'^58\s*%$')), findsOneWidget);
+    controller.appUpdateState.value = AppUpdateState.available(release);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Свернуть меню'));
     await tester.pumpAndSettle();

@@ -19,6 +19,8 @@ import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/news/news.dart';
 import 'package:gektusclashx/views/profiles/add_profile.dart';
 import 'package:gektusclashx/views/profiles/receive_profile_dialog.dart';
+import 'package:gektusclashx/widgets/connected_button.dart';
+import 'package:gektusclashx/widgets/download_progress.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
@@ -396,6 +398,13 @@ class HomeActionArea extends ConsumerWidget {
         if (!showConnect && updateState == null) {
           return const SizedBox.shrink();
         }
+        final size = MediaQuery.sizeOf(context);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final compactUpdate = updateState != null &&
+            !isAndroidTV &&
+            (size.height - MediaQuery.viewPaddingOf(context).vertical <
+                    560 * scale ||
+                size.width < 300 * scale);
         final opaqueBackgroundTop = showConnect ? 28.0 : 36.0;
         return Stack(
           clipBehavior: Clip.none,
@@ -442,14 +451,26 @@ class HomeActionArea extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (showConnect) _ConnectButton(isReady: state.isInit),
-                  if (showConnect && updateState != null)
-                    const SizedBox(height: 12),
-                  if (updateState != null)
-                    _AppUpdateBanner(
-                      state: updateState,
-                      isAndroidTV: isAndroidTV,
+                  if (showConnect || compactUpdate)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (showConnect)
+                          Expanded(
+                              child: _ConnectButton(isReady: state.isInit)),
+                        if (compactUpdate) ...[
+                          if (showConnect) const SizedBox(width: 8),
+                          RailUpdateAction(
+                              state: updateState, openDetails: true),
+                        ],
+                      ],
                     ),
+                  if (updateState != null && !compactUpdate) ...[
+                    if (showConnect) const SizedBox(height: 12),
+                    _AppUpdateBanner(
+                        state: updateState, isAndroidTV: isAndroidTV),
+                  ],
                 ],
               ),
             ),
@@ -1535,7 +1556,17 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
 }
 
 class RailUpdateAction extends StatelessWidget {
-  const RailUpdateAction({super.key, required this.state});
+  const RailUpdateAction(
+      {super.key,
+      required this.state,
+      this.openDetails = false,
+      this.expandProgress = 0,
+      this.labelProgress = 0});
+
+  final double expandProgress;
+  final double labelProgress;
+
+  final bool openDetails;
 
   final AppUpdateState state;
 
@@ -1545,10 +1576,12 @@ class RailUpdateAction extends StatelessWidget {
       context: context,
       builder: (context) => Dialog(
         constraints: const BoxConstraints(maxWidth: 480),
+        insetPadding: const EdgeInsets.all(16),
         clipBehavior: Clip.antiAlias,
         child: ValueListenableBuilder<AppUpdateState?>(
           valueListenable: updates,
-          builder: (context, update, _) => Column(
+          builder: (context, update, _) => SingleChildScrollView(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (update != null) _AppUpdateBanner(state: update),
@@ -1564,7 +1597,7 @@ class RailUpdateAction extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );
@@ -1580,6 +1613,9 @@ class RailUpdateAction extends StatelessWidget {
                 Localizations.localeOf(context).toString())
             .format(state.progress)
         : null;
+    final errorLabel = state.apk == null
+        ? strings.appUpdateDownloadError
+        : strings.appUpdateInstallError;
     final tooltip = switch (state.phase) {
       AppUpdatePhase.available =>
         '${strings.appUpdateNewVersion} ${state.version}',
@@ -1587,7 +1623,7 @@ class RailUpdateAction extends StatelessWidget {
       AppUpdatePhase.readyToInstall ||
       AppUpdatePhase.installing =>
         strings.install,
-      AppUpdatePhase.failed => strings.retry,
+      AppUpdatePhase.failed => strings.appUpdateErrorDetails(errorLabel),
     };
     final onPressed = switch (state.phase) {
       AppUpdatePhase.available ||
@@ -1601,17 +1637,103 @@ class RailUpdateAction extends StatelessWidget {
       AppUpdatePhase.readyToInstall ||
       AppUpdatePhase.installing =>
         Icons.system_update_rounded,
-      AppUpdatePhase.failed => Icons.refresh_rounded,
+      AppUpdatePhase.failed => Icons.info_outline_rounded,
       _ => Icons.download_rounded,
     };
+    final expanded = expandProgress > 0;
+    final label = switch (state.phase) {
+      AppUpdatePhase.available => strings.appUpdateNewVersion,
+      AppUpdatePhase.failed => errorLabel,
+      _ => tooltip,
+    };
+    final style = context.textTheme.labelLarge
+        ?.copyWith(color: colors.onTertiaryContainer);
+    final Widget content;
+    if (downloading && expandProgress < 0.6) {
+      content = SizedBox.square(
+        dimension: 44,
+        child: Stack(alignment: Alignment.center, children: [
+          if (percent != null || !MediaQuery.disableAnimationsOf(context))
+            Positioned.fill(
+              child: CircularProgressIndicator(
+                value: state.progress,
+                strokeWidth: 3,
+                color: colors.onTertiaryContainer,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          if (percent == null)
+            const Icon(Icons.download_rounded, size: 20)
+          else
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  percent,
+                  maxLines: 1,
+                  style: context.textTheme.labelMedium?.copyWith(
+                    color: colors.onTertiaryContainer,
+                    fontFeatures: const [ui.FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+    } else if (downloading &&
+        percent == null &&
+        MediaQuery.disableAnimationsOf(context)) {
+      content = Text(tooltip,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    } else if (downloading) {
+      content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(children: [
+          Expanded(
+              child: DownloadProgress(value: state.progress, label: tooltip)),
+          if (percent != null) ...[
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 76),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown, child: Text(percent, style: style)),
+            ),
+          ],
+        ]),
+      );
+    } else {
+      content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(children: [
+          Icon(icon, size: 24),
+          if (expanded)
+            Expanded(
+              child: Opacity(
+                opacity: const Interval(0.3, 0.85).transform(labelProgress),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: Text(label,
+                      maxLines: state.phase == AppUpdatePhase.failed ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style),
+                ),
+              ),
+            ),
+        ]),
+      );
+    }
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: SizedBox.square(
-        dimension: 56,
+      child: SizedBox(
+        width: expanded ? double.infinity : 56,
+        height: 56,
         child: Semantics(
           value: percent,
           child: IconButton.filledTonal(
-            onPressed: onPressed,
+            onPressed: openDetails
+                ? () => unawaited(_showDetails(context))
+                : onPressed,
             tooltip: tooltip,
             style: IconButton.styleFrom(
               backgroundColor: colors.tertiaryContainer,
@@ -1622,44 +1744,7 @@ class RailUpdateAction extends StatelessWidget {
                 borderRadius: BorderRadius.all(Radius.circular(16)),
               ),
             ),
-            icon: !downloading
-                ? Icon(icon)
-                : ExcludeSemantics(
-                    child: SizedBox.square(
-                      dimension: 44,
-                      child: Stack(alignment: Alignment.center, children: [
-                        if (percent != null ||
-                            !MediaQuery.disableAnimationsOf(context))
-                          Positioned.fill(
-                            child: CircularProgressIndicator(
-                              value: state.progress,
-                              strokeWidth: 3,
-                              color: colors.onTertiaryContainer,
-                              backgroundColor: Colors.transparent,
-                            ),
-                          ),
-                        if (percent == null)
-                          const Icon(Icons.download_rounded, size: 20)
-                        else
-                          Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                percent,
-                                maxLines: 1,
-                                style: context.textTheme.labelMedium?.copyWith(
-                                  color: colors.onTertiaryContainer,
-                                  fontFeatures: const [
-                                    ui.FontFeature.tabularFigures()
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ]),
-                    ),
-                  ),
+            icon: ExcludeSemantics(child: content),
           ),
         ),
       ),
@@ -1765,75 +1850,70 @@ class _AppUpdateBanner extends StatelessWidget {
         color: colorScheme.tertiaryContainer,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isAvailable) ...[
-                      Text(
-                        _message(),
-                        style: (isAndroidTV
-                                ? context.textTheme.bodyMedium
-                                : context.textTheme.bodySmall)
-                            ?.copyWith(
-                          color: colorScheme.onTertiaryContainer,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        state.version,
-                        style: context.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onTertiaryContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ] else
-                      Text(
-                        _message(),
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onTertiaryContainer,
-                          fontWeight: FontWeight.w500,
-                          height: 1.3,
-                        ),
-                      ),
-                    if (isDownloading) ...[
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: state.progress,
-                        minHeight: 4,
-                        borderRadius: BorderRadius.circular(2),
-                        color: colorScheme.onTertiaryContainer,
-                        stopIndicatorColor: colorScheme.onTertiaryContainer,
-                        semanticsLabel: appLocalizations.downloadingAppUpdate,
-                        backgroundColor: colorScheme.onTertiaryContainer
-                            .withValues(alpha: 0.16),
-                      ),
-                    ],
-                  ],
+      child: LayoutBuilder(builder: (context, constraints) {
+        final message = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isAvailable) ...[
+              Text(
+                _message(),
+                style: (isAndroidTV
+                        ? context.textTheme.bodyMedium
+                        : context.textTheme.bodySmall)
+                    ?.copyWith(
+                  color: colorScheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(width: 8),
-              if (isAndroidTV)
-                TVDrawerEdge(
-                  child: TVFocusEffect(
-                    enabled: true,
-                    borderRadius: BorderRadius.circular(24),
-                    child: action,
-                  ),
-                )
-              else
-                action,
+              const SizedBox(height: 2),
+              Text(
+                state.version,
+                style: context.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ] else
+              Text(
+                _message(),
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w500,
+                  height: 1.3,
+                ),
+              ),
+            if (isDownloading) ...[
+              const SizedBox(height: 8),
+              DownloadProgress(
+                value: state.progress,
+                label: appLocalizations.downloadingAppUpdate,
+              ),
             ],
-          ),
-        ],
-      ),
+          ],
+        );
+        final button = isAndroidTV
+            ? TVDrawerEdge(
+                child: TVFocusEffect(
+                  enabled: true,
+                  borderRadius: BorderRadius.circular(24),
+                  child: action,
+                ),
+              )
+            : action;
+        if (constraints.maxWidth <
+            16 * MediaQuery.textScalerOf(context).scale(14)) {
+          return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [message, const SizedBox(height: 12), button]);
+        }
+        return Row(children: [
+          Expanded(child: message),
+          const SizedBox(width: 8),
+          button
+        ]);
+      }),
     );
   }
 }

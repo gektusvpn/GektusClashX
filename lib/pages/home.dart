@@ -734,7 +734,10 @@ class _DesktopNavigationRailState extends State<_DesktopNavigationRail>
                       padding: _actionPadding,
                       child: update == null
                           ? connection
-                          : RailUpdateAction(state: update),
+                          : RailUpdateAction(
+                              state: update,
+                              expandProgress: progress,
+                              labelProgress: labelProgress),
                     ),
                   );
                   return LayoutBuilder(
