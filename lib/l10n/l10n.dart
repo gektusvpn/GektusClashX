@@ -2234,11 +2234,191 @@ class AppLocalizations {
     return Intl.message('Connections', name: 'connections', desc: '', args: []);
   }
 
-  /// `View active connections and traffic`
+  /// `See which apps connect where and how traffic is routed`
   String get connectionsDesc {
     return Intl.message(
-      'View active connections and traffic',
+      'See which apps connect where and how traffic is routed',
       name: 'connectionsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection`
+  String get connectionDetails {
+    return Intl.message(
+      'Connection',
+      name: 'connectionDetails',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Filter by this value`
+  String get connectionFilter {
+    return Intl.message(
+      'Filter by this value',
+      name: 'connectionFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This can interrupt downloads and calls, including those hidden by filters.`
+  String get connectionCloseWarning {
+    return Intl.message(
+      'This can interrupt downloads and calls, including those hidden by filters.',
+      name: 'connectionCloseWarning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Close all`
+  String get connectionCloseConfirm {
+    return Intl.message(
+      'Close all',
+      name: 'connectionCloseConfirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Proxy groups`
+  String get connectionGroups {
+    return Intl.message(
+      'Proxy groups',
+      name: 'connectionGroups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Outbound`
+  String get connectionOutbound {
+    return Intl.message(
+      'Outbound',
+      name: 'connectionOutbound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Destination`
+  String get connectionDestination {
+    return Intl.message(
+      'Destination',
+      name: 'connectionDestination',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Application`
+  String get connectionProcess {
+    return Intl.message(
+      'Application',
+      name: 'connectionProcess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Route`
+  String get connectionRoute {
+    return Intl.message('Route', name: 'connectionRoute', desc: '', args: []);
+  }
+
+  /// `Matched rule`
+  String get connectionRule {
+    return Intl.message(
+      'Matched rule',
+      name: 'connectionRule',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Close connection`
+  String get connectionClose {
+    return Intl.message(
+      'Close connection',
+      name: 'connectionClose',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not close the connection`
+  String get connectionCloseFailed {
+    return Intl.message(
+      'Could not close the connection',
+      name: 'connectionCloseFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not close all connections`
+  String get connectionsCloseFailed {
+    return Intl.message(
+      'Could not close all connections',
+      name: 'connectionsCloseFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Direct`
+  String get connectionDirect {
+    return Intl.message('Direct', name: 'connectionDirect', desc: '', args: []);
+  }
+
+  /// `Route unknown`
+  String get connectionRouteUnknown {
+    return Intl.message(
+      'Route unknown',
+      name: 'connectionRouteUnknown',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No active connections`
+  String get connectionsEmpty {
+    return Intl.message(
+      'No active connections',
+      name: 'connectionsEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No connections recorded yet`
+  String get connectionsLogEmpty {
+    return Intl.message(
+      'No connections recorded yet',
+      name: 'connectionsLogEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching connections`
+  String get connectionsNotFound {
+    return Intl.message(
+      'No matching connections',
+      name: 'connectionsNotFound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unable to retrieve connections`
+  String get connectionsLoadFailed {
+    return Intl.message(
+      'Unable to retrieve connections',
+      name: 'connectionsLoadFailed',
       desc: '',
       args: [],
     );

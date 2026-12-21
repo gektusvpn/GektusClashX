@@ -310,12 +310,51 @@ class MessageLookup extends MessageLookupByLibrary {
       "Opening it will lose part of its application ability and gain the support of full amount of Clash.",
     ),
     "confirm": MessageLookupByLibrary.simpleMessage("Confirm"),
+    "connectionClose": MessageLookupByLibrary.simpleMessage("Close connection"),
+    "connectionCloseConfirm": MessageLookupByLibrary.simpleMessage("Close all"),
+    "connectionCloseFailed": MessageLookupByLibrary.simpleMessage(
+      "Could not close the connection",
+    ),
+    "connectionCloseWarning": MessageLookupByLibrary.simpleMessage(
+      "This can interrupt downloads and calls, including those hidden by filters.",
+    ),
+    "connectionDestination": MessageLookupByLibrary.simpleMessage(
+      "Destination",
+    ),
+    "connectionDetails": MessageLookupByLibrary.simpleMessage("Connection"),
+    "connectionDirect": MessageLookupByLibrary.simpleMessage("Direct"),
+    "connectionFilter": MessageLookupByLibrary.simpleMessage(
+      "Filter by this value",
+    ),
+    "connectionGroups": MessageLookupByLibrary.simpleMessage("Proxy groups"),
+    "connectionOutbound": MessageLookupByLibrary.simpleMessage("Outbound"),
+    "connectionProcess": MessageLookupByLibrary.simpleMessage("Application"),
+    "connectionRoute": MessageLookupByLibrary.simpleMessage("Route"),
+    "connectionRouteUnknown": MessageLookupByLibrary.simpleMessage(
+      "Route unknown",
+    ),
+    "connectionRule": MessageLookupByLibrary.simpleMessage("Matched rule"),
     "connections": MessageLookupByLibrary.simpleMessage("Connections"),
     "connectionsActive": MessageLookupByLibrary.simpleMessage("Active"),
+    "connectionsCloseFailed": MessageLookupByLibrary.simpleMessage(
+      "Could not close all connections",
+    ),
     "connectionsDesc": MessageLookupByLibrary.simpleMessage(
-      "View active connections and traffic",
+      "See which apps connect where and how traffic is routed",
+    ),
+    "connectionsEmpty": MessageLookupByLibrary.simpleMessage(
+      "No active connections",
+    ),
+    "connectionsLoadFailed": MessageLookupByLibrary.simpleMessage(
+      "Unable to retrieve connections",
     ),
     "connectionsLog": MessageLookupByLibrary.simpleMessage("Log"),
+    "connectionsLogEmpty": MessageLookupByLibrary.simpleMessage(
+      "No connections recorded yet",
+    ),
+    "connectionsNotFound": MessageLookupByLibrary.simpleMessage(
+      "No matching connections",
+    ),
     "connectivity": MessageLookupByLibrary.simpleMessage("Connectivity："),
     "contactMe": MessageLookupByLibrary.simpleMessage("Contact me"),
     "content": MessageLookupByLibrary.simpleMessage("Content"),

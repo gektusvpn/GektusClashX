@@ -246,7 +246,7 @@
   "infiniteTime": "長期有効",
   "expirationTime": "有効期限",
   "connections": "接続",
-  "connectionsDesc": "現在の接続データを表示",
+  "connectionsDesc": "接続先、アプリ、通信経路を確認",
   "intranetIP": "イントラネットIP",
   "view": "表示",
   "cut": "切り取り",

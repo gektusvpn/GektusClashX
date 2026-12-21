@@ -246,7 +246,7 @@
   "infiniteTime": "长期有效",
   "expirationTime": "到期时间",
   "connections": "连接",
-  "connectionsDesc": "查看当前连接数据",
+  "connectionsDesc": "查看目标地址、应用和流量路由",
   "intranetIP": "内网 IP",
   "view": "查看",
   "cut": "剪切",

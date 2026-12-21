@@ -315,12 +315,57 @@ class MessageLookup extends MessageLookupByLibrary {
       "Включение приведет к потере части функциональности, но обеспечит полную совместимость с Clash",
     ),
     "confirm": MessageLookupByLibrary.simpleMessage("Подтвердить"),
+    "connectionClose": MessageLookupByLibrary.simpleMessage(
+      "Закрыть подключение",
+    ),
+    "connectionCloseConfirm": MessageLookupByLibrary.simpleMessage(
+      "Закрыть все",
+    ),
+    "connectionCloseFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось закрыть подключение",
+    ),
+    "connectionCloseWarning": MessageLookupByLibrary.simpleMessage(
+      "Загрузки и звонки могут прерваться. Закроются и подключения, скрытые фильтрами.",
+    ),
+    "connectionDestination": MessageLookupByLibrary.simpleMessage(
+      "Адрес назначения",
+    ),
+    "connectionDetails": MessageLookupByLibrary.simpleMessage("Подключение"),
+    "connectionDirect": MessageLookupByLibrary.simpleMessage("Напрямую"),
+    "connectionFilter": MessageLookupByLibrary.simpleMessage(
+      "Показать только эти подключения",
+    ),
+    "connectionGroups": MessageLookupByLibrary.simpleMessage("Группы прокси"),
+    "connectionOutbound": MessageLookupByLibrary.simpleMessage("Выход"),
+    "connectionProcess": MessageLookupByLibrary.simpleMessage("Приложение"),
+    "connectionRoute": MessageLookupByLibrary.simpleMessage("Маршрут"),
+    "connectionRouteUnknown": MessageLookupByLibrary.simpleMessage(
+      "Маршрут неизвестен",
+    ),
+    "connectionRule": MessageLookupByLibrary.simpleMessage(
+      "Сработавшее правило",
+    ),
     "connections": MessageLookupByLibrary.simpleMessage("Подключения"),
     "connectionsActive": MessageLookupByLibrary.simpleMessage("Активные"),
+    "connectionsCloseFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось закрыть все подключения",
+    ),
     "connectionsDesc": MessageLookupByLibrary.simpleMessage(
-      "Просмотр текущих данных о соединениях",
+      "Адреса, приложения и маршруты трафика",
+    ),
+    "connectionsEmpty": MessageLookupByLibrary.simpleMessage(
+      "Нет активных подключений",
+    ),
+    "connectionsLoadFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось получить список подключений",
     ),
     "connectionsLog": MessageLookupByLibrary.simpleMessage("Журнал"),
+    "connectionsLogEmpty": MessageLookupByLibrary.simpleMessage(
+      "Журнал подключений пока пуст",
+    ),
+    "connectionsNotFound": MessageLookupByLibrary.simpleMessage(
+      "Подключений по этому запросу нет",
+    ),
     "connectivity": MessageLookupByLibrary.simpleMessage("Связь："),
     "contactMe": MessageLookupByLibrary.simpleMessage("Свяжитесь со мной"),
     "content": MessageLookupByLibrary.simpleMessage("Содержание"),
