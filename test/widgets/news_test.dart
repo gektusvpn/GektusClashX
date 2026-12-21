@@ -10,6 +10,7 @@ import 'package:gektusclashx/services/news/feed.dart';
 import 'package:gektusclashx/services/news/repository.dart';
 import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
 import 'package:gektusclashx/views/news/news.dart';
+import 'package:gektusclashx/widgets/scroll.dart';
 import 'package:gektusclashx/widgets/text.dart';
 import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 
@@ -18,6 +19,27 @@ import '../support/news_test_app.dart';
 
 void main() {
   setUp(initializeNewsTestState);
+
+  testWidgets(
+      'an explicit scrollbar suppresses the automatic desktop scrollbar',
+      (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CommonScrollBar(
+      controller: controller,
+      child: ListView.builder(
+        controller: controller,
+        itemCount: 60,
+        itemBuilder: (context, i) => ListTile(title: Text('Row $i')),
+      ),
+    ))));
+    expect(find.byType(Scrollbar), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets(
       'desktop feed uses two columns and returns from the reader with Escape',
@@ -97,6 +119,23 @@ void main() {
                     widget is Container && widget.decoration is BoxDecoration))
             .first;
         final isSheet = !tv && title == 'Ссылки';
+        if (title == 'Подписка') {
+          // The bottom inset includes the button's transparent touch padding.
+          final update = find
+              .ancestor(
+                  of: find.text('Обновить'), matching: find.byType(Material))
+              .first;
+          final padding = tester
+              .widget<Container>(container)
+              .padding!
+              .resolve(TextDirection.ltr);
+          expect(
+              [padding.left, padding.top, padding.right], everyElement(inset));
+          expect(
+              tester.getRect(container).bottom - tester.getRect(update).bottom,
+              inset);
+          continue;
+        }
         expect(
             tester.widget<Container>(container).padding,
             isSheet
@@ -179,9 +218,9 @@ void main() {
           colors.surfaceContainerHigh);
       expect((subscriptionCard.decoration! as BoxDecoration).borderRadius,
           BorderRadius.circular(20));
-      for (final label in ['Поделиться', 'Обновить', 'Все новости']) {
+      for (final label in ['Копировать ссылку', 'Обновить', 'Все новости']) {
         final isNewsAction = label == 'Все новости';
-        final button = label == 'Поделиться'
+        final button = label == 'Копировать ссылку'
             ? find.descendant(
                 of: find.byTooltip(label), matching: find.byType(FilledButton))
             : find.ancestor(
@@ -557,6 +596,21 @@ void main() {
             of: find.byType(NewsArticleView),
             matching: find.byType(Scrollable)));
     await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Открыть оригинал')).dy,
+        greaterThan(tester.getBottomLeft(date).dy));
+    tester.view.physicalSize = const Size(320, 700);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Открыть оригинал'), 200,
+        scrollable: find.descendant(
+            of: find.byType(NewsArticleView),
+            matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Открыть оригинал')).right,
+        lessThanOrEqualTo(320 - 24));
+    expect(find.text('Открыть оригинал').hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(360, 700);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(
         newsTestApp(child: const NewsPage(url: 'https://news.example/feed')));
@@ -595,6 +649,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('refresh keeps cached feed at its original position',
+      (tester) async {
+    final repository = _RefreshingNewsRepository();
+    await tester.pumpWidget(newsTestApp(
+        repository: repository,
+        child: const NewsPage(url: 'https://news.example/feed')));
+    await tester.pumpAndSettle();
+    final title = find.text('@example');
+    final before = tester.getRect(title);
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final progress = find.byType(LinearProgressIndicator);
+    expect(tester.widget<LinearProgressIndicator>(progress).value, isNull);
+    expect(tester.getRect(title), before);
+    repository.done.complete();
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    expect(tester.getRect(title), before);
+  });
+
   testWidgets('first load uses a skeleton and replaces it with the post',
       (tester) async {
     final pending = _PendingNewsRepository();
@@ -620,4 +695,17 @@ class _PendingNewsRepository extends NewsFeedRepository {
   @override
   Stream<NewsFeedResult> watch(String url, {bool refresh = false}) =>
       Stream.fromFuture(result.future);
+}
+
+class _RefreshingNewsRepository extends NewsFeedRepository {
+  final done = Completer<void>();
+  @override
+  Stream<NewsFeedResult> watch(String url, {bool refresh = false}) async* {
+    final feed = NewsFeed.parse(sampleNewsFeed, Uri.parse(url));
+    if (refresh) {
+      yield NewsFeedResult(feed, isRefreshing: true);
+      await done.future;
+    }
+    yield NewsFeedResult(feed);
+  }
 }

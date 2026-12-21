@@ -10,6 +10,7 @@ import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/app.dart';
 import 'package:gektusclashx/services/news/feed.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/scroll.dart';
 import 'package:gektusclashx/widgets/text.dart';
 
 import 'common.dart';
@@ -36,6 +37,9 @@ Future<void> _showNewsSheet(BuildContext context, Widget child) async {
   } else {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -125,7 +129,7 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
               curve: Curves.easeOut));
           return KeyEventResult.handled;
         },
-        child: Scrollbar(
+        child: CommonScrollBar(
             controller: _scroll,
             child: ListView(
               controller: _scroll,
@@ -157,39 +161,31 @@ class _NewsArticleViewState extends ConsumerState<NewsArticleView> {
                 ),
                 if (article.publishedAt != null || article.link != null) ...[
                   const SizedBox(height: 24),
-                  LayoutBuilder(builder: (context, constraints) {
-                    final date = Text(newsDate(context, article.publishedAt),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant));
-                    final source = article.link == null
-                        ? null
-                        : OutlinedButton.icon(
+                  Wrap(
+                    alignment: article.publishedAt == null
+                        ? WrapAlignment.end
+                        : WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      if (article.publishedAt != null)
+                        Text(newsDate(context, article.publishedAt),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant)),
+                      if (article.link != null)
+                        OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
                                 enabledMouseCursor: SystemMouseCursors.click),
                             onPressed: () => unawaited(
                                 globalState.openUrl(article.link.toString())),
                             icon: const Icon(Icons.open_in_new_rounded),
-                            label: Text(strings.newsSource));
-                    if (constraints.maxWidth /
-                            (MediaQuery.textScalerOf(context).scale(16) / 16) <
-                        360) {
-                      return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (article.publishedAt != null) date,
-                            if (source != null) ...[
-                              const SizedBox(height: 12),
-                              Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: source)
-                            ],
-                          ]);
-                    }
-                    return Row(children: [
-                      Expanded(child: date),
-                      if (source != null) ...[const SizedBox(width: 16), source]
-                    ]);
-                  }),
+                            label: Text(strings.newsSource,
+                                textAlign: TextAlign.center)),
+                    ],
+                  ),
                 ],
               ],
             )),

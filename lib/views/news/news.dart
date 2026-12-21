@@ -14,6 +14,7 @@ import 'package:gektusclashx/services/news/repository.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/effect.dart';
 import 'package:gektusclashx/widgets/icon.dart';
+import 'package:gektusclashx/widgets/progress_theme.dart';
 import 'package:gektusclashx/widgets/scaffold.dart';
 import 'package:gektusclashx/widgets/text.dart';
 import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
@@ -266,6 +267,20 @@ class _ArticleLauncher extends StatelessWidget {
     if (!wide) {
       return builder(() => unawaited(showNewsArticle(context, article)));
     }
+    final reader = Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: NewsArticleView(article: article),
+          ),
+        ),
+      ),
+    );
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      return builder(
+          () => unawaited(BaseNavigator.push<void>(context, reader)));
+    }
     return OpenContainer<void>(
       tappable: false,
       transitionDuration: MediaQuery.disableAnimationsOf(context)
@@ -277,16 +292,7 @@ class _ArticleLauncher extends StatelessWidget {
       openColor: Theme.of(context).colorScheme.surface,
       openElevation: 0,
       closedBuilder: (_, openArticle) => builder(openArticle),
-      openBuilder: (_, __) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: NewsArticleView(article: article),
-            ),
-          ),
-        ),
-      ),
+      openBuilder: (_, __) => reader,
     );
   }
 }
@@ -520,13 +526,11 @@ class NewsPage extends ConsumerWidget {
               child: ConstrainedBox(
                   constraints:
                       BoxConstraints(maxWidth: twoColumns || tv ? 1120 : 668),
-                  child: Column(children: [
-                    if (result.isLoading ||
-                        (result.valueOrNull?.isRefreshing ?? false))
-                      LinearProgressIndicator(
-                          semanticsLabel: strings.newsLoading),
-                    Expanded(
-                        child: result.when(
+                  child: RefreshProgressOverlay(
+                    active: result.isLoading ||
+                        (result.valueOrNull?.isRefreshing ?? false),
+                    semanticsLabel: strings.newsLoading,
+                    child: result.when(
                       skipLoadingOnReload: true,
                       loading: () => const SizedBox.shrink(),
                       error: (_, __) => Center(
@@ -597,8 +601,8 @@ class NewsPage extends ConsumerWidget {
                               return align ? IntrinsicHeight(child: row) : row;
                             });
                       },
-                    )),
-                  ])))),
+                    ),
+                  )))),
     );
   }
 }
