@@ -209,3 +209,10 @@ configured provider URL. Changing the main URL can leave provider paths
 unchanged. Changing an external provider URL normally selects a new path.
 The stage 3.2.1 guard remains in place for explicit path conflicts and
 incompatible sources that share a path.
+
+## Routing and missing members
+
+The routing patch lets the host supply a fallback for GLOBAL before publication
+without replacing a manual preference. A removed Fallback pin resumes normal
+health-based selection. Atomic mode reads and writes allow live routing changes
+while tunnel workers handle connections.

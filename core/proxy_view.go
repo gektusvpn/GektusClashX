@@ -57,6 +57,9 @@ func proxyViews() map[string]any {
 			continue
 		}
 		view["name"] = proxy.Name()
+		if name == "GLOBAL" && missingGlobalChoice() {
+			view["requires-choice"] = true
+		}
 		if selector, ok := outbound.(*outboundgroup.Selector); ok {
 			view["fixed"] = selector.Selected()
 		}

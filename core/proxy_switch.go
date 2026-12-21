@@ -16,16 +16,18 @@ import (
 )
 
 type proxySwitchRequest struct {
-	Operation string `json:"operation-id"`
-	Profile   string `json:"profile-id"`
-	Group     string `json:"group-name"`
-	Target    string `json:"proxy-name"`
-	Expect    string `json:"revision"`
-	Query     bool   `json:"query"`
-	Close     bool   `json:"close-connections"`
+	RoutingMode string `json:"routing-mode,omitempty"`
+	Operation   string `json:"operation-id"`
+	Profile     string `json:"profile-id"`
+	Group       string `json:"group-name"`
+	Target      string `json:"proxy-name"`
+	Expect      string `json:"revision"`
+	Query       bool   `json:"query"`
+	Close       bool   `json:"close-connections"`
 }
 
 type proxySwitchResult struct {
+	RoutingMode      string            `json:"routing-mode,omitempty"`
 	Status           string            `json:"status"`
 	Revision         string            `json:"revision"`
 	Snapshot         string            `json:"snapshot-key"`
@@ -202,6 +204,10 @@ func liveProxySwitchRevision() string {
 }
 
 func handleProxySwitch(req proxySwitchRequest) string {
+	if req.RoutingMode != "" {
+		data, _ := json.Marshal(switchRoutingMode(req))
+		return string(data)
+	}
 	runLock.Lock()
 	data, _ := json.Marshal(runProxySwitch(req))
 	return string(data)

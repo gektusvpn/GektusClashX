@@ -1,0 +1,100 @@
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -119,13 +119,11 @@
+ 				if proxy.AliveForTestUrl(f.testUrl) {
+ 					return proxy
+ 				}
+-				f.selected = ""
+ 				break
+ 			}
+ 		}
+-		if f.selected != "" {
+-			return proxies[0]
+-		}
++		// A removed pin is no more usable than a failed one.
++		f.selected = ""
+ 	}
+ 	for _, proxy := range proxies {
+ 		if proxy.AliveForTestUrl(f.testUrl) {
+--- a/adapter/outboundgroup/selector.go
++++ b/adapter/outboundgroup/selector.go
+@@ -18,6 +18,7 @@
+ 	*GroupBase
+ 	disableUDP bool
+ 	selected   atomic.TypedValue[string]
++	missing    string
+ 	testUrl    string
+ }
+ 
+@@ -77,6 +78,10 @@
+ 	})
+ }
+ 
++// SetMissingDefault configures the fallback before publishing this selector.
++// Keep the user's preferred name separate so it can return on a later reload.
++func (s *Selector) SetMissingDefault(name string) { s.missing = name }
++
+ func (s *Selector) Selected() string { return s.selected.Load() }
+ 
+ func (s *Selector) Now() string {
+@@ -112,6 +117,13 @@
+ 		}
+ 	}
+ 
++	if s.missing != "" {
++		for _, proxy := range proxies {
++			if proxy.Name() == s.missing {
++				return proxy
++			}
++		}
++	}
+ 	return proxies[0]
+ }
+ 
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -59,7 +59,7 @@
+ 	udpInOnce sync.Once
+ 
+ 	// Outbound Rule
+-	mode = Rule
++	mode = atomic.NewInt32Enum(Rule)
+ 
+ 	// default timeout for UDP session
+ 	udpTimeout = 60 * time.Second
+@@ -260,12 +260,12 @@
+ 
+ // Mode return current mode
+ func Mode() TunnelMode {
+-	return mode
++	return mode.Load()
+ }
+ 
+ // SetMode change the mode of tunnel
+ func SetMode(m TunnelMode) {
+-	mode = m
++	mode.Store(m)
+ }
+ 
+ func FindProcessMode() process.FindProcessMode {
+@@ -409,7 +409,7 @@
+ 		helper.FindProcess = nil
+ 	}
+ 
+-	switch mode {
++	switch Mode() {
+ 	case Direct:
+ 		proxy = proxies["DIRECT"]
+ 	case Global:
+@@ -653,9 +653,9 @@
+ 		} else {
+ 			log.Infoln("[%s] %s --> %s match %s using %s", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress(), rule.RuleType().String(), remoteConn.Chains().String())
+ 		}
+-	case mode == Global:
++	case Mode() == Global:
+ 		log.Infoln("[%s] %s --> %s using GLOBAL", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress())
+-	case mode == Direct:
++	case Mode() == Direct:
+ 		log.Infoln("[%s] %s --> %s using DIRECT", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress())
+ 	default:
+ 		log.Infoln("[%s] %s --> %s doesn't match any rule using %s", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress(), remoteConn.Chains().String())

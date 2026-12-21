@@ -409,6 +409,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config, initial boo
 	}
 	applyStart := time.Now()
 	nextPickProfile, restoreProviderPicks := prepareAutomaticPicks(params, candidate)
+	needsChoice := prepareGlobal(params, candidate)
 	var required func(cp.Provider) bool
 	var newCaches []string
 	if initial {
@@ -458,6 +459,7 @@ func applySetupConfig(params *SetupParams, candidate *config.Config, initial boo
 		liveSelectorPicks = make(map[string]string)
 	}
 	currentConfig = candidate
+	globalNeedsSelection = needsChoice
 	currentConfigIsBootstrap = params.emptyBootstrap
 	switchRevision++
 	switchSnapshot = params.SnapshotKey

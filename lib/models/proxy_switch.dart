@@ -11,6 +11,7 @@ class ProxySwitchResult {
     required this.routeChanged,
     required this.modeChanged,
     required this.selectionChanged,
+    this.routingMode,
     this.selections = const {},
     this.cleanup,
     this.alreadyClosed = 0,
@@ -18,6 +19,7 @@ class ProxySwitchResult {
     this.error,
   });
 
+  final String? routingMode;
   final String status;
   final String revision;
   final String snapshotKey;
@@ -39,6 +41,7 @@ class ProxySwitchResult {
     try {
       final map = jsonDecode(reply) as Map<String, dynamic>;
       return ProxySwitchResult(
+        routingMode: map['routing-mode'] as String?,
         status: map['status'] as String,
         revision: map['revision'] as String? ?? '',
         snapshotKey: map['snapshot-key'] as String? ?? '',
