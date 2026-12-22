@@ -1,3 +1,28 @@
+## v1.0.0-pre.2
+
+This second preview adds macOS support and updates how you manage locations,
+profiles and connections. Choose **Testing** in **About** to receive previews.
+
+- **macOS 12 or later** now has separate DMGs for Apple Silicon and Intel.
+  Open the menu bar icon to control the VPN. A checkmark shows when it is on.
+  Sparkle can download updates in the background and install them when you
+  quit, or you can restart immediately. The app is ad hoc signed and not
+  notarized. Read the [first launch instructions](https://github.com/gektusvpn/GektusClashX/blob/v1.0.0-pre.2/docs/macos.md)
+  before installing.
+- **Locations** now shows the active server behind nested groups and flags
+  selections removed by a profile refresh. Review routing mode changes before
+  applying them to a live connection.
+- **Connections** lets you search by destination, routing group or matched
+  rule, inspect the route and confirm before closing multiple connections.
+- **Profiles and settings** show update status and warnings, keep personal
+  colors when a provider applies a theme, and let you reduce animations.
+- **Android** remembers the confirmed routing mode in the home screen widget.
+  You can dismiss the battery optimization reminder permanently.
+
+**For subscription providers** — This version ignores `flclashx-*` headers on
+import and refresh. Migrate to `gektusclashx-*` using the
+[header migration guide](https://github.com/gektusvpn/GektusClashX/blob/v1.0.0-pre.2/docs/subscription-headers-review.md#переход).
+
 ## v1.0.0-pre.1
 
 This is the first preview of GektusClashX 1.0.0. To try it, choose the
