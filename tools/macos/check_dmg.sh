@@ -1,5 +1,5 @@
 #!/bin/bash
-# Validate the actual disk image on a matching Mac, without installing it.
+# Validate the mounted image. Running the core requires a matching host.
 set -euo pipefail
 arch=$1
 case "$arch" in
@@ -7,7 +7,10 @@ case "$arch" in
   amd64) cpu=x86_64 ;;
   *) exit 2 ;;
 esac
-[[ "$(uname -m)" == "$cpu" ]]
+host=$(uname -m)
+if [[ "$host" != "$cpu" ]]; then
+  [[ "${2:-}" == --cross-check && "$cpu" == arm64 && "$host" == x86_64 ]] || exit 2
+fi
 dmg="dist/GektusClashX-macos-$arch.dmg"
 mountpoint=$(mktemp -d)
 hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$dmg"
@@ -28,6 +31,20 @@ for binary in "$contents/MacOS/GektusClashX" "$contents/MacOS/GektusClashCore" \
   test -x "$binary"
   lipo "$binary" -verify_arch "$cpu"
 done
+# Also check every bundled Flutter plugin for the requested architecture.
+for framework in "$contents"/Frameworks/*.framework; do
+  binary="$framework/$(basename "$framework" .framework)"
+  lipo "$binary" -verify_arch "$cpu"
+done
 version=$(awk '$1 == "github.com/metacubex/mihomo" { print $2; exit }' core/go.mod)
 test -n "$version"
-python3 tools/macos/check_core.py "$contents/MacOS/GektusClashCore" "$version"
+core="$contents/MacOS/GektusClashCore"
+if [[ "$host" == "$cpu" ]]; then
+  python3 tools/macos/check_core.py "$core" "$version"
+else
+  metadata=$(go version -m "$core")
+  grep -F 'GOOS=darwin' <<< "$metadata"
+  grep -F 'GOARCH=arm64' <<< "$metadata"
+  grep -F "github.com/metacubex/mihomo/constant.Version=$version" <<< "$metadata"
+  echo "::notice::ARM64 DMG verified on Intel. Core runtime check requires Apple Silicon."
+fi

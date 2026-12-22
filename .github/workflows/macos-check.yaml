@@ -2,6 +2,11 @@ name: macOS verification
 
 on:
   workflow_dispatch:
+    inputs:
+      cross_arm64:
+        description: Build the ARM64 image on Intel without running the ARM64 core
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -11,14 +16,14 @@ permissions:
 jobs:
   verify:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify macos]')
-    name: DMG and core IPC (${{ matrix.arch }})
+    name: Check DMG (${{ matrix.arch }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: ${{ (inputs.cross_arm64 || contains(github.event.head_commit.message, '[cross arm64]')) && 'macos-15-intel' || 'macos-15' }}
             arch: arm64
           - os: macos-15-intel
             arch: amd64
@@ -57,5 +62,5 @@ jobs:
               echo "::error::${line:0:500}"
             done || true
           fi
-      - name: Verify mounted DMG and run the bundled core
-        run: bash -ex tools/macos/check_dmg.sh ${{ matrix.arch }}
+      - name: Verify mounted DMG and test the core on matching hardware
+        run: bash -ex tools/macos/check_dmg.sh ${{ matrix.arch }} ${{ matrix.arch == 'arm64' && matrix.os == 'macos-15-intel' && '--cross-check' || '' }}
