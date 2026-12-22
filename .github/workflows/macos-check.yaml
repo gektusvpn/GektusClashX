@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ${{ (inputs.cross_arm64 || contains(github.event.head_commit.message, '[cross arm64]')) && 'macos-15-intel' || 'macos-15' }}
+          - os: ${{ (inputs.cross_arm64 || contains(github.event.head_commit.message, '[cross arm64]')) && 'macos-15-intel' || 'macos-26' }}
             arch: arm64
           - os: macos-15-intel
             arch: amd64
