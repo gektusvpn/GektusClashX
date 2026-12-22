@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             arch: arm64
           - os: macos-15-intel
             arch: amd64
@@ -53,9 +53,9 @@ jobs:
         run: |
           log="$RUNNER_TEMP/build.log"
           if [[ -f "$log" ]]; then
-            grep -Ei 'error:|failed|exception:|not found|not supported' "$log" | tail -8 | while IFS= read -r line; do
+            grep -Ei -B2 -A2 'error:|failed|exception:|not found|not supported' "$log" | tail -18 | while IFS= read -r line; do
               echo "::error::${line:0:500}"
             done || true
           fi
       - name: Verify mounted DMG and run the bundled core
-        run: bash tools/macos/check_dmg.sh ${{ matrix.arch }}
+        run: bash -ex tools/macos/check_dmg.sh ${{ matrix.arch }}

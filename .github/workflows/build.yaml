@@ -60,10 +60,10 @@ jobs:
       matrix:
         include:
           - platform: macos
-            os: macos-latest
+            os: macos-15
             arch: arm64
           - platform: macos
-            os: macos-latest
+            os: macos-15-intel
             arch: amd64
           - platform: android
             os: ubuntu-latest
@@ -190,7 +190,7 @@ jobs:
 
   sign-macos:
     needs: [build]
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
