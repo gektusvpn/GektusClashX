@@ -26,6 +26,19 @@ import 'widgets/battery_prompt.dart';
 import 'widgets/progress_theme.dart';
 import 'widgets/windows_startup_gate.dart';
 
+class MacOSPopoverLayout extends StatelessWidget {
+  const MacOSPopoverLayout({super.key, required this.child});
+
+  final Widget child;
+  static const contentSize = Size(500, 800);
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        alignment: Alignment.topCenter,
+        child: SizedBox.fromSize(size: contentSize, child: child),
+      );
+}
+
 class Application extends ConsumerStatefulWidget {
   const Application({
     super.key,
@@ -249,19 +262,7 @@ class ApplicationState extends ConsumerState<Application> {
                     ),
                   );
 
-                  if (Platform.isMacOS) {
-                    return FittedBox(
-                      fit: BoxFit.contain,
-                      alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        width: 500,
-                        height: 800,
-                        child: app,
-                      ),
-                    );
-                  }
-
-                  return app;
+                  return Platform.isMacOS ? MacOSPopoverLayout(child: app) : app;
                 },
                 scrollBehavior: BaseScrollBehavior(),
                 title: appName,

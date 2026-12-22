@@ -89,7 +89,7 @@ for asset in "${assets[@]}"; do
   local_size=$(stat -c '%s' "$asset")
   existing_size=$(remote_asset_size "$asset_name")
 
-  if [ "$existing_size" = "$local_size" ]; then
+  if [[ "$existing_size" == "$local_size" && "$asset_name" != GektusClashX-macos-*.dmg ]]; then
     echo "Asset $asset_name is already uploaded and verified."
     continue
   fi

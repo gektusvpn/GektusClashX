@@ -597,17 +597,13 @@ class BuildCommand extends Command {
     }
   }
 
-  _getMacosDependencies() async {
-    await Build.exec(
-      Build.getExecutable("npm install -g create-dmg"),
-    );
-  }
-
-  _buildMacosApp({
+  Future<void> _buildMacosApp({
     required Arch arch,
     required String env,
     required String coreVersion,
   }) async {
+    final cpu = arch == Arch.arm64 ? 'arm64' : 'x86_64';
+    final buildNumber = Platform.environment['GITHUB_RUN_NUMBER'];
     await Build.exec(
       name: "flutter build macos",
       [
@@ -615,57 +611,25 @@ class BuildCommand extends Command {
         "build",
         "macos",
         "--release",
+        if (buildNumber != null) "--build-number=$buildNumber",
         "--dart-define=APP_ENV=$env",
         "--dart-define=CORE_VERSION=$coreVersion",
         "--dart-define=APP_VERSION=${Build.appVersion}",
       ],
+      environment: {
+        'FLUTTER_XCODE_ARCHS': cpu,
+        'FLUTTER_XCODE_ONLY_ACTIVE_ARCH': 'NO',
+        'FLUTTER_XCODE_GEKTUS_MAC_ARCH': arch.name,
+      },
     );
 
-    final pubspecFile = File(join(current, "pubspec.yaml"));
-    final pubspecContent = pubspecFile.readAsStringSync();
-    final versionMatch = RegExp(r'version:\s*(.+)').firstMatch(pubspecContent);
-    final version = versionMatch?.group(1)?.split('+').first ?? "0.0.0";
-
-    final appName = Build.appName;
-    final appPath = join(current, "build", "macos", "Build", "Products",
-        "Release", "$appName.app");
-
-    final distDir = Directory(Build.distPath);
-    if (!distDir.existsSync()) {
-      distDir.createSync(recursive: true);
-    }
-
-    print("Creating DMG with create-dmg...");
-
+    final appPath = join(current, 'build', 'macos', 'Build', 'Products',
+        'Release', '${Build.appName}.app');
     await Build.exec(
-      name: "create-dmg",
-      [
-        "create-dmg",
-        "--overwrite",
-        "--dmg-title",
-        appName,
-        appPath,
-        Build.distPath,
-      ],
+      ['bash', 'tools/macos/package.sh', appPath, Build.distPath, arch.name],
+      name: 'Verify macOS application and create DMG',
+      runInShell: false,
     );
-
-    final createdDmgName = "$appName $version.dmg";
-    final createdDmgPath = join(Build.distPath, createdDmgName);
-    final targetDmgName = "$appName-macos-${arch.name}.dmg";
-    final targetDmgPath = join(Build.distPath, targetDmgName);
-
-    final createdDmg = File(createdDmgPath);
-    if (createdDmg.existsSync()) {
-      final targetDmg = File(targetDmgPath);
-      if (targetDmg.existsSync()) {
-        targetDmg.deleteSync();
-      }
-
-      createdDmg.renameSync(targetDmgPath);
-      print("✅ DMG created: $targetDmgPath");
-    } else {
-      throw "DMG file not created: $createdDmgPath";
-    }
   }
 
   _buildWindowsApp({
@@ -1117,7 +1081,6 @@ class BuildCommand extends Command {
         );
         return;
       case Target.macos:
-        await _getMacosDependencies();
         await _buildMacosApp(
           arch: arch!,
           env: env,

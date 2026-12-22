@@ -5,6 +5,7 @@ import LaunchAtLogin
 
 @main
 class AppDelegate: FlutterAppDelegate {
+    private var sparkle: SparkleController?
     var statusBarController: StatusBarController?
     var zashboardChannel: FlutterMethodChannel?
     var zashboardWindowController: ZashboardWindowController?
@@ -34,7 +35,9 @@ class AppDelegate: FlutterAppDelegate {
         
         flutterUIPopover.contentViewController = popoverContainer
         
-        statusBarController = StatusBarController.init(flutterUIPopover)
+        let updater = SparkleController(messenger: mainController.engine.binaryMessenger)
+        sparkle = updater
+        statusBarController = StatusBarController(flutterUIPopover, updater: updater)
         
         setupStatusBarChannel(flutterViewController: mainController)
         setupZashboardChannel(flutterViewController: mainController)
@@ -192,6 +195,9 @@ class AppDelegate: FlutterAppDelegate {
     }
     
     override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if let sparkle = sparkle, sparkle.isConfigured {
+            return sparkle.requestTermination()
+        }
         WindowExtPlugin.instance?.handleShouldTerminate()
         return .terminateCancel
     }

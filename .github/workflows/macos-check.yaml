@@ -1,0 +1,61 @@
+name: macOS verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify macos]')
+    name: DMG and core IPC (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.0"
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.7"
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --no-pub test/common/macos_updater_test.dart test/widgets/macos_popover_test.dart
+      - name: Render both menu bar states at 1x and 2x
+        run: |
+          xcrun swiftc macos/Runner/MenuBarIcon.swift tools/macos/check_menu_icon.swift -o "$RUNNER_TEMP/check_menu_icon"
+          "$RUNNER_TEMP/check_menu_icon"
+      - name: Build the release app without publishing
+        shell: bash
+        run: |
+          version=$(awk '/^## v/ { print $2; exit }' CHANGELOG.md)
+          channel=stable
+          if [[ "$version" == *-pre.* ]]; then channel=pre; fi
+          GITHUB_REF_NAME="$version" dart setup.dart macos --arch ${{ matrix.arch }} --env "$channel" 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Report build errors in the check
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          if [[ -f "$log" ]]; then
+            grep -Ei 'error:|failed|exception:|not found|not supported' "$log" | tail -8 | while IFS= read -r line; do
+              echo "::error::${line:0:500}"
+            done || true
+          fi
+      - name: Verify mounted DMG and run the bundled core
+        run: bash tools/macos/check_dmg.sh ${{ matrix.arch }}

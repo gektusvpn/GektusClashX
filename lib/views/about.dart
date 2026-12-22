@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/macos_updater.dart';
 import 'package:gektusclashx/controller.dart' show CoreRestartReason;
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/providers/config.dart';
@@ -203,6 +204,11 @@ class _CheckAppUpdateItemState extends ConsumerState<CheckAppUpdateItem> {
     final controller = globalState.appController;
     final AppUpdateCheckResult result;
     try {
+      if (Platform.isMacOS) {
+        await macOSUpdater.checkOrInstall();
+        if (mounted) setState(() => _status = _CheckStatus.idle);
+        return;
+      }
       result = await controller.checkAppUpdate();
     } catch (_) {
       if (mounted) setState(() => _status = _CheckStatus.failed);
@@ -231,7 +237,14 @@ class _CheckAppUpdateItemState extends ConsumerState<CheckAppUpdateItem> {
       _ => null,
     };
     return ListItem(
-      title: Text(appLocalizations.checkUpdate),
+      title: Platform.isMacOS
+          ? ValueListenableBuilder<bool>(
+              valueListenable: macOSUpdater.ready,
+              builder: (_, ready, __) => Text(ready
+                  ? appLocalizations.install
+                  : appLocalizations.checkUpdate),
+            )
+          : Text(appLocalizations.checkUpdate),
       subtitle: message == null
           ? null
           : Semantics(

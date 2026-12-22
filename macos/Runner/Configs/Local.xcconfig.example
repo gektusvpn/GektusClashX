@@ -8,3 +8,5 @@ CODE_SIGN_IDENTITY = Developer ID Application: Name Surname (TEAM_ID)
 // Your Team ID
 DEVELOPMENT_TEAM = TEAM_ID
 
+GEKTUS_SIGN_FLAGS = --timestamp
+GEKTUS_RELEASE_ENTITLEMENTS = Runner/Release.entitlements

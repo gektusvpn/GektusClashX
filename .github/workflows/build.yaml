@@ -23,6 +23,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Check Sparkle secret
+        env:
+          HAS_SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+        run: test "$HAS_SPARKLE_KEY" = true || { echo "::error::SPARKLE_PRIVATE_KEY is required"; exit 1; }
+
       - name: Validate release configuration
         shell: bash
         run: |
@@ -54,6 +59,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - platform: macos
+            os: macos-latest
+            arch: arm64
+          - platform: macos
+            os: macos-latest
+            arch: amd64
           - platform: android
             os: ubuntu-latest
           - platform: windows
@@ -177,17 +188,52 @@ jobs:
           path: ./dist
           overwrite: true
 
+  sign-macos:
+    needs: [build]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          path: ./dist/
+          pattern: artifact-macos-*
+          merge-multiple: true
+      - name: Fetch previous feeds and pinned Sparkle tools
+        run: bash tools/macos/feeds.sh prepare
+      - name: Sign and verify both DMGs and feeds
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle/bin/sign_update"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sparkle-feeds
+          path: feeds/
+          if-no-files-found: error
+          overwrite: true
+
   upload:
     permissions:
       contents: write
-    needs: [build]
-    if: needs.build.result == 'success'
+    needs: [build, sign-macos]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v6
+        with:
+          path: ./dist/
+          pattern: artifact-macos-*
+          merge-multiple: true
+
+      - name: Download signed Sparkle feeds
+        uses: actions/download-artifact@v6
+        with:
+          path: ./feeds/
+          name: sparkle-feeds
 
       - name: Download Android artifacts
         uses: actions/download-artifact@v6
@@ -302,6 +348,11 @@ jobs:
           RELEASE_NOTES_FILE: ./release.md
           RELEASE_ASSET_DIR: ./dist
         run: bash .github/scripts/publish_release.sh
+
+      - name: Publish signed feeds after verifying release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/macos/feeds.sh publish
 
       - name: Upload release notes for notification
         uses: actions/upload-artifact@v6

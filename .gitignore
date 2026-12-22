@@ -70,6 +70,7 @@ store/
 # Signing keys (sensitive data)
 /android/app/keystore.jks
 *.jks
+sparkle-ed25519.key
 
 # Firebase config (per-developer / CI secret)
 /android/app/google-services.json
@@ -83,5 +84,6 @@ store/
 /docs/*
 !/docs/configuration.md
 !/docs/configuration_EN.md
+!/docs/macos.md
 !/docs/subscription-headers-review.md
 !/docs/window-recovery-testing.md

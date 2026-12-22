@@ -25,29 +25,21 @@ class PopoverContainerViewController: NSViewController {
     }
 }
 
+@MainActor
 class StatusBarController {
     private var statusBar: NSStatusBar
     private var statusItem: NSStatusItem
     private var popover: NSPopover
     private var contextMenu: NSMenu?
 
-    private static func makeTrayIcon() -> NSImage? {
-        guard let icon = NSImage(named: NSImage.Name("TrayIcon")) else {
-            return nil
-        }
-        icon.isTemplate = true
-        icon.size = NSSize(width: 18, height: 18)
-        return icon
-    }
-    
-    init(_ popover: NSPopover) {
+    init(_ popover: NSPopover, updater: SparkleController) {
         self.popover = popover
         statusBar = NSStatusBar.system
         statusItem = statusBar.statusItem(withLength: NSStatusItem.squareLength)
         
         
         if let statusBarButton = statusItem.button {
-            statusBarButton.image = Self.makeTrayIcon()
+            updateIcon(isVpnConnected: false)
             
             statusBarButton.action = #selector(togglePopover(sender:))
             statusBarButton.target = self
@@ -57,11 +49,13 @@ class StatusBarController {
             NSLog("StatusBarController: ERROR - Could not get status bar button!")
         }
         
-        setupContextMenu()
+        setupContextMenu(updater: updater)
     }
     
-    private func setupContextMenu() {
+    private func setupContextMenu(updater: SparkleController) {
         let menu = NSMenu()
+        updater.addMenuItem(to: menu)
+        menu.addItem(.separator())
         
         let quitItem = NSMenuItem(
             title: "Quit GektusClashX",
@@ -117,10 +111,16 @@ class StatusBarController {
         popover.performClose(sender)
     }
     
-    func updateIcon(isVpnConnected _: Bool) {
-        if let button = statusItem.button {
-            button.image = Self.makeTrayIcon()
-        }
+    func updateIcon(isVpnConnected: Bool) {
+        guard let button = statusItem.button else { return }
+        button.image = MenuBarIcon.make(isVpnConnected: isVpnConnected)
+        let russian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
+        let state = isVpnConnected
+            ? (russian ? "VPN подключён" : "VPN connected")
+            : (russian ? "VPN отключён" : "VPN disconnected")
+        let label = "GektusClashX — \(state)"
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
     }
 
 

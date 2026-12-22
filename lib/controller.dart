@@ -29,6 +29,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
 import 'common/diagnostics.dart';
+import 'common/macos_updater.dart';
 import 'common/profile_candidate.dart';
 import 'common/proxy_latency.dart';
 import 'common/proxy_snapshot.dart';
@@ -1719,42 +1720,42 @@ class AppController {
   }
 
   Future<void> handleExit() async {
-    // Bound the cleanup instead of pre-arming a 300ms hard-exit timer. On macOS the
-    // DNS/proxy teardown is several slow networksetup/route subprocesses that easily
-    // overrun 300ms, so the old timer fired mid-cleanup and exit(0) skipped the DNS
-    // restore / proxy stop / core shutdown — leaking 1.1.1.1, leaving a dead system
-    // proxy, and orphaning the root core. Mirror handleRestart: run cleanup under a
-    // generous deadline, each step isolated, then always exit.
     try {
-      await Future.any([
-        Future(() async {
-          try {
-            if (Platform.isWindows) {
-              final geometry = await window?.captureNormalGeometry();
-              if (geometry != null) {
-                _ref.read(windowSettingProvider.notifier).value = geometry;
-              }
-            }
-            await savePreferences();
-          } catch (_) {}
-          try {
-            await system.setMacOSDns(true);
-          } catch (_) {}
-          try {
-            await proxy?.stopProxy();
-          } catch (_) {}
-          try {
-            await clashCore.shutdown();
-          } catch (_) {}
-          try {
-            await clashService?.destroy();
-          } catch (_) {}
-        }),
-        Future.delayed(const Duration(seconds: 8)),
-      ]);
+      await _prepareForExit();
     } finally {
-      system.exit();
+      await system.exit();
     }
+  }
+
+  // AppKit must receive a termination reply after cleanup for Sparkle to
+  // replace the app and relaunch it. Only ordinary exits call system.exit().
+  Future<void> _prepareForExit() async {
+    await Future.any([
+      Future(() async {
+        try {
+          if (Platform.isWindows) {
+            final geometry = await window?.captureNormalGeometry();
+            if (geometry != null) {
+              _ref.read(windowSettingProvider.notifier).value = geometry;
+            }
+          }
+          await savePreferences();
+        } catch (_) {}
+        try {
+          await system.setMacOSDns(true);
+        } catch (_) {}
+        try {
+          await proxy?.stopProxy();
+        } catch (_) {}
+        try {
+          await clashCore.shutdown();
+        } catch (_) {}
+        try {
+          await clashService?.destroy();
+        } catch (_) {}
+      }),
+      Future.delayed(const Duration(seconds: 8)),
+    ]);
   }
 
   Future<void> handleRestart() async {
@@ -1868,6 +1869,31 @@ class AppController {
 
   Future<void> autoCheckUpdate() async {
     await _initializeAutoCheckUpdate();
+    if (Platform.isMacOS) {
+      macOSUpdater.bind(_prepareForExit);
+      Future<void> configure() async {
+        try {
+          await macOSUpdater.configure(
+            automatic: _ref.read(effectiveAppSettingProvider).autoCheckUpdate,
+            channel: _ref.read(appSettingProvider).updateChannel,
+          );
+        } catch (error) {
+          commonPrint.log('Sparkle configuration failed: $error');
+        }
+      }
+
+      _ref
+        ..listenManual(
+          effectiveAppSettingProvider.select((s) => s.autoCheckUpdate),
+          (_, __) => unawaited(configure()),
+        )
+        ..listenManual(
+          appSettingProvider.select((s) => s.updateChannel),
+          (_, __) => unawaited(configure()),
+        );
+      await configure();
+      return;
+    }
     if (!_ref.read(effectiveAppSettingProvider).autoCheckUpdate) return;
     try {
       await checkAppUpdate();

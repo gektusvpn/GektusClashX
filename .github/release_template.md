@@ -22,6 +22,14 @@
             </td>
         </tr>
         <tr>
+            <td>macOS 12+</td>
+            <td>
+                <a href="https://github.com/gektusvpn/GektusClashX/releases/download/vVERSION/GektusClashX-macos-arm64.dmg">DMG · Apple Silicon</a><br>
+                <a href="https://github.com/gektusvpn/GektusClashX/releases/download/vVERSION/GektusClashX-macos-amd64.dmg">DMG · Intel</a><br>
+                <a href="https://github.com/gektusvpn/GektusClashX/blob/vVERSION/docs/macos.md">First launch / Первый запуск</a>
+            </td>
+        </tr>
+        <tr>
             <td>Windows</td>
             <td>
                 <a href="https://github.com/gektusvpn/GektusClashX/releases/download/vVERSION/GektusClashX-windows-amd64-setup.exe"><img src="https://img.shields.io/badge/Setup-x64-2d7d9a.svg?logo=windows"></a><br>
