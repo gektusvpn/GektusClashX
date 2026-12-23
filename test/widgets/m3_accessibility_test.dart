@@ -39,6 +39,11 @@ class _TestController extends AppController {
 }
 
 void main() {
+  setUpAll(() async {
+    final font = FontLoader('GoogleSansFlex')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex-Regular.ttf'));
+    await font.load();
+  });
   setUp(initializeNewsTestState);
 
   testWidgets('ThemeManager preserves the inherited system text scaler',
@@ -123,9 +128,6 @@ void main() {
 
   testWidgets('a short slanted wordmark fills the height beside the logo',
       (tester) async {
-    final font = FontLoader('GoogleSansFlex')
-      ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex-Regular.ttf'));
-    await tester.runAsync(font.load);
     const name = 'Gektus VPN';
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
@@ -560,6 +562,15 @@ void main() {
           isFalse);
       expect(tester.getTopRight(description).dx,
           lessThan(tester.getTopLeft(result).dx));
+      // Compare the painted lines, even if the labels have taller layout boxes.
+      double lastLineBottom(Finder finder) {
+        final paragraph = tester.renderObject<RenderParagraph>(finder);
+        final boxes = paragraph.getBoxesForSelection(TextSelection(
+            baseOffset: 0, extentOffset: paragraph.text.toPlainText().length));
+        return paragraph.localToGlobal(Offset(0, boxes.last.bottom)).dy;
+      }
+
+      expect(lastLineBottom(result), closeTo(lastLineBottom(description), 3));
 
       expect(
           tester.getTopLeft(result).dy,

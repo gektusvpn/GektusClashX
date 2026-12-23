@@ -499,7 +499,8 @@ class ProxyCardContent extends StatelessWidget {
     final delay = this.delay;
     final singleLine = type == ProxyCardType.oneline;
     final titleLines = singleLine || type == ProxyCardType.min ? 1 : 2;
-    final flexibleLines = type == ProxyCardType.shrink;
+    final flexibleLines =
+        type == ProxyCardType.shrink || type == ProxyCardType.expand;
     final descriptionLines = type == ProxyCardType.min ? 1 : 2;
     final titleEnd = showComputedMark ? 32.0 : (showTVMark ? 24.0 : 0.0);
     final strings = appLocalizations;
@@ -553,12 +554,17 @@ class ProxyCardContent extends StatelessWidget {
             8,
           ),
           child: SizedBox(
+              // Reserve the full height for the card, not individual lines.
+              // This keeps the latency beside the last visible description line.
               height: flexibleLines
-                  ? measure.bodyMediumHeight * 2 + measure.bodySmallHeight + 8
+                  ? measure.bodyMediumHeight * 2 +
+                      measure.bodySmallHeight *
+                          (type == ProxyCardType.expand ? 2 : 1) +
+                      8
                   : null,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (!singleLine) ...[
