@@ -161,8 +161,14 @@ class _ReceiveProfileViewState extends State<ReceiveProfileView> {
       if (mounted && widget.onOtherMethods == null) Navigator.of(context).pop();
     } catch (e) {
       commonPrint.log('TV sync apply failed: $e');
-      // Keep the server alive so the phone sees the error and can retry.
-      _setStatus(_SyncStatus.error, e.toString());
+      final message = globalState.appController.profileErrorMessage(e);
+      _setStatus(_SyncStatus.error, message);
+      if (!mounted) {
+        // First import replaces the receiver with full-screen progress.
+        // Allow the phone to poll the result before the receiver restarts.
+        globalState.showNotifier(message);
+        await Future.delayed(const Duration(milliseconds: 1600));
+      }
     }
   }
 

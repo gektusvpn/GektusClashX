@@ -2523,11 +2523,22 @@ class AppController {
     }
   }
 
-  /// Download, validate and add a profile from [url] WITHOUT any navigation or
-  /// global loading overlay. Used by the TV phone-sync receive dialog so it can
-  /// keep its own UI alive and report the real apply result back to the phone.
-  /// Throws on failure (network / invalid config) so the caller can surface it.
-  Future<void> addProfileFromUrlForSync(String url) => _addRemoteProfile(url);
+  /// Keep the phone informed of the real result, including apply failures.
+  /// The first import covers the incomplete home screen. Later imports keep
+  /// their own receive dialog open over the existing profile.
+  Future<void> addProfileFromUrlForSync(String url) async {
+    final scaffold = globalState.homeScaffoldKey.currentState;
+    if (_ref.read(currentProfileIdProvider) != null ||
+        scaffold == null ||
+        !scaffold.mounted) {
+      return _addRemoteProfile(url);
+    }
+    await scaffold.loadingRun(
+      () => _addRemoteProfile(url),
+      pageLoadingLabel: appLocalizations.preparingProfile,
+      rethrowError: true,
+    );
+  }
 
   Future<void> _addRemoteProfile(String url) async {
     final prefs = await SharedPreferences.getInstance();
