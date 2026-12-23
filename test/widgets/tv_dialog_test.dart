@@ -4,12 +4,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/providers.dart';
+import 'package:gektusclashx/widgets/input.dart';
 import 'package:gektusclashx/widgets/list.dart';
 import 'package:gektusclashx/widgets/sheet.dart';
 import 'package:gektusclashx/widgets/tv_external_link_dialog.dart';
 
 void main() {
   setUp(() async => AppLocalizations.load(const Locale('en')));
+
+  testWidgets('TV arrows browse languages, Back cancels and OK confirms once',
+      (tester) async {
+    final results = <int?>[];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [isAndroidTVProvider.overrideWith((_) async => true)],
+      child: MaterialApp(
+          home: Scaffold(
+              body: Builder(
+                  builder: (context) => TextButton(
+                        onPressed: () async {
+                          results.add(await showDialog<int>(
+                              context: context,
+                              builder: (_) => OptionsDialog<int>(
+                                    title: 'Language',
+                                    options: const [0, 1, 2],
+                                    value: 1,
+                                    textBuilder: (i) =>
+                                        ['English', 'Русский', '日本語'][i],
+                                  )));
+                        },
+                        child: const Text('Open'),
+                      )))),
+    ));
+    for (final cancel in [true, false]) {
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text('Русский'))).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text('日本語'))).hasFocus, isTrue);
+      expect(
+          tester
+              .widget<ListTile>(find.widgetWithText(ListTile, 'Русский'))
+              .selected,
+          isTrue);
+      expect(results, cancel ? isEmpty : equals([null]));
+      if (cancel) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      }
+      await tester.pumpAndSettle();
+    }
+    expect(results, [null, 2]);
+  });
 
   testWidgets('TV link dialog fits, focuses Close and returns to its launcher',
       (tester) async {

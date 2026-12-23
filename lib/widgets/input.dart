@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/models/common.dart';
+import 'package:gektusclashx/providers/providers.dart' show isAndroidTVProvider;
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/dialog.dart';
 import 'package:gektusclashx/widgets/null_status.dart';
@@ -10,7 +12,7 @@ import 'float_layout.dart';
 import 'list.dart';
 import 'settings_group.dart';
 
-class OptionsDialog<T> extends StatelessWidget {
+class OptionsDialog<T> extends ConsumerWidget {
   const OptionsDialog({
     super.key,
     required this.title,
@@ -28,7 +30,8 @@ class OptionsDialog<T> extends StatelessWidget {
   final Widget Function(T value)? trailingBuilder;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return AlertDialog(
@@ -40,39 +43,75 @@ class OptionsDialog<T> extends StatelessWidget {
               ? theme.textTheme.titleMedium
               : null),
       contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-      content: RadioGroup<T>(
-        groupValue: value,
-        onChanged: (option) => Navigator.of(context).pop(option),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 6,
-          children: [
-            for (final option in options)
-              Material(
-                color: option == value
-                    ? colors.secondaryContainer
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: RadioListTile<T>(
-                  value: option,
-                  autofocus: option == value,
-                  selected: option == value,
-                  activeColor: colors.onSecondaryContainer,
-                  title: Text(textBuilder(option)),
-                  subtitle: subtitleBuilder?.call(option),
-                  secondary: trailingBuilder?.call(option),
-                  contentPadding:
-                      const EdgeInsetsDirectional.only(start: 4, end: 12),
-                  horizontalTitleGap: 4,
-                  minTileHeight: 48,
-                  minVerticalPadding: 10,
-                ),
+      // RadioGroup maps arrow keys to selection. On a remote the same arrows
+      // only move focus. The choice is committed by the centre button.
+      content: isTV
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                for (final (index, option) in options.indexed)
+                  TVFocusEffect(
+                    enabled: true,
+                    scrollAlignment: 0.5,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Material(
+                      color: option == value
+                          ? colors.secondaryContainer
+                          : colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        autofocus: option == value ||
+                            (index == 0 && !options.contains(value)),
+                        selected: option == value,
+                        selectedColor: colors.onSecondaryContainer,
+                        title: Text(textBuilder(option)),
+                        subtitle: subtitleBuilder?.call(option),
+                        leading: trailingBuilder?.call(option),
+                        trailing: option == value
+                            ? const Icon(Icons.check_rounded)
+                            : null,
+                        onTap: () => Navigator.of(context).pop(option),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          : RadioGroup<T>(
+              groupValue: value,
+              onChanged: (option) => Navigator.of(context).pop(option),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  for (final option in options)
+                    Material(
+                      color: option == value
+                          ? colors.secondaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: RadioListTile<T>(
+                        value: option,
+                        autofocus: option == value,
+                        selected: option == value,
+                        activeColor: colors.onSecondaryContainer,
+                        title: Text(textBuilder(option)),
+                        subtitle: subtitleBuilder?.call(option),
+                        secondary: trailingBuilder?.call(option),
+                        contentPadding:
+                            const EdgeInsetsDirectional.only(start: 4, end: 12),
+                        horizontalTitleGap: 4,
+                        minTileHeight: 48,
+                        minVerticalPadding: 10,
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
+            ),
     );
   }
 }
