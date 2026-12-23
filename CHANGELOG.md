@@ -7,8 +7,7 @@ profiles and connections. Choose **Testing** in **About** to receive previews.
   Open the menu bar icon to control the VPN. A checkmark shows when it is on.
   Sparkle can download updates in the background and install them when you
   quit, or you can restart immediately. The app is ad hoc signed and not
-  notarized. Read the [first launch instructions](https://github.com/gektusvpn/GektusClashX/blob/v1.0.0-pre.2/docs/macos.md)
-  before installing.
+  notarized.
 - **Locations** now shows the active server behind nested groups and flags
   selections removed by a profile refresh. Review routing mode changes before
   applying them to a live connection.

@@ -1,12 +1,5 @@
 # GektusClashX для macOS 12 Monterey и новее
 
-## Первая установка
-
-1. В меню  → «Об этом Mac» проверьте процессор. Для Apple Silicon (серия M) скачайте `GektusClashX-macos-arm64.dmg`, для Intel выберите `GektusClashX-macos-amd64.dmg`. Используйте [релизы GektusClashX](https://github.com/gektusvpn/GektusClashX/releases). Для стабильных выпусков рядом с DMG опубликована контрольная сумма SHA-256.
-2. Откройте DMG, перетащите приложение в «Программы» и извлеките диск. Запускайте установленную копию.
-3. Приложение подписано локально (ad hoc), без Developer ID и нотарификации Apple. Если macOS не может проверить разработчика, разрешайте запуск только после проверки источника. После попытки запуска откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть». В Monterey этот раздел называется «Защита и безопасность» → «Основные». [Инструкция Apple](https://support.apple.com/ru-ru/102445). Если система сообщает о вредоносном ПО или повреждении, прекратите установку.
-4. При подготовке сетевого ядра macOS отдельно запрашивает права администратора. Они нужны для TUN. После замены ядра запрос может повториться.
-
 В строке меню при подключении VPN у значка «G» появляется галочка. Наведите указатель на значок, чтобы прочитать статус.
 
 ## Обновления
@@ -19,9 +12,7 @@
 
 При ошибке сети повторите проверку позже. Если проверка подписи не проходит, не устанавливайте спорный файл. При необходимости переустановите проверенный DMG из официального релиза. При ручной замене macOS может повторно запросить подтверждение.
 
-## First launch
-
-Requires macOS 12 or later. Download the [official release](https://github.com/gektusvpn/GektusClashX/releases) for Apple Silicon (`arm64`) or Intel (`amd64`). Drag the app into Applications and eject the DMG before launching. The build is ad-hoc signed and has no Apple notarization. If macOS cannot verify the developer, verify the source before using [Apple’s Open Anyway instructions](https://support.apple.com/en-us/102445). Stop if macOS reports malware or a damaged download. Setting up or replacing the TUN core may require administrator approval.
+## Updates
 
 The default Stable channel excludes previews. Select Testing in About to receive previews too. Automatic checks run approximately daily. A downloaded update installs when you quit, or you can choose Install Update and Restart from the menu bar. Restarting disconnects the VPN.
 
