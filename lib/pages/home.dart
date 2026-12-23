@@ -338,6 +338,7 @@ class CommonNavigationBar extends ConsumerWidget {
     final localizations = AppLocalizations.of(context);
     if (ref.watch(isAndroidTVProvider).valueOrNull ?? false) {
       return TVNavigationDrawer(
+        onSelected: (label) => globalState.appController.toPage(label),
         navigationItems: navigationItems,
         currentIndex: currentIndex,
         labelBuilder: (label) => _navigationLabel(label, localizations),

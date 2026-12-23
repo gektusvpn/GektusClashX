@@ -722,31 +722,10 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
 
     if (_sideNavigationBar == null) return scaffoldWithBackground;
 
-    // A TV drawer expands over the page. Keeping the page viewport fixed avoids
-    // resizing the PageView (and briefly revealing an adjacent destination)
-    // while the drawer animates between its rail and expanded states.
-    if (isAndroidTV) {
-      return Stack(
-        children: [
-          PositionedDirectional(
-            top: 0,
-            bottom: 0,
-            start: 80,
-            end: 0,
-            child: scaffoldWithBackground,
-          ),
-          PositionedDirectional(
-            top: 0,
-            bottom: 0,
-            start: 0,
-            child: _sideNavigationBar!,
-          ),
-        ],
-      );
-    }
-
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          isAndroidTV ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
       children: [
         _sideNavigationBar!,
         Expanded(

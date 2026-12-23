@@ -5,9 +5,10 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
-import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/profiles/tv_profile_switcher.dart';
 
+import 'effect.dart';
+import 'profile_avatar.dart';
 import 'tv_controls.dart';
 
 typedef TVNavigationLabelBuilder = String Function(PageLabel label);
@@ -16,13 +17,32 @@ FocusNode? _activeTVDestinationFocusNode;
 bool _tvNavigationDrawerHasFocus = false;
 FocusScopeNode? _activeTVContentScope;
 
-bool focusTVPageContent() {
+/// Identifies the initial D-pad destination when reading order would pick
+/// a secondary action (e.g. the "test all" button above the group tabs).
+class TVPageEntry extends StatelessWidget {
+  const TVPageEntry({super.key, required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+bool focusTVPageContent({bool restore = true}) {
   final scope = _activeTVContentScope;
   if (scope == null) return false;
   final remembered = scope.focusedChild;
-  if (remembered != null && remembered.canRequestFocus) {
+  if (restore && remembered != null && remembered.canRequestFocus) {
     remembered.requestFocus();
     return true;
+  }
+  for (final node in scope.traversalDescendants) {
+    if (node.context?.findAncestorWidgetOfExactType<TVPageEntry>()?.active ??
+        false) {
+      node.requestFocus();
+      return true;
+    }
   }
   final target = ReadingOrderTraversalPolicy()
       .findFirstFocus(scope, ignoreCurrentFocus: true);
@@ -93,32 +113,54 @@ class TVDrawerEdge extends StatelessWidget {
       );
 }
 
-/// TV navigation drawer that overlays content when expanded.
-///
-/// It stays as an icon rail until focus enters it, then reveals labels. The
-/// profile entry is a switcher, while the middle and bottom entries are app
-/// destinations.
+/// Persistent TV navigation. Moving focus previews a destination, while
+/// Select and Right enter it. The connection control belongs to the rail.
 class TVNavigationDrawer extends ConsumerStatefulWidget {
   const TVNavigationDrawer({
     super.key,
     required this.navigationItems,
     required this.currentIndex,
     required this.labelBuilder,
+    required this.onSelected,
+    this.connection,
   });
 
   final List<NavigationItem> navigationItems;
   final int currentIndex;
   final TVNavigationLabelBuilder labelBuilder;
+  final ValueChanged<PageLabel> onSelected;
+  final Widget? connection;
 
   @override
   ConsumerState<TVNavigationDrawer> createState() => _TVNavigationDrawerState();
 }
 
 class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
-  bool _expanded = false;
-  bool _returningToProfile = false;
+  final _connectionSlot = FocusNode(debugLabel: 'TV connection slot');
+  PageLabel? _entering;
   final _profileFocusNode = FocusNode(debugLabel: 'TV switch profile');
   final _destinationFocusNodes = <PageLabel, FocusNode>{};
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_restoreLostFocus);
+  }
+
+  // Flutter drops focus back to the route when a focused control is removed,
+  // e.g. after disconnecting with expired or exhausted traffic.
+  void _restoreLostFocus() {
+    if (FocusManager.instance.primaryFocus is! FocusScopeNode) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          FocusScope.of(context).hasPrimaryFocus &&
+          (ModalRoute.isCurrentOf(context) ?? false)) {
+        (_connectionSlot.traversalDescendants.firstOrNull ??
+                _destinationFocusNodes[_current])
+            ?.requestFocus();
+      }
+    });
+  }
 
   void _syncDestinationFocusNodes(List<NavigationItem> items) {
     final labels = items.map((item) => item.label).toSet();
@@ -138,25 +180,40 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
     }
   }
 
+  PageLabel get _current => widget.navigationItems[widget.currentIndex].label;
+
+  void _enter(PageLabel label) {
+    if (_current == label) {
+      focusTVPageContent();
+      return;
+    }
+    _entering = label;
+    widget.onSelected(label);
+  }
+
   @override
   void didUpdateWidget(covariant TVNavigationDrawer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_expanded && oldWidget.currentIndex != widget.currentIndex) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_expanded) return;
-        _activeTVDestinationFocusNode?.requestFocus();
-      });
+    if (oldWidget.navigationItems[oldWidget.currentIndex].label == _current) {
+      return;
     }
+    final enterContent = _entering == _current;
+    _entering = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tvNavigationDrawerHasFocus) return;
+      if (enterContent && focusTVPageContent()) return;
+      _activeTVDestinationFocusNode?.requestFocus();
+    });
   }
 
   @override
   void dispose() {
-    if (_destinationFocusNodes.values.contains(
-      _activeTVDestinationFocusNode,
-    )) {
+    if (_destinationFocusNodes.values.contains(_activeTVDestinationFocusNode)) {
       _activeTVDestinationFocusNode = null;
       _tvNavigationDrawerHasFocus = false;
     }
+    FocusManager.instance.removeListener(_restoreLostFocus);
+    _connectionSlot.dispose();
     _profileFocusNode.dispose();
     for (final node in _destinationFocusNodes.values) {
       node.dispose();
@@ -164,155 +221,103 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
     super.dispose();
   }
 
+  KeyEventResult _handleKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowRight) {
+      final target = _destinationFocusNodes.entries
+          .where((entry) => entry.value.hasFocus)
+          .firstOrNull;
+      _enter(target?.key ?? _current);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
+    if (key != LogicalKeyboardKey.arrowUp &&
+        key != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    final nodes = [
+      _profileFocusNode,
+      for (final item in widget.navigationItems)
+        _destinationFocusNodes[item.label]!,
+      ..._connectionSlot.traversalDescendants,
+    ];
+    final index = nodes.indexWhere((node) => node.hasFocus);
+    final next = index + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+    if (index >= 0 && next >= 0 && next < nodes.length) {
+      nodes[next].requestFocus();
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final expansionDuration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
     _syncDestinationFocusNodes(widget.navigationItems);
-    _activeTVDestinationFocusNode = _destinationFocusNodes[
-        widget.navigationItems[widget.currentIndex].label];
+    _activeTVDestinationFocusNode = _destinationFocusNodes[_current];
     final profile = ref.watch(currentProfileProvider);
-    final primaryItems = widget.navigationItems
-        .where((item) => item.label != PageLabel.tools)
-        .toList();
-    final settingsItem = widget.navigationItems
-        .where((item) => item.label == PageLabel.tools)
-        .firstOrNull;
-
+    final width = MediaQuery.sizeOf(context).width;
+    final inset = (width * 0.05).clamp(0.0, 48.0) + 6;
     return Focus(
       canRequestFocus: false,
-      onKeyEvent: (_, event) {
-        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        final key = event.logicalKey;
-        if (key == LogicalKeyboardKey.arrowRight) {
-          focusTVPageContent();
-          return KeyEventResult.handled;
-        }
-        if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
-        if (key == LogicalKeyboardKey.arrowUp ||
-            key == LogicalKeyboardKey.arrowDown) {
-          final nodes = [
-            _profileFocusNode,
-            ...primaryItems.map((item) => _destinationFocusNodes[item.label]!),
-            if (settingsItem != null)
-              _destinationFocusNodes[settingsItem.label]!,
-          ];
-          final index = nodes.indexWhere((node) => node.hasFocus);
-          if (index >= 0) {
-            final next = (index + (key == LogicalKeyboardKey.arrowUp ? -1 : 1))
-                .clamp(0, nodes.length - 1);
-            nodes[next].requestFocus();
-          }
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      onFocusChange: (hasFocus) {
-        final focusEnteredDrawer = hasFocus && !_tvNavigationDrawerHasFocus;
-        _tvNavigationDrawerHasFocus = hasFocus;
-        if (_expanded != hasFocus) setState(() => _expanded = hasFocus);
-        if (focusEnteredDrawer && !_returningToProfile) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || !_expanded) return;
-            _activeTVDestinationFocusNode?.requestFocus();
-          });
-        }
-      },
-      child: AnimatedContainer(
-        duration: expansionDuration,
-        curve: Curves.easeOutCubic,
-        width: _expanded ? 280 : 80,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd,
-            colors: _expanded
-                ? [
-                    context.colorScheme.surfaceContainer,
-                    context.colorScheme.surfaceContainer,
-                    context.colorScheme.surfaceContainer
-                        .withValues(alpha: 0.94),
-                    context.colorScheme.surfaceContainer.withValues(alpha: 0),
-                  ]
-                : List.filled(4, context.colorScheme.surfaceContainer),
-            stops: const [0, 0.72, 0.88, 1],
-          ),
-        ),
-        child: SafeArea(
-          right: false,
-          child: AnimatedPadding(
-            duration: expansionDuration,
-            curve: Curves.easeOutCubic,
-            padding: EdgeInsetsDirectional.fromSTEB(
-              12,
-              24,
-              _expanded ? 40 : 12,
-              24,
-            ),
-            child: Column(
-              children: [
-                _TVProfileButton(
-                  expanded: _expanded,
-                  focusNode: _profileFocusNode,
-                  label: profile?.label ?? profile?.id,
-                  onPressed: () async {
-                    _returningToProfile = true;
-                    await showTVProfileSwitcher(context);
-                    if (!mounted) return;
-                    _profileFocusNode.requestFocus();
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      _returningToProfile = false;
-                    });
-                  },
-                ),
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var index = 0;
-                            index < primaryItems.length;
-                            index++) ...[
-                          if (index > 0) const SizedBox(height: 12),
-                          _TVDestinationButton(
-                            item: primaryItems[index],
-                            focusNode: _destinationFocusNodes[
-                                primaryItems[index].label]!,
-                            expanded: _expanded,
-                            selected: widget.navigationItems
-                                    .indexOf(primaryItems[index]) ==
-                                widget.currentIndex,
-                            label: widget.labelBuilder(
-                              primaryItems[index].label,
-                            ),
-                            onSelected: () => globalState.appController
-                                .toPage(primaryItems[index].label),
-                          ),
-                        ],
-                      ],
-                    ),
+      onKeyEvent: _handleKey,
+      onFocusChange: (focused) => _tvNavigationDrawerHasFocus = focused,
+      child: ColoredBox(
+        color: context.colorScheme.surfaceContainer,
+        child: SizedBox(
+          width: (width * 0.36).clamp(180.0, 244.0),
+          child: SafeArea(
+            right: false,
+            minimum: EdgeInsetsDirectional.fromSTEB(inset, 34, 16, 34)
+                .resolve(Directionality.of(context)),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final compact = constraints.maxHeight < 346;
+              final items = Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, item) in widget.navigationItems.indexed) ...[
+                  if (i != 0) SizedBox(height: compact ? 6 : 12),
+                  _RailButton(
+                    focusNode: _destinationFocusNodes[item.label]!,
+                    label: widget.labelBuilder(item.label),
+                    selected: item.label == _current,
+                    onPressed: () => _enter(item.label),
+                    icon: item.icon,
                   ),
-                ),
-                if (settingsItem != null)
-                  SizedBox(
-                      height: 80,
-                      child: Center(
-                          child: _TVDestinationButton(
-                        item: settingsItem,
-                        focusNode: _destinationFocusNodes[settingsItem.label]!,
-                        expanded: _expanded,
-                        selected:
-                            widget.navigationItems.indexOf(settingsItem) ==
-                                widget.currentIndex,
-                        label: widget.labelBuilder(settingsItem.label),
-                        onSelected: () => globalState.appController
-                            .toPage(settingsItem.label),
-                      ))),
-              ],
-            ),
+                ],
+              ]);
+              final profileButton = _RailButton(
+                focusNode: _profileFocusNode,
+                label:
+                    profile?.label ?? profile?.id ?? appLocalizations.profile,
+                hint: appLocalizations.switchProfile,
+                icon: ProfileAvatar(profile: profile, size: 36),
+                onPressed: () async {
+                  await showTVProfileSwitcher(context);
+                  if (mounted) _profileFocusNode.requestFocus();
+                },
+              );
+              final connection = Focus(
+                focusNode: _connectionSlot,
+                canRequestFocus: false,
+                child: widget.connection ?? const SizedBox.shrink(),
+              );
+              if (compact) {
+                return SingleChildScrollView(
+                  child: Column(children: [
+                    profileButton,
+                    const SizedBox(height: 12),
+                    items,
+                    connection
+                  ]),
+                );
+              }
+              return Column(children: [
+                profileButton,
+                const SizedBox(height: 32),
+                Expanded(child: Center(child: items)),
+                SizedBox(height: 88, child: connection),
+              ]);
+            }),
           ),
         ),
       ),
@@ -320,132 +325,55 @@ class _TVNavigationDrawerState extends ConsumerState<TVNavigationDrawer> {
   }
 }
 
-/// Fixed icon slot keeps the rail icons still throughout drawer expansion.
-class _TVNavigationContent extends StatelessWidget {
-  const _TVNavigationContent(
-      {required this.icon,
-      required this.label,
-      required this.expanded,
-      this.subtitle});
+class _RailButton extends StatelessWidget {
+  const _RailButton({
+    required this.focusNode,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.hint,
+    this.selected = false,
+  });
+
+  final FocusNode focusNode;
+  final String label;
   final Widget icon;
-  final String label;
-  final String? subtitle;
-  final bool expanded;
-
-  @override
-  Widget build(BuildContext context) => ClipRect(
-        child: OverflowBox(
-          alignment: AlignmentDirectional.centerStart,
-          minWidth: 228,
-          maxWidth: 228,
-          child: Row(children: [
-            SizedBox(width: 56, child: Center(child: icon)),
-            const SizedBox(width: 4),
-            Expanded(
-                child: AnimatedOpacity(
-              opacity: expanded ? 1 : 0,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 140),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w500)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w400)),
-                  ],
-                ],
-              ),
-            )),
-            const SizedBox(width: 12),
-          ]),
-        ),
-      );
-}
-
-class _TVProfileButton extends StatelessWidget {
-  const _TVProfileButton(
-      {required this.expanded,
-      required this.focusNode,
-      required this.label,
-      required this.onPressed});
-  final bool expanded;
-  final FocusNode focusNode;
-  final String? label;
   final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 80,
-        child: Semantics(
-          label: label ?? appLocalizations.selectProfile,
-          hint: appLocalizations.switchProfile,
-          child: TextButton(
-            focusNode: focusNode,
-            onPressed: onPressed,
-            style: tvButtonStyle(context, transparent: true, radius: 16)
-                .copyWith(
-                    padding: const WidgetStatePropertyAll(EdgeInsets.zero)),
-            child: _TVNavigationContent(
-              expanded: expanded,
-              label: label ?? appLocalizations.profile,
-              subtitle: appLocalizations.switchProfile,
-              icon: CircleAvatar(
-                radius: 22,
-                backgroundColor: context.colorScheme.secondaryContainer,
-                foregroundColor: context.colorScheme.onSecondaryContainer,
-                child: const Icon(Icons.person_outline_rounded, size: 28),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-class _TVDestinationButton extends StatelessWidget {
-  const _TVDestinationButton(
-      {required this.item,
-      required this.focusNode,
-      required this.expanded,
-      required this.selected,
-      required this.label,
-      required this.onSelected});
-  final NavigationItem item;
-  final FocusNode focusNode;
-  final bool expanded;
+  final String? hint;
   final bool selected;
-  final String label;
-  final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: expanded ? null : label,
-        button: true,
-        selected: selected,
-        child: SizedBox(
-          height: 48,
-          width: double.infinity,
-          child: TextButton(
-            focusNode: focusNode,
-            onPressed: onSelected,
-            style: tvButtonStyle(context, selected: selected, transparent: true)
-                .copyWith(
-                    padding: const WidgetStatePropertyAll(EdgeInsets.zero)),
-            child: _TVNavigationContent(
-              expanded: expanded,
-              label: label,
-              icon: IconTheme.merge(
-                  data: const IconThemeData(size: 24), child: item.icon),
+        hint: hint,
+        selected: hint == null ? selected : null,
+        child: TVFocusEffect(
+          enabled: true,
+          borderRadius: BorderRadius.circular(24),
+          child: SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: TextButton(
+              focusNode: focusNode,
+              onPressed: onPressed,
+              style: tvButtonStyle(context,
+                      selected: selected, transparent: hint == null)
+                  .copyWith(
+                      padding: const WidgetStatePropertyAll(EdgeInsets.zero)),
+              child: Row(children: [
+                SizedBox(
+                    width: 48,
+                    child: Center(
+                        child: IconTheme.merge(
+                            data: const IconThemeData(size: 24), child: icon))),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600))),
+                const SizedBox(width: 10),
+              ]),
             ),
           ),
         ),

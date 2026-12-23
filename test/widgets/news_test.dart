@@ -280,23 +280,20 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(newsTestApp(
         tv: true,
-        child: Stack(children: [
-          const Positioned.fill(
-              left: 80, child: TVPageFocus(active: true, child: HeroConnect())),
-          Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              child: TVNavigationDrawer(
-                currentIndex: 0,
-                labelBuilder: (label) => label.name,
-                navigationItems: const [
-                  NavigationItem(
-                      icon: Icon(Icons.home_rounded),
-                      label: PageLabel.dashboard,
-                      view: SizedBox()),
-                ],
-              )),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TVNavigationDrawer(
+            onSelected: (_) => fail('Unexpected page change'),
+            currentIndex: 0,
+            labelBuilder: (label) => label.name,
+            navigationItems: const [
+              NavigationItem(
+                  icon: Icon(Icons.home_rounded),
+                  label: PageLabel.dashboard,
+                  view: SizedBox()),
+            ],
+          ),
+          const Expanded(
+              child: TVPageFocus(active: true, child: HeroConnect())),
         ])));
     await tester.pumpAndSettle();
     final headline = find.byWidgetPredicate((widget) =>
