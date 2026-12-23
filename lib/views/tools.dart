@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/profile_candidate.dart';
 import 'package:gektusclashx/common/yaml_dump.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
@@ -666,6 +667,13 @@ class _CoreStatusItemState extends State<_CoreStatusItem> {
     try {
       await globalState.appController.restartCore();
       if (mounted) setState(() => _state = _CoreState.running);
+    } on ProfileResourceException catch (error) {
+      // A rejected profile does not shut down the Android service.
+      await _checkCoreStatus();
+      if (mounted) {
+        globalState
+            .showNotifier(globalState.appController.profileErrorMessage(error));
+      }
     } catch (_) {
       if (mounted) setState(() => _state = _CoreState.stopped);
     }

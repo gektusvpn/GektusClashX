@@ -572,6 +572,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileParseErrorDesc": MessageLookupByLibrary.simpleMessage("配置文件解析错误"),
     "profileReceiveFailed": MessageLookupByLibrary.simpleMessage("无法添加配置"),
     "profileReceived": MessageLookupByLibrary.simpleMessage("配置已添加"),
+    "profileResourcesUnavailable": MessageLookupByLibrary.simpleMessage(
+      "无法加载此配置的规则或代理。请检查网络连接后重试。",
+    ),
     "profileUrlInvalidValidationDesc": MessageLookupByLibrary.simpleMessage(
       "请输入有效配置URL",
     ),

@@ -5519,6 +5519,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Could not load the rules or proxies for this profile. Check your connection and try again.`
+  String get profileResourcesUnavailable {
+    return Intl.message(
+      'Could not load the rules or proxies for this profile. Check your connection and try again.',
+      name: 'profileResourcesUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Could not add the profile`
   String get profileImportErrorTitle {
     return Intl.message(

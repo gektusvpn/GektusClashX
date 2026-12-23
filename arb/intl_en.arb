@@ -723,6 +723,7 @@
   "turnTorchOn": "Turn flashlight on",
   "turnTorchOff": "Turn flashlight off",
   "chooseQrImage": "Choose QR image",
+  "profileResourcesUnavailable": "Could not load the rules or proxies for this profile. Check your connection and try again.",
   "profileImportErrorTitle": "Could not add the profile",
   "profileImportLinkNotFound": "The subscription was not found. Check the link and try again.",
   "profileImportAccessDenied": "The server denied access to this subscription. Check that the link is still valid.",

@@ -667,6 +667,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロファイルを追加できませんでした",
     ),
     "profileReceived": MessageLookupByLibrary.simpleMessage("プロファイルを追加しました"),
+    "profileResourcesUnavailable": MessageLookupByLibrary.simpleMessage(
+      "このプロファイルのルールまたはプロキシを読み込めませんでした。接続を確認して、もう一度お試しください。",
+    ),
     "profileUrlInvalidValidationDesc": MessageLookupByLibrary.simpleMessage(
       "有効なプロファイルURLを入力してください",
     ),

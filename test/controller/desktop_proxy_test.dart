@@ -9,6 +9,7 @@ import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/clash/interface.dart';
 import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/common/profile_candidate.dart';
 import 'package:gektusclashx/controller.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
@@ -503,6 +504,34 @@ void main() {
     expect(core.events, ['setup:test:false', 'groups']);
     expect(ref.read(realTunEnableProvider), isFalse);
     expect(ref.read(getSelectedProxyNameProvider('Servers')), 'A');
+  });
+
+  testWidgets(
+      'failed resource preparation keeps the previous profile on restart',
+      (tester) async {
+    final core = _Core();
+    final (controller, ref) = await _mount(tester, core);
+    await tester.runAsync(() async {
+      await controller.applyProfile(silence: true);
+      await controller.addProfile(
+          const Profile(id: 'second', autoUpdateDuration: Duration(hours: 1)));
+      ref.read(currentProfileIdProvider.notifier).value = 'second';
+      core.setupError =
+          'profile resource preparation: provider "ads-all" has no usable resource';
+      await expectLater(
+          controller.applyProfile(silence: true),
+          throwsA(isA<ProfileResourceException>().having(
+              controller.profileErrorMessage,
+              'user message',
+              appLocalizations.profileResourcesUnavailable)));
+      expect(ref.read(currentProfileIdProvider), 'test');
+      expect(ref.read(profilesProvider).map((p) => p.id), contains('second'));
+      core.setupError = '';
+      await controller.restartCore();
+    });
+    expect(tester.takeException(), isNull);
+    expect(core.events.where((event) => event.startsWith('setup:')),
+        ['setup:test:true', 'setup:second:true', 'setup:test:true']);
   });
 
   testWidgets('failed setup after restart propagates and allows retry',

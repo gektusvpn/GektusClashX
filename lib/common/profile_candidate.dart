@@ -4,6 +4,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+/// A definite rejection before the core has published the candidate.
+/// Keep provider names and raw configuration details out of user messages.
+class ProfileResourceException implements Exception {
+  const ProfileResourceException();
+
+  static const prefix = 'profile resource preparation:';
+}
+
 /// The destination is only replaced after the complete candidate was flushed.
 Future<void> replaceProfileBytes(File destination, Uint8List bytes) =>
     _replaceProfileFile(destination, (file) async {

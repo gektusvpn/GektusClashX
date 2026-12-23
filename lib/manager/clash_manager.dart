@@ -1,6 +1,6 @@
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/common/file_logger.dart';
+import 'package:gektusclashx/common/profile_candidate.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/app.dart';
@@ -87,7 +87,10 @@ class _ClashContainerState extends ConsumerState<ClashManager>
     // Write core logs to file
     fileLogger.log("[${log.logLevel.name.toUpperCase()}] ${log.payload}");
 
-    if (log.logLevel == LogLevel.error) {
+    // Setup returns this error to the caller, which shows a localized message.
+    if (log.logLevel == LogLevel.error &&
+        !log.payload.startsWith('[Setup] configuration rejected: '
+            '${ProfileResourceException.prefix}')) {
       globalState.showNotifier(log.payload);
     }
     super.onLog(log);

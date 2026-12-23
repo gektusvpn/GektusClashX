@@ -900,6 +900,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Could not add the profile",
     ),
     "profileReceived": MessageLookupByLibrary.simpleMessage("Profile added"),
+    "profileResourcesUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Could not load the rules or proxies for this profile. Check your connection and try again.",
+    ),
     "profileUrlInvalidValidationDesc": MessageLookupByLibrary.simpleMessage(
       "Please input a valid profile URL",
     ),

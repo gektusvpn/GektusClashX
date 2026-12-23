@@ -557,6 +557,7 @@ class AppController {
   String profileErrorMessage(Object err) {
     final strings = appLocalizations;
     return switch (err) {
+      ProfileResourceException() => strings.profileResourcesUnavailable,
       DioException(response: final response?) => switch (response.statusCode) {
           404 || 410 => strings.profileImportLinkNotFound,
           401 || 403 => strings.profileImportAccessDenied,
@@ -953,6 +954,8 @@ class AppController {
       unawaited(_showCoreCompatibilityNotice(error, background: true));
     } on _ProfileCompatibilityCheckSuperseded {
       return;
+    } on ProfileResourceException catch (error) {
+      globalState.showNotifier(profileErrorMessage(error));
     } catch (error) {
       unawaited(
           globalState.showMessage(message: TextSpan(text: error.toString())));
@@ -1006,6 +1009,23 @@ class AppController {
         _ref.read(currentProfileProvider)?.lastUpdateDate ==
             selected?.lastUpdateDate &&
         _ref.read(currentProfileProvider)?.url == selected?.url;
+
+    void checkResourceFailure(String message) {
+      if (!message.startsWith(ProfileResourceException.prefix)) {
+        return;
+      }
+      if (!stillSelected()) throw const _ProfileCompatibilityCheckSuperseded();
+      // Preparation failed before publication. Keep the UI and the next
+      // restart on the last working profile, without deleting the new one.
+      final previous = _groupsProfileId;
+      if (previous != null &&
+          previous != selected?.id &&
+          _ref.read(profilesProvider).getProfile(previous) != null) {
+        _ref.read(currentProfileIdProvider.notifier).value = previous;
+      }
+      throw const ProfileResourceException();
+    }
+
     final effectiveProfile = candidate ?? selected;
     final submitted = staged?['operation'] as String?;
     final savedSetup = submitted == null
@@ -1181,6 +1201,7 @@ class AppController {
             await _restoreSubscription(
                 pending, await _readProfileCandidate(pending));
             await pending.clear();
+            checkResourceFailure(message);
             final compatibility = parseCoreCompatibilityError(message);
             if (compatibility != null) throw compatibility;
             throw SubscriptionStateError(SubscriptionIssue.coreRejected);
@@ -1263,6 +1284,7 @@ class AppController {
       final message =
           await clashCore.setupConfig(params, snapshotKey: snapshotKey);
       if (message.isNotEmpty) {
+        checkResourceFailure(message);
         final compatibility = parseCoreCompatibilityError(message);
         if (compatibility != null) throw compatibility;
         throw StateError(message);
@@ -1351,6 +1373,9 @@ class AppController {
       unawaited(_showCoreCompatibilityNotice(error, background: silence));
     } on _ProfileCompatibilityCheckSuperseded {
       return;
+    } on ProfileResourceException catch (error) {
+      if (silence) rethrow;
+      globalState.showNotifier(profileErrorMessage(error));
     } catch (error) {
       if (silence) rethrow;
       unawaited(
