@@ -162,8 +162,8 @@ func TestFirstProfileImportUsesCandidateProxy(t *testing.T) {
 	newRule := provider("./new.text", "text", "fetch", "/rules.text")
 	config["rule-providers"].(map[string]any)["text"] = newRule
 	config["proxies"].([]map[string]any)[0]["port"] = 1
-	if result := handleSetupConfig(apply(prefix + "-hot")); !strings.Contains(result, "requires a proxy unavailable") {
-		t.Fatalf("hot setup did not reject the unprepared route: %q", result)
+	if result := handleSetupConfig(apply(prefix + "-hot")); result == "" {
+		t.Fatal("hot setup did not reject the unreachable candidate proxy")
 	}
 	if currentConfig != current || appliedOperation != prefix+"-retry" || named.Load() != 10 {
 		t.Fatal("rejected hot setup accessed the previous proxy or published the candidate")
@@ -183,6 +183,54 @@ func TestFirstProfileImportUsesCandidateProxy(t *testing.T) {
 	}
 	if direct.Load() != 0 || named.Load() != 14 || lte.Load() != 3 {
 		t.Fatalf("re-import used the wrong route: %d, %d, %d", direct.Load(), named.Load(), lte.Load())
+	}
+
+	// A second profile has its own empty caches. Neither a same-named proxy
+	// from the first profile nor a direct HTTP request may supply its rules.
+	first := currentConfig
+	second := func() []byte {
+		data, err := json.Marshal(map[string]any{"profile-id": "second", "config": config})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	config["rule-providers"] = map[string]any{
+		"ads-all": provider("./ads-all.mrs", "mrs", "nested", "/rules.mrs"),
+	}
+	config["rule"] = []string{"RULE-SET,ads-all,REJECT", "MATCH,feed-group"}
+	config["proxies"].([]map[string]any)[0]["port"] = 1
+	if result := handleSetupConfig(second()); result == "" || currentConfig != first || named.Load() != 14 || direct.Load() != 0 {
+		t.Fatalf("second profile used a different route or replaced the first: %q", result)
+	}
+	config["proxies"].([]map[string]any)[0]["port"] = port
+	if result := handleSetupConfig(second()); result != "" {
+		t.Fatalf("second profile could not bootstrap ads-all: %s", result)
+	}
+	if currentPickProfile.id != "second" || named.Load() != 15 || direct.Load() != 0 {
+		t.Fatal("second profile did not activate through its configured proxy")
+	}
+	if result := handleSetupConfig(second()); result != "" || named.Load() != 15 {
+		t.Fatalf("reapplying the profile did not reuse the prepared cache: %q", result)
+	}
+
+	// The subscription can also select a fallback group populated by a
+	// proxy provider. Its private members must be available before rule I/O.
+	feed := fmt.Sprintf("proxies: [{name: node, type: http, server: %s, port: %d}]\n", proxyURL.Hostname(), port)
+	if err := os.WriteFile(filepath.Join(C.Path.HomeDir(), "nodes.yaml"), []byte(feed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config["proxy-providers"] = map[string]any{"nodes": map[string]any{"type": "file", "path": "./nodes.yaml"}}
+	config["proxy-groups"] = []map[string]any{
+		{"name": "select", "type": "select", "proxies": []string{"auto"}},
+		{"name": "auto", "type": "fallback", "use": []string{"nodes"}, "url": origin.URL, "interval": 0},
+	}
+	config["rule-providers"] = map[string]any{
+		"ads-all": provider("./feed.mrs", "mrs", "select", "/rules.mrs"),
+	}
+	config["rule"] = []string{"RULE-SET,ads-all,REJECT", "MATCH,select"}
+	if result := handleSetupConfig(second()); result != "" || named.Load() != 16 || direct.Load() != 0 {
+		t.Fatalf("rule download through a prepared provider failed: %q", result)
 	}
 }
 

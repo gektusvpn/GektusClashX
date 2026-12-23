@@ -57,4 +57,4 @@ index b8bfb89..6c8e412 100644
 +	return rp.behavior.String() + "/" + rp.format.String()
 +}
 +
- func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {
+ func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, route func(string) (C.Dialer, bool)) error {

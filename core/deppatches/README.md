@@ -157,11 +157,14 @@ refreshes of an already initialized provider preserve its last good rules.
 On a running core, the host prepares referenced routing and supported DNS
 rule-providers and providers referenced by proxy groups. Each prepared
 resource belongs to the private candidate. The normal provider parser checks
-cache, bundle and download data. Preparation uses the live tunnel and the
-vehicle's HTTP and authentication settings, without its metadata callbacks.
-A missing named proxy that would need the candidate's routing graph prevents
-a network prefetch. A usable cache or explicit provider fallback can satisfy
-that dependency. Conflicting HTTP sources sharing a cache path are rejected.
+cache, bundle and download data. Unnamed requests and explicit DIRECT use
+the live tunnel. Named requests use the candidate's private proxies and
+groups, including prepared proxy-provider members, before publishing any
+rules. HTTP and authentication settings are retained without triggering
+metadata callbacks. Missing names, implicit COMPATIBLE fallback and
+dialer-proxy hops requiring live name resolution cannot bootstrap a download.
+A usable cache or explicit provider fallback can satisfy that dependency.
+Conflicting HTTP sources sharing a cache path are rejected.
 Prepared contents are passed to provider initialization once. The existing
 provider update loop takes over afterwards.
 

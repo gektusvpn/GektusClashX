@@ -6,12 +6,21 @@ index 14b5a8e..8eb1738 100644
  import (
 +	"context"
  	"encoding/json"
-@@ -169,2 +170,8 @@ func (pp *proxySetProvider) Update() error {
+@@ -169,2 +170,17 @@ func (pp *proxySetProvider) Update() error {
  
-+func (pp *proxySetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {
++func (pp *proxySetProvider) PrepareProfileResource(ctx context.Context, route func(string) (C.Dialer, bool)) error {
 +	return pp.Fetcher.Prepare(ctx, func(proxies []C.Proxy) bool {
-+		return len(proxies) != 0
-+	}, pp.Count() != 0, allowNetwork)
++		if len(proxies) == 0 {
++			return false
++		}
++		// This private provider can already serve groups needed by rule
++		// downloads. Do not start checks or signal updates before activation.
++		pp.mutex.Lock()
++		pp.proxies = proxies
++		pp.version++
++		pp.mutex.Unlock()
++		return true
++	}, pp.Count() != 0, route)
 +}
 +
  func (pp *proxySetProvider) Initial() error {
@@ -51,11 +60,15 @@ index ef93979..2bb1396 100644
  	"errors"
 +	"fmt"
  	"io/fs"
-@@ -41,2 +42,3 @@ type Fetcher[V any] struct {
+@@ -13,2 +14,3 @@ import (
+ 	"github.com/metacubex/mihomo/component/slowdown"
++	C "github.com/metacubex/mihomo/constant"
+ 	P "github.com/metacubex/mihomo/constant/provider"
+@@ -41,2 +43,3 @@ type Fetcher[V any] struct {
  	backoff      slowdown.Backoff
 +	prepared     *preparedResource[V]
  }
-@@ -78,3 +80,91 @@ func (f *Fetcher[V]) loadInitial(buf []byte, readErr error, write bool, modTime
+@@ -78,3 +81,91 @@ func (f *Fetcher[V]) loadInitial(buf []byte, readErr error, write bool, modTime
  
 +type preparedResource[V any] struct {
 +	value    V
@@ -67,7 +80,7 @@ index ef93979..2bb1396 100644
 +
 +// Prepare validates a private provider instance. It does not run callbacks,
 +// start health checks, replace cache files or publish scheduling state.
-+func (f *Fetcher[V]) Prepare(ctx context.Context, usable func(V) bool, hasFallback bool, allowNetwork func(string) bool) error {
++func (f *Fetcher[V]) Prepare(ctx context.Context, usable func(V) bool, hasFallback bool, route func(string) (C.Dialer, bool)) error {
 +	limit := f.inputLimit
 +	if limit == 0 {
 +		limit = 64 << 20
@@ -99,12 +112,12 @@ index ef93979..2bb1396 100644
 +		}
 +	}
 +	if vehicle, ok := f.vehicle.(*HTTPVehicle); ok {
-+		if allowNetwork(vehicle.Proxy()) {
-+			if buf, _, err := vehicle.read(ctx, utils.HashType{}, true); err == nil && parse(buf, time.Now(), true) {
++		if dialer, allowed := route(vehicle.Proxy()); allowed {
++			if buf, _, err := vehicle.read(ctx, utils.HashType{}, true, dialer); err == nil && parse(buf, time.Now(), true) {
 +				return ctx.Err()
 +			}
 +		} else if !hasFallback {
-+			return fmt.Errorf("provider %q requires a proxy unavailable in the running profile", f.Name())
++			return fmt.Errorf("provider %q requires an unavailable proxy", f.Name())
 +		}
 +	}
 +	if hasFallback {
@@ -147,7 +160,7 @@ index ef93979..2bb1396 100644
 +	}
 +	f.loadBufMutex.Unlock()
  	if f.inputLimit > 0 {
-@@ -149,8 +239,10 @@ func (f *Fetcher[V]) Update() (V, bool, error) {
+@@ -149,8 +240,10 @@ func (f *Fetcher[V]) Update() (V, bool, error) {
  func (f *Fetcher[V]) update() (V, bool, error) {
 -	if f.inputLimit > 0 {
 -		if err := f.ctx.Err(); err != nil {
@@ -162,7 +175,7 @@ index ef93979..2bb1396 100644
 +		return lo.Empty[V](), false, errors.New("provider is being initialized")
 +	}
  	oldHash := f.hash
-@@ -179,7 +271,8 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+@@ -179,7 +272,8 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
  	defer f.loadBufMutex.Unlock()
 +	if f.prepared != nil {
 +		return lo.Empty[V](), false, errors.New("provider is being initialized")
@@ -175,7 +188,7 @@ index ef93979..2bb1396 100644
 +	if err := f.ctx.Err(); err != nil {
 +		return lo.Empty[V](), false, err
  	}
-@@ -204,6 +297,4 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
+@@ -204,6 +298,4 @@ func (f *Fetcher[V]) loadBuf(buf []byte, hash utils.HashType, updateFile bool) (
  	}
 -	if f.inputLimit > 0 {
 -		if err := f.ctx.Err(); err != nil {
@@ -184,7 +197,7 @@ index ef93979..2bb1396 100644
 +	if err := f.ctx.Err(); err != nil {
 +		return lo.Empty[V](), false, err
  	}
-@@ -233,7 +324,5 @@ func (f *Fetcher[V]) Close() error {
+@@ -233,7 +325,5 @@ func (f *Fetcher[V]) Close() error {
  	f.ctxCancel()
 -	if f.inputLimit > 0 {
 -		// Let an in-progress disk commit finish before a successor can use the path.
@@ -199,26 +212,30 @@ diff --git a/component/resource/vehicle.go b/component/resource/vehicle.go
 index b9c3ad8..dfa4ab7 100644
 --- a/component/resource/vehicle.go
 +++ b/component/resource/vehicle.go
-@@ -179,3 +179,7 @@ func (h *HTTPVehicle) SetInRead(fn func(response *http.Response)) {
+@@ -16,2 +16,3 @@ import (
+ 	"github.com/metacubex/mihomo/component/profile/cachefile"
++	C "github.com/metacubex/mihomo/constant"
+ 	P "github.com/metacubex/mihomo/constant/provider"
+@@ -179,3 +180,7 @@ func (h *HTTPVehicle) SetInRead(fn func(response *http.Response)) {
  
 -func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []byte, hash utils.HashType, err error) {
 +func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) ([]byte, utils.HashType, error) {
-+	return h.read(ctx, oldHash, false)
++	return h.read(ctx, oldHash, false, nil)
 +}
 +
-+func (h *HTTPVehicle) read(ctx context.Context, oldHash utils.HashType, preparing bool) (buf []byte, hash utils.HashType, err error) {
++func (h *HTTPVehicle) read(ctx context.Context, oldHash utils.HashType, preparing bool, dialer C.Dialer) (buf []byte, hash utils.HashType, err error) {
  	ctx, cancel := context.WithTimeout(ctx, h.timeout)
-@@ -196,3 +200,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+@@ -196,3 +201,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
  	}
 -	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy))
-+	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy), mihomoHttp.WithRequiredTunnel(preparing))
++	resp, err := mihomoHttp.HttpRequest(ctx, h.url, http.MethodGet, header, nil, mihomoHttp.WithSpecialProxy(h.proxy), mihomoHttp.WithRequiredTunnel(preparing), mihomoHttp.WithDialer(dialer))
  	if err != nil {
-@@ -205,3 +209,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+@@ -205,3 +210,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
  
 -	if h.inRead != nil {
 +	if h.inRead != nil && !preparing {
  		h.inRead(resp)
-@@ -221,9 +225,16 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+@@ -221,9 +226,16 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
  	var reader io.Reader = resp.Body
 -	if h.strictLimit > 0 && resp.ContentLength > h.strictLimit {
 +	limit := h.strictLimit
@@ -238,7 +255,7 @@ index b9c3ad8..dfa4ab7 100644
 -	buf, err = readBounded(reader, h.strictLimit)
 +	buf, err = readBounded(reader, limit)
  	if err != nil {
-@@ -232,3 +243,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
+@@ -232,3 +244,3 @@ func (h *HTTPVehicle) Read(ctx context.Context, oldHash utils.HashType) (buf []b
  	hash = utils.MakeHash(buf)
 -	if ETag() {
 +	if ETag() && !preparing {
@@ -340,10 +357,10 @@ index 3da5e4d..b8bfb89 100644
  	"encoding/json"
 @@ -98,2 +99,8 @@ type RuleSetProvider struct {
  
-+func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, allowNetwork func(string) bool) error {
++func (rp *ruleSetProvider) PrepareProfileResource(ctx context.Context, route func(string) (C.Dialer, bool)) error {
 +	return rp.Fetcher.Prepare(ctx, func(strategy ruleStrategy) bool {
 +		return strategy.Count() != 0
-+	}, rp.Count() != 0, allowNetwork)
++	}, rp.Count() != 0, route)
 +}
 +
  func (rp *ruleSetProvider) Initial() error {

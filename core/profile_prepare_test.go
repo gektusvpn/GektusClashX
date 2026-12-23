@@ -338,9 +338,9 @@ func TestPreparedBundleStaysUsableAfterSourceIsRemoved(t *testing.T) {
 	)
 	candidate := p.(profileResource)
 	t.Cleanup(func() { _ = p.(interface{ Close() error }).Close() })
-	if err := candidate.PrepareProfileResource(context.Background(), func(string) bool {
+	if err := candidate.PrepareProfileResource(context.Background(), func(string) (C.Dialer, bool) {
 		t.Error("bundle unexpectedly required a network request")
-		return false
+		return nil, false
 	}); err != nil {
 		t.Fatal(err)
 	}

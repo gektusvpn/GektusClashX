@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/component/geodata"
+	"github.com/metacubex/mihomo/component/proxydialer"
 	"github.com/metacubex/mihomo/config"
+	C "github.com/metacubex/mihomo/constant"
 	P "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
 )
@@ -19,7 +21,7 @@ import (
 type profileResource interface {
 	Name() string
 	Vehicle() P.Vehicle
-	PrepareProfileResource(context.Context, func(string) bool) error
+	PrepareProfileResource(context.Context, func(string) (C.Dialer, bool)) error
 	SavePreparedProfileResource() error
 }
 
@@ -116,6 +118,8 @@ func requiredProfileResources(params *SetupParams, candidate *config.Config) []p
 	for key := range resourceByName {
 		keys = append(keys, key)
 	}
+	// Prepare proxy/* before rule/* so provider-backed groups already have
+	// candidate members when fetching their rule sets.
 	slices.Sort(keys)
 	result := make([]profileResource, 0, len(keys))
 	for _, key := range keys {
@@ -196,19 +200,47 @@ func missingHTTPCaches(candidate *config.Config) []string {
 	return result
 }
 
+// A named download must never resolve against a same-named live proxy.
+// Resolve the candidate group for each destination (including redirects),
+// without touching health checks or installing it into the running tunnel.
+type preparationProxy struct{ C.Proxy }
+
+func (p preparationProxy) DialContext(ctx context.Context, metadata *C.Metadata) (C.Conn, error) {
+	proxy := p.Proxy
+	for depth := 0; depth < 64; depth++ {
+		// COMPATIBLE is the implicit direct fallback of an empty group.
+		// A dialer-proxy would look up its next hop in the live tunnel.
+		if proxy.Type() == C.Compatible || proxy.ProxyInfo().DialerProxy != "" {
+			return nil, errors.New("provider route is not ready")
+		}
+		next := proxy.Unwrap(metadata, false)
+		if next == nil {
+			return proxy.DialContext(ctx, metadata)
+		}
+		proxy = next
+	}
+	return nil, errors.New("provider route is too deep")
+}
+
 func prepareProfileResources(ctx context.Context, resources []profileResource, active, candidate *config.Config) error {
 	if err := checkProfileCacheSources(active, candidate); err != nil {
 		return err
+	}
+	route := func(name string) (C.Dialer, bool) {
+		if name == "" || name == "DIRECT" {
+			return nil, name == "" || tunnel.Proxies()["DIRECT"] != nil
+		}
+		proxy := candidate.Proxies[name]
+		if proxy == nil {
+			return nil, false
+		}
+		return proxydialer.New(preparationProxy{proxy}, false), true
 	}
 	for _, resource := range resources {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := resource.PrepareProfileResource(ctx, func(proxy string) bool {
-			// The candidate's proxy graph is not installed yet. Only the live
-			// default routing and the explicit built-in DIRECT are unambiguous.
-			return proxy == "" || (proxy == "DIRECT" && tunnel.Proxies()["DIRECT"] != nil)
-		}); err != nil {
+		if err := resource.PrepareProfileResource(ctx, route); err != nil {
 			return err
 		}
 	}
