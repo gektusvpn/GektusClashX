@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/enum/enum.dart';
@@ -20,6 +21,54 @@ void main() {
     for (final type in ProxyCardType.values) {
       expect(ProxiesStyle.fromJson({'cardType': type.name}).cardType, type);
     }
+  });
+
+  testWidgets('a fresh profile can customize locations without a view header',
+      (tester) async {
+    initializeNewsTestState();
+    await AppLocalizations.load(const Locale('ru'));
+    final font = FontLoader('GoogleSansFlex')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex-Regular.ttf'));
+    await tester.runAsync(font.load);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    const profile = Profile(
+        id: 'a',
+        autoUpdateDuration: Duration(days: 1),
+        providerHeaders: {'gektusclashx-custom': 'update'});
+    globalState.config = const Config(
+        themeProps: ThemeProps(), currentProfileId: 'a', profiles: [profile]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [isAndroidTVProvider.overrideWith((ref) async => false)],
+      child: MaterialApp(
+          theme: ThemeData(fontFamily: 'GoogleSansFlex'),
+          home: const Scaffold(body: ProxiesSetting())),
+    ));
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ProxiesSetting)));
+    final strings = AppLocalizations.current;
+    final toggle =
+        find.widgetWithText(SwitchListTile, strings.customLocationsView);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(container.read(locationsStyleProvider).cardType, ProxyCardType.min);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final loose = find.text(strings.loose);
+    await tester.ensureVisible(loose);
+    await tester.tap(loose);
+    await tester.pumpAndSettle();
+    expect(container.read(locationsStyleProvider).layout, ProxiesLayout.loose);
+    expect(container.read(proxiesStyleSettingProvider).layout,
+        ProxiesLayout.standard);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+        container.read(locationsStyleProvider).layout, ProxiesLayout.standard);
+    expect(tester.takeException(), isNull);
   });
 
   test('saved personal layouts from previous versions stay enabled', () {

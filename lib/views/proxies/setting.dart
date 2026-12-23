@@ -17,7 +17,6 @@ class ProxiesSetting extends ConsumerWidget {
     final profile = ref.watch(currentProfileProvider);
     final style = ref.watch(locationsStyleProvider);
     final custom = profile?.activeLocationsView != null;
-    final hasPersonal = profile?.proxiesViewOverride != null;
     final managed = profile?.managedLocationsView != null;
     final readOnly = managed && !custom;
     final strings = appLocalizations;
@@ -76,7 +75,7 @@ class ProxiesSetting extends ConsumerWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (managed || hasPersonal) ...[
+        if (profile != null)
           ProfilePreferenceSwitch(
             title: strings.customLocationsView,
             description: custom
@@ -90,8 +89,8 @@ class ProxiesSetting extends ConsumerWidget {
                   proxiesViewOverride: p.proxiesViewOverride ??
                       style.copyWith(iconMap: const {}),
                 )),
-          ),
-        ] else
+          )
+        else
           Text(strings.proxySharedLayout,
               style: context.textTheme.bodyMedium
                   ?.copyWith(color: context.colorScheme.onSurfaceVariant)),
