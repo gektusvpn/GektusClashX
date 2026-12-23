@@ -339,6 +339,8 @@ class CommonNavigationBar extends ConsumerWidget {
     if (ref.watch(isAndroidTVProvider).valueOrNull ?? false) {
       return TVNavigationDrawer(
         onSelected: (label) => globalState.appController.toPage(label),
+        connection: const RailConnectionAction(
+            railExpandProgress: 1, railLabelProgress: 1),
         navigationItems: navigationItems,
         currentIndex: currentIndex,
         labelBuilder: (label) => _navigationLabel(label, localizations),
@@ -1062,7 +1064,8 @@ class HomeBackScope extends ConsumerWidget {
           ref.watch(versionProvider) >= 33 &&
           !ref.watch(backBlockProvider) &&
           (ref.watch(runTimeProvider.select((time) => time != null)) ||
-              ref.watch(effectiveAppSettingProvider.select((s) => s.minimizeOnExit)));
+              ref.watch(
+                  effectiveAppSettingProvider.select((s) => s.minimizeOnExit)));
       return CommonPopScope(
         canPop: systemBack,
         onPop: () async {

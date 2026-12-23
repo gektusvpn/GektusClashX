@@ -198,9 +198,6 @@ class HeroConnect extends ConsumerWidget {
           slantedName: slantedName,
           isAndroidTV: true,
         ),
-        connection: ref.watch(_showConnectButtonProvider)
-            ? _ConnectButton(isReady: state.isInit)
-            : null,
         subscription: hasSub
             ? _SubscriptionCard(
                 sub: sub,
@@ -1464,6 +1461,29 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
       alignment: AlignmentDirectional.centerStart,
       child: Text(label, style: labelStyle, maxLines: 1),
     );
+    if (isAndroidTV && progress != null) {
+      return TVFocusEffect(
+        enabled: true,
+        borderRadius: BorderRadius.circular(28),
+        child: FilledButton(
+          focusNode: _focusNode,
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            backgroundColor: bg,
+            foregroundColor: fg,
+            shape: const StadiumBorder(),
+          ),
+          // Keep D-pad focus while the request runs. _toggle ignores repeats.
+          onPressed: widget.isReady ? () => unawaited(_toggle()) : null,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(isStart ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                size: 24),
+            const SizedBox(width: 8),
+            Flexible(child: actionLabel),
+          ]),
+        ),
+      );
+    }
     if (progress != null) {
       return FloatingActionButton(
         heroTag: null,

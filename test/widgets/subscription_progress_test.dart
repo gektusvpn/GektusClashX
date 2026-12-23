@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/controller.dart';
+import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
@@ -11,6 +13,7 @@ import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/progress_theme.dart';
 import 'package:gektusclashx/widgets/subscription_info_view.dart';
+import 'package:gektusclashx/widgets/tv_navigation_drawer.dart';
 
 import '../support/news_test_app.dart';
 
@@ -35,7 +38,22 @@ Widget _connectionDashboard(bool tv, List<bool> requests) => Consumer(
         globalState.appController =
             _RecordingConnectionController(context, ref, requests);
         return tv
-            ? const HeroConnect()
+            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TVNavigationDrawer(
+                  currentIndex: 0,
+                  navigationItems: const [
+                    NavigationItem(
+                        label: PageLabel.dashboard,
+                        icon: Icon(Icons.home),
+                        view: HeroConnect()),
+                  ],
+                  labelBuilder: (label) => label.name,
+                  onSelected: (_) => fail('Unexpected page change'),
+                  connection: const RailConnectionAction(
+                      railExpandProgress: 1, railLabelProgress: 1),
+                ),
+                const Expanded(child: HeroConnect()),
+              ])
             : const Column(
                 children: [
                   Expanded(child: HeroConnect()),
@@ -446,11 +464,21 @@ void main() {
       expect(find.text('Трафик закончился'), findsOneWidget);
       expect(requests, isEmpty);
 
-      await tester.ensureVisible(find.text('Отключить'));
-      await tester.tap(find.text('Отключить'));
+      if (tv) {
+        expect(FocusManager.instance.primaryFocus?.debugLabel,
+            'VPN connection action');
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      } else {
+        await tester.ensureVisible(find.text('Отключить'));
+        await tester.tap(find.text('Отключить'));
+      }
       await tester.pumpAndSettle();
       expect(requests, [false]);
       expect(find.text('Включить'), findsNothing);
+      if (tv) {
+        expect(FocusManager.instance.primaryFocus?.debugLabel,
+            'TV drawer: dashboard');
+      }
 
       container.read(subscription.notifier).state = active.copyWith(total: 150);
       await tester.pumpAndSettle();
