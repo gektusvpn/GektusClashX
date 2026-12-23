@@ -110,8 +110,14 @@ void main() {
         'gektusclashx-channel-url': 'https://example.com/channel',
       }));
       await tester.pumpAndSettle();
-      final inset = tv ? 20.0 : 16.0;
-      for (final title in ['Подписка', 'Ссылки']) {
+      const inset = 16.0;
+      if (tv) {
+        expect(find.text('Ссылки'), findsNothing);
+        expect(find.text('Канал'), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Канал')).dy,
+            greaterThan(tester.getBottomLeft(find.text('Обновить')).dy));
+      }
+      for (final title in ['Подписка', if (!tv) 'Ссылки']) {
         final container = find
             .ancestor(
                 of: find.text(title),
@@ -140,7 +146,7 @@ void main() {
             tester.widget<Container>(container).padding,
             isSheet
                 ? const EdgeInsets.fromLTRB(16, 28, 16, 80)
-                : EdgeInsets.all(inset));
+                : const EdgeInsets.all(inset));
         if (isSheet) {
           final scroll = find.byKey(const PageStorageKey('dashboard-scroll'));
           final sheetRect = tester.getRect(container);
@@ -154,16 +160,22 @@ void main() {
           expect(sheetRect.top - tester.getRect(feedButton).bottom, 20);
         }
       }
-      final linksTitle = find.text('Ссылки');
-      final titleStyle = tester.widget<Text>(linksTitle).style!;
-      expect(titleStyle.fontSize,
-          Theme.of(tester.element(linksTitle)).textTheme.titleLarge!.fontSize);
-      expect(titleStyle.fontWeight, FontWeight.w400);
-      final linkRow = find
-          .ancestor(of: find.text('Канал'), matching: find.byType(Material))
-          .first;
-      expect(tester.getRect(linkRow).top - tester.getRect(linksTitle).bottom,
-          tv ? 12 : 20);
+      if (!tv) {
+        final linksTitle = find.text('Ссылки');
+        final titleStyle = tester.widget<Text>(linksTitle).style!;
+        expect(
+            titleStyle.fontSize,
+            Theme.of(tester.element(linksTitle))
+                .textTheme
+                .titleLarge!
+                .fontSize);
+        expect(titleStyle.fontWeight, FontWeight.w400);
+        final linkRow = find
+            .ancestor(of: find.text('Канал'), matching: find.byType(Material))
+            .first;
+        expect(tester.getRect(linkRow).top - tester.getRect(linksTitle).bottom,
+            20);
+      }
       expect(
           tester
               .widget<Padding>(find
@@ -171,7 +183,9 @@ void main() {
                       of: find.text('Канал'), matching: find.byType(Padding))
                   .first)
               .padding,
-          const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10));
+          tv
+              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+              : const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10));
       final newsTitle = find.byWidgetPredicate((widget) =>
           widget is EmojiText &&
           widget.text == 'Обновление сервиса: больше удобства каждый день');
@@ -180,7 +194,7 @@ void main() {
       expect(
           titlePadding.any((padding) =>
               padding.padding ==
-              EdgeInsets.symmetric(horizontal: inset, vertical: 12)),
+              EdgeInsets.symmetric(horizontal: tv ? 20 : inset, vertical: 12)),
           isTrue);
       expect(tester.takeException(), isNull);
     });

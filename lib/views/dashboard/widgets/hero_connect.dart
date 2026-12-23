@@ -218,13 +218,12 @@ class HeroConnect extends ConsumerWidget {
                   drawerAtLeft: drawerAtLeft,
                 )
             : null,
-        linksBuilder: serviceLinks.isEmpty
+        links: serviceLinks.isEmpty
             ? null
-            : ({required drawerAtLeft}) => _ServiceLinksCard(
-                  links: serviceLinks,
-                  isAndroidTV: true,
-                  drawerAtLeft: drawerAtLeft,
-                ),
+            : _ServiceLinksCard(
+                links: serviceLinks,
+                isAndroidTV: true,
+              ),
         announcement: announcement,
         update: ValueListenableBuilder<AppUpdateState?>(
           valueListenable: globalState.appController.appUpdateState,
@@ -556,7 +555,7 @@ class _ServiceIdentity extends StatelessWidget {
             ),
           );
           return Align(
-            alignment: isWide || !row
+            alignment: isAndroidTV || isWide || !row
                 ? Alignment.center
                 : AlignmentDirectional.centerStart,
             child: ConstrainedBox(
@@ -904,7 +903,9 @@ class _SubscriptionCard extends ConsumerWidget {
       size: _smallButtonIconSize,
     );
     final updateLabel = appLocalizations.update;
-    final amountStyle = textTheme.displayMedium!.copyWith(
+    final amountStyle =
+        (isAndroidTV ? textTheme.displaySmall : textTheme.displayMedium)!
+            .copyWith(
       color: usageColor,
       fontWeight: FontWeight.w800,
       letterSpacing: -0.5,
@@ -923,7 +924,7 @@ class _SubscriptionCard extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: isAndroidTV
-          ? const EdgeInsets.all(20)
+          ? const EdgeInsets.all(16)
           : EdgeInsets.fromLTRB(16, 16, 16, 16 - tapInset),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
@@ -1008,7 +1009,7 @@ class _SubscriptionCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: isAndroidTV ? 6 : 12),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
@@ -1085,7 +1086,9 @@ class _SubscriptionCard extends ConsumerWidget {
               ),
             ],
           ],
-          SizedBox(height: (refillText == null ? 20 : 16) - tapInset),
+          SizedBox(
+              height: (isAndroidTV ? 16 : (refillText == null ? 20 : 16)) -
+                  tapInset),
           LayoutBuilder(
             builder: (context, constraints) {
               final scaler = MediaQuery.textScalerOf(context);
@@ -1254,8 +1257,10 @@ class _SubscriptionCard extends ConsumerWidget {
                 children: [
                   if (!isAndroidTV) ...[shareButton(), SizedBox(width: gap)],
                   Expanded(
-                      child:
-                          isAndroidTV ? TVDrawerEdge(child: update) : update),
+                      child: isAndroidTV
+                          ? TVPageEntry(
+                              active: true, child: TVDrawerEdge(child: update))
+                          : update),
                   if (!stacked && hasAction) ...[
                     SizedBox(width: gap),
                     Expanded(child: renewalButton()),
@@ -2062,35 +2067,41 @@ class _ServiceLinksCard extends StatelessWidget {
   const _ServiceLinksCard({
     required this.links,
     required this.isAndroidTV,
-    this.drawerAtLeft = false,
     this.bottomPadding,
     this.isWide = false,
   });
 
   final List<_ServiceLink> links;
   final bool isAndroidTV;
-  final bool drawerAtLeft;
   final double? bottomPadding;
   final bool isWide;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    if (isAndroidTV) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (index, link) in links.indexed) ...[
+          if (index > 0) const SizedBox(height: 3),
+          TVDrawerEdge(
+              child: _ServiceLinkButton(
+            link: link,
+            isFirst: index == 0,
+            isLast: index == links.length - 1,
+            isAndroidTV: true,
+          )),
+        ],
+      ]);
+    }
     return Container(
       width: double.infinity,
-      padding: isAndroidTV
-          ? const EdgeInsets.all(20)
-          : EdgeInsets.fromLTRB(16, 28, 16, bottomPadding ?? 16),
+      padding: EdgeInsets.fromLTRB(16, 28, 16, bottomPadding ?? 16),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: isAndroidTV
-            ? colorScheme.surfaceContainerHigh
-            : colorScheme.surfaceContainer,
-        borderRadius: isAndroidTV
-            ? BorderRadius.circular(20)
-            : isWide
-                ? BorderRadius.circular(28)
-                : const BorderRadius.vertical(top: Radius.circular(28)),
+        color: colorScheme.surfaceContainer,
+        borderRadius: isWide
+            ? BorderRadius.circular(28)
+            : const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2102,40 +2113,17 @@ class _ServiceLinksCard extends StatelessWidget {
               fontWeight: FontWeight.w400,
             ),
           ),
-          SizedBox(height: isAndroidTV ? 12 : 20),
-          if (isAndroidTV)
-            LayoutBuilder(builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 640 ? 2 : 1;
-              final width =
-                  (constraints.maxWidth - 12 * (columns - 1)) / columns;
-              return Wrap(spacing: 12, runSpacing: 2, children: [
-                for (var index = 0; index < links.length; index++)
-                  SizedBox(
-                      width: width,
-                      child: Builder(builder: (_) {
-                        final button = _ServiceLinkButton(
-                          link: links[index],
-                          isFirst: index < columns,
-                          isLast: index + columns >= links.length,
-                          isAndroidTV: true,
-                        );
-                        return drawerAtLeft && index % columns == 0
-                            ? TVDrawerEdge(child: button)
-                            : button;
-                      })),
-              ]);
-            })
-          else
-            for (var index = 0; index < links.length; index++) ...[
-              _ServiceLinkButton(
-                link: links[index],
-                isFirst: index == 0,
-                isLast: index == links.length - 1,
-                isAndroidTV: false,
-                isWide: isWide,
-              ),
-              if (index != links.length - 1) const SizedBox(height: 2),
-            ],
+          const SizedBox(height: 20),
+          for (var index = 0; index < links.length; index++) ...[
+            _ServiceLinkButton(
+              link: links[index],
+              isFirst: index == 0,
+              isLast: index == links.length - 1,
+              isAndroidTV: false,
+              isWide: isWide,
+            ),
+            if (index != links.length - 1) const SizedBox(height: 2),
+          ],
         ],
       ),
     );
@@ -2170,7 +2158,7 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
     const innerRadius = Radius.circular(4);
     final colorScheme = context.colorScheme;
     final background = widget.isAndroidTV
-        ? colorScheme.surfaceContainerHighest
+        ? colorScheme.surfaceContainerHigh
         : colorScheme.brightness == Brightness.dark
             ? colorScheme.surfaceContainerHigh
             : colorScheme.surfaceContainerLowest;
@@ -2182,6 +2170,7 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
     );
 
     return TVFocusEffect(
+      inset: true,
       enabled: widget.isAndroidTV,
       borderRadius: borderRadius,
       scrollAlignment: 0.55,
@@ -2205,14 +2194,17 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
               if (_isPressed != value) setState(() => _isPressed = value);
             },
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
+              constraints:
+                  BoxConstraints(minHeight: widget.isAndroidTV ? 54 : 60),
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
+                padding: widget.isAndroidTV
+                    ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+                    : const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: widget.isAndroidTV ? 34 : 40,
+                      height: widget.isAndroidTV ? 34 : 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: colorScheme.secondaryContainer,
@@ -2235,7 +2227,9 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
                     ),
                     const SizedBox(width: 12),
                     Icon(
-                      Icons.open_in_new_rounded,
+                      widget.isAndroidTV
+                          ? Icons.chevron_right_rounded
+                          : Icons.open_in_new_rounded,
                       size: 20,
                       color: colorScheme.onSurfaceVariant,
                     ),
