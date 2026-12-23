@@ -6,7 +6,7 @@ import 'package:gektusclashx/common/motion.dart';
 
 import 'tv_controls.dart';
 
-/// Adds the clear scale, outline, and glow used for D-pad focus on Android TV.
+/// A contrasting ring keeps D-pad focus distinct even on filled controls.
 ///
 /// The wrapper does not become a focus target itself. It observes focus on the
 /// interactive descendant, so buttons and InkWells keep their native actions
@@ -18,12 +18,16 @@ class TVFocusEffect extends StatefulWidget {
     required this.borderRadius,
     required this.child,
     this.scrollAlignment,
+    this.inset = false,
   });
 
   final bool enabled;
   final BorderRadiusGeometry borderRadius;
   final Widget child;
   final double? scrollAlignment;
+
+  /// Connected rows do not leave enough space for an outer focus ring.
+  final bool inset;
 
   @override
   State<TVFocusEffect> createState() => _TVFocusEffectState();
@@ -49,7 +53,11 @@ class _TVFocusEffectState extends State<TVFocusEffect> {
       canRequestFocus: false,
       onFocusChange: _handleFocusChange,
       child: AnimatedScale(
-        scale: _focused && !MediaQuery.disableAnimationsOf(context) ? 1.025 : 1,
+        scale: _focused &&
+                !widget.inset &&
+                !MediaQuery.disableAnimationsOf(context)
+            ? 1.025
+            : 1,
         duration: fastEffectsDuration(context),
         curve: Curves.easeOutCubic,
         child: AnimatedContainer(
@@ -57,22 +65,23 @@ class _TVFocusEffectState extends State<TVFocusEffect> {
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
-            boxShadow: _focused
+            boxShadow: _focused && !widget.inset
                 ? [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.12),
-                      blurRadius: 4,
-                      spreadRadius: 1,
-                    ),
+                    BoxShadow(color: colorScheme.onSurface, spreadRadius: 5),
+                    BoxShadow(color: colorScheme.surface, spreadRadius: 2),
                   ]
                 : const [],
           ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: widget.borderRadius,
-            border: _focused
-                ? Border.all(color: colorScheme.primary, width: 2)
-                : null,
-          ),
+          foregroundDecoration: widget.inset
+              ? BoxDecoration(
+                  borderRadius: widget.borderRadius,
+                  border: Border.all(
+                    color:
+                        _focused ? colorScheme.onSurface : Colors.transparent,
+                    width: 3,
+                  ),
+                )
+              : null,
           child: widget.child,
         ),
       ),

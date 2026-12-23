@@ -194,6 +194,7 @@ class _SettingsSection extends ConsumerWidget {
             ? Column(spacing: 4, children: [
                 for (final child in children)
                   TVFocusEffect(
+                    inset: true,
                     enabled: true,
                     scrollAlignment: 0.5,
                     borderRadius: tvRadius,
