@@ -57,6 +57,9 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     final loose = find.text(strings.loose);
+    for (final label in [strings.standard, strings.tight]) {
+      expect(tester.getCenter(find.text(label)).dy, tester.getCenter(loose).dy);
+    }
     await tester.ensureVisible(loose);
     await tester.tap(loose);
     await tester.pumpAndSettle();

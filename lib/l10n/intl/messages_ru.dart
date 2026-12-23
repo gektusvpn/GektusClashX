@@ -704,7 +704,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "loopbackDesc": MessageLookupByLibrary.simpleMessage(
       "Разблокировать Loopback для UWP-приложений",
     ),
-    "loose": MessageLookupByLibrary.simpleMessage("Свободный"),
+    "loose": MessageLookupByLibrary.simpleMessage("Редкая"),
     "manageProfiles": MessageLookupByLibrary.simpleMessage("Управление"),
     "managedByProvider": MessageLookupByLibrary.simpleMessage(
       "Заблокированные настройки задаёт VPN-провайдер",
@@ -1158,7 +1158,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "source": MessageLookupByLibrary.simpleMessage("Источник"),
     "sourceIp": MessageLookupByLibrary.simpleMessage("Исходный IP"),
     "stackMode": MessageLookupByLibrary.simpleMessage("Режим стека"),
-    "standard": MessageLookupByLibrary.simpleMessage("Стандартный"),
+    "standard": MessageLookupByLibrary.simpleMessage("Обычная"),
     "start": MessageLookupByLibrary.simpleMessage("Старт"),
     "startVpn": MessageLookupByLibrary.simpleMessage("Запуск VPN..."),
     "status": MessageLookupByLibrary.simpleMessage("Статус"),
@@ -1270,7 +1270,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "themeMode": MessageLookupByLibrary.simpleMessage("Режим темы"),
     "threeColumns": MessageLookupByLibrary.simpleMessage("Три столбца"),
-    "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
+    "tight": MessageLookupByLibrary.simpleMessage("Плотная"),
     "time": MessageLookupByLibrary.simpleMessage("Время"),
     "tip": MessageLookupByLibrary.simpleMessage("Подсказка"),
     "toggle": MessageLookupByLibrary.simpleMessage("Переключить"),
