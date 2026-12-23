@@ -206,7 +206,7 @@ class ProxiesStyle with _$ProxiesStyle {
     @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
     @Default(ProxiesIconStyle.icon)
     ProxiesIconStyle iconStyle,
-    @Default(ProxyCardType.expand) ProxyCardType cardType,
+    @Default(ProxyCardType.min) ProxyCardType cardType,
     // Restore the original multi-line format after details have been hidden.
     @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
     ProxyCardType? cardTypeWithDetails,

@@ -14,6 +14,14 @@ import 'package:gektusclashx/widgets/settings_group.dart';
 import '../support/news_test_app.dart';
 
 void main() {
+  test('new layouts use two lines without rewriting explicit card sizes', () {
+    expect(defaultProxiesStyle.cardType, ProxyCardType.min);
+    expect(ProxiesStyle.fromJson({}).cardType, ProxyCardType.min);
+    for (final type in ProxyCardType.values) {
+      expect(ProxiesStyle.fromJson({'cardType': type.name}).cardType, type);
+    }
+  });
+
   test('saved personal layouts from previous versions stay enabled', () {
     const profile = Profile(
         id: 'legacy',

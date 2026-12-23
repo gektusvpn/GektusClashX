@@ -1903,7 +1903,7 @@ class _$ProxiesStyleImpl implements _ProxiesStyle {
       this.layout = ProxiesLayout.standard,
       @JsonKey(unknownEnumValue: ProxiesIconStyle.icon)
       this.iconStyle = ProxiesIconStyle.icon,
-      this.cardType = ProxyCardType.expand,
+      this.cardType = ProxyCardType.min,
       @JsonKey(includeIfNull: false, unknownEnumValue: ProxyCardType.min)
       this.cardTypeWithDetails,
       final Map<String, String> iconMap = const {}})
