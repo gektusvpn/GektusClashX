@@ -27,6 +27,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   TabController? _tabController;
   final _tabsScrollController = ScrollController();
   final _tabFocusNodes = <String, FocusNode>{};
+  final _tvGrid = GlobalKey<ProxyGroupViewState>();
   final _hasMoreButtonNotifier = ValueNotifier<bool>(false);
 
   @override
@@ -173,11 +174,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget _buildTVTabs(
     List<String> groupNames,
     List<Group> groups,
-    String? currentGroupName,
+    String active,
   ) {
     _scheduleTabsOverflowUpdate();
     return SizedBox(
-      height: 48,
+      height: 60,
       child: ValueListenableBuilder(
         valueListenable: _hasMoreButtonNotifier,
         builder: (_, hasOverflow, moreButton) => Stack(
@@ -199,6 +200,12 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                     Focus(
                         canRequestFocus: false,
                         onKeyEvent: (_, event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey ==
+                                  LogicalKeyboardKey.arrowDown) {
+                            _tvGrid.currentState?.focusSelection();
+                            return KeyEventResult.handled;
+                          }
                           if (index == 0 &&
                               (event is KeyDownEvent ||
                                   event is KeyRepeatEvent) &&
@@ -209,23 +216,30 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                           }
                           return KeyEventResult.ignored;
                         },
-                        child: _TVProxyTab(
-                          label: groupNames[index],
-                          icon: groups.getGroup(groupNames[index])?.icon ?? '',
-                          focusNode: _tabFocusNodes[groupNames[index]]!,
-                          selected: groupNames[index] == currentGroupName ||
-                              (currentGroupName == null && index == 0),
-                          onPressed: () {
-                            if (_tabController?.index != index) {
-                              _tabController?.index = index;
-                            }
-                            if (currentGroupName != groupNames[index]) {
-                              globalState.appController.updateCurrentGroupName(
-                                groupNames[index],
-                              );
-                            }
-                          },
-                        )),
+                        child: TVPageEntry(
+                            active: groupNames[index] == active,
+                            child: _TVProxyTab(
+                              label: groupNames[index],
+                              icon: groups.getGroup(groupNames[index])?.icon ??
+                                  '',
+                              focusNode: _tabFocusNodes[groupNames[index]]!,
+                              selected: groupNames[index] == active,
+                              onPressed: () {
+                                final name = groupNames[index];
+                                if (active != name) {
+                                  globalState.appController
+                                      .updateCurrentGroupName(name);
+                                }
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
+                                  if (mounted &&
+                                      (_tabFocusNodes[name]?.hasFocus ??
+                                          false)) {
+                                    _tvGrid.currentState?.focusSelection();
+                                  }
+                                });
+                              },
+                            ))),
                   ],
                 ],
               ),
@@ -307,6 +321,8 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         }
         if (!stringListEquality.equals(prev?.groupNames, next.groupNames)) {
           _syncTabFocusNodes(next.groupNames);
+          // TV renders a single group. Only touch layouts need a TabController.
+          if (widget.isAndroidTV) return;
           _destroyTabController();
           final index = next.groupNames.indexWhere(
             (item) => item == next.currentGroupName,
@@ -332,24 +348,15 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         label: appLocalizations.nullTip(appLocalizations.proxies),
       );
     }
-    final children = groupNames
-        .map((groupName) => KeepScope(
-              child: ProxyGroupView(
-                key: ValueKey(groupName),
-                groupName: groupName,
-                isAndroidTV: widget.isAndroidTV,
-                onMoveToTabs: widget.isAndroidTV
-                    ? () => _tabFocusNodes[groupName]?.requestFocus()
-                    : null,
-              ),
-            ))
-        .toList();
+    final activeGroup = groupNames.contains(currentGroupName)
+        ? currentGroupName!
+        : groupNames.first;
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.isAndroidTV)
-          _buildTVTabs(groupNames, groups, currentGroupName)
+          _buildTVTabs(groupNames, groups, activeGroup)
         else
           NotificationListener<ScrollMetricsNotification>(
             onNotification: (scrollNotification) {
@@ -407,16 +414,18 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         Expanded(
           child: widget.isAndroidTV
               ? ProxyGroupView(
-                  key: ValueKey(currentGroupName ?? groupNames.first),
-                  groupName: groupNames.contains(currentGroupName)
-                      ? currentGroupName!
-                      : groupNames.first,
+                  key: _tvGrid,
+                  groupName: activeGroup,
                   isAndroidTV: true,
                   onMoveToTabs: () =>
-                      _tabFocusNodes[currentGroupName ?? groupNames.first]
-                          ?.requestFocus(),
+                      _tabFocusNodes[activeGroup]?.requestFocus(),
                 )
-              : TabBarView(controller: _tabController, children: children),
+              : TabBarView(controller: _tabController, children: [
+                  for (final name in groupNames)
+                    KeepScope(
+                        child: ProxyGroupView(
+                            key: ValueKey(name), groupName: name))
+                ]),
         )
       ],
     );
@@ -440,52 +449,54 @@ class _TVProxyTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 32,
-        child: TextButton(
-          focusNode: focusNode,
-          onPressed: onPressed,
-          onFocusChange: (focused) {
-            if (!focused) return;
-            onPressed();
-            revealTVFocus(context);
-          },
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size.zero),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const WidgetStatePropertyAll(
-              EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6),
-            ),
-            shape: const WidgetStatePropertyAll(StadiumBorder()),
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.focused)) {
-                return context.colorScheme.primary;
-              }
-              if (selected) return context.colorScheme.secondaryContainer;
-              return Colors.transparent;
-            }),
-            foregroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.focused)) {
-                return context.colorScheme.onPrimary;
-              }
-              if (selected) return context.colorScheme.onSecondaryContainer;
-              return context.colorScheme.onSurfaceVariant;
-            }),
-            textStyle: WidgetStatePropertyAll(
-              context.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w500,
+        height: 44,
+        child: TVFocusEffect(
+            enabled: true,
+            borderRadius: BorderRadius.circular(22),
+            child: TextButton(
+              focusNode: focusNode,
+              onPressed: onPressed,
+              onFocusChange: (focused) {
+                if (!focused) return;
+                revealTVFocus(context);
+              },
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size.zero),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6),
+                ),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.focused)) {
+                    return context.colorScheme.primary;
+                  }
+                  if (selected) return context.colorScheme.secondaryContainer;
+                  return Colors.transparent;
+                }),
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.focused)) {
+                    return context.colorScheme.onPrimary;
+                  }
+                  if (selected) return context.colorScheme.onSecondaryContainer;
+                  return context.colorScheme.onSurfaceVariant;
+                }),
+                textStyle: WidgetStatePropertyAll(
+                  context.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CommonTargetIcon(src: icon, size: 18),
-              const SizedBox(width: 6),
-              Text.rich(TextSpan(children: emojiTextSpans(label))),
-            ],
-          ),
-        ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CommonTargetIcon(src: icon, size: 18),
+                  const SizedBox(width: 6),
+                  Text.rich(TextSpan(children: emojiTextSpans(label))),
+                ],
+              ),
+            )),
       );
 }
 
@@ -506,11 +517,36 @@ class ProxyGroupView extends ConsumerStatefulWidget {
 
 class ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   final _controller = ScrollController();
+  final _selectedSlot = FocusNode(debugLabel: 'TV selected proxy');
+  double? _targetOffset;
+
+  // The selected proxy can be well outside the lazily built part of the grid.
+  // Scroll its row into the viewport before asking the button for focus.
+  void focusSelection() {
+    final offset = _targetOffset;
+    if (offset == null || !_controller.hasClients) return;
+    final position = _controller.position;
+    if (offset < position.pixels ||
+        offset >= position.pixels + position.viewportDimension ||
+        _selectedSlot.context == null) {
+      _controller.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
+    }
+    if (_selectedSlot.context != null) {
+      _selectedSlot.traversalDescendants.firstOrNull?.requestFocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _selectedSlot.traversalDescendants.firstOrNull?.requestFocus();
+        }
+      });
+    }
+  }
 
   String get groupName => widget.groupName;
 
   @override
   void dispose() {
+    _selectedSlot.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -525,11 +561,28 @@ class ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
       proxies,
       state.testUrl,
     );
+    final selected = widget.isAndroidTV
+        ? ref.watch(getSelectedProxyNameProvider(groupName))
+        : null;
+    final selectedIndex = widget.isAndroidTV
+        ? sortedProxies.indexWhere((p) => p.name == selected)
+        : -1;
+    final targetIndex = selectedIndex < 0 ? 0 : selectedIndex;
     return LayoutBuilder(builder: (context, constraints) {
       final columns = widget.isAndroidTV
-          ? 3
+          ? ((constraints.maxWidth - 16) /
+                  (200 * MediaQuery.textScalerOf(context).scale(16) / 16))
+              .floor()
+              .clamp(1, 3)
           : proxyGridColumns(context, constraints.maxWidth, state.layout,
               proxyCardType, ProxiesType.tab);
+      final height = getItemHeight(proxyCardType);
+      const tvGap = 16.0;
+      if (widget.isAndroidTV) {
+        _targetOffset = sortedProxies.isEmpty
+            ? null
+            : (targetIndex ~/ columns) * (height + tvGap);
+      }
       return CommonScrollBar(
         controller: _controller,
         child: CustomScrollView(controller: _controller, slivers: [
@@ -552,14 +605,20 @@ class ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
-                  mainAxisSpacing: widget.isAndroidTV ? 20 : 8,
-                  crossAxisSpacing: widget.isAndroidTV ? 20 : proxyGridGap,
-                  mainAxisExtent: getItemHeight(proxyCardType),
+                  mainAxisSpacing: widget.isAndroidTV ? tvGap : 8,
+                  crossAxisSpacing: widget.isAndroidTV ? tvGap : proxyGridGap,
+                  mainAxisExtent: height,
                 ),
                 itemCount: sortedProxies.length,
                 itemBuilder: (_, index) {
                   final proxy = sortedProxies[index];
                   final card = ProxyCard(
+                    onMoveUp: widget.isAndroidTV && index < columns
+                        ? widget.onMoveToTabs
+                        : null,
+                    onMoveLeft: widget.isAndroidTV && index % columns == 0
+                        ? focusTVNavigationDrawer
+                        : null,
                     compactTitle: titles[proxy.name],
                     enableSwipe: false,
                     testUrl: state.testUrl,
@@ -572,23 +631,8 @@ class ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
                   );
                   if (!widget.isAndroidTV) return card;
                   return Focus(
+                    focusNode: index == targetIndex ? _selectedSlot : null,
                     canRequestFocus: false,
-                    onKeyEvent: (_, event) {
-                      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-                        return KeyEventResult.ignored;
-                      }
-                      if (index % columns == 0 &&
-                          event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-                        focusTVNavigationDrawer();
-                        return KeyEventResult.handled;
-                      }
-                      if (index < columns &&
-                          event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                        widget.onMoveToTabs?.call();
-                        return KeyEventResult.handled;
-                      }
-                      return KeyEventResult.ignored;
-                    },
                     child: card,
                   );
                 },

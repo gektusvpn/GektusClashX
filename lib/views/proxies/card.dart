@@ -25,6 +25,8 @@ class ProxyCard extends ConsumerStatefulWidget {
     required this.groupType,
     required this.type,
     this.isAndroidTV = false,
+    this.onMoveUp,
+    this.onMoveLeft,
     this.enableSwipe = true,
     this.testDelay = proxyDelayTest,
   });
@@ -36,6 +38,8 @@ class ProxyCard extends ConsumerStatefulWidget {
   final ProxyCardType type;
   final String? testUrl;
   final bool isAndroidTV;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveLeft;
   final bool enableSwipe;
   final Future<void> Function(Proxy proxy, String? testUrl) testDelay;
 
@@ -200,6 +204,12 @@ class _ProxyCardState extends ConsumerState<ProxyCard> {
         ],
         child: CallbackShortcuts(
           bindings: {
+            // MenuAnchor installs directional shortcuts, so grid boundaries
+            // must be handled inside the anchor before geometric traversal.
+            if (widget.onMoveUp case final up?)
+              const SingleActivator(LogicalKeyboardKey.arrowUp): up,
+            if (widget.onMoveLeft case final left?)
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): left,
             const SingleActivator(LogicalKeyboardKey.contextMenu): _openActions,
             const SingleActivator(LogicalKeyboardKey.f10, shift: true):
                 _openActions,

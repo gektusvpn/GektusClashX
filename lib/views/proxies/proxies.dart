@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/clash/clash.dart';
 import 'package:gektusclashx/common/common.dart';
@@ -243,20 +244,32 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
                   ),
                 ),
                 TVDrawerEdge(
-                  child: TVFocusEffect(
-                    enabled: true,
-                    borderRadius: BorderRadius.circular(24),
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor:
-                              context.colorScheme.surfaceContainerHigh,
-                          foregroundColor: context.colorScheme.onSurfaceVariant,
+                  child: Focus(
+                    canRequestFocus: false,
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.arrowDown &&
+                          focusTVPageContent(restore: false)) {
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: TVFocusEffect(
+                      enabled: true,
+                      borderRadius: BorderRadius.circular(24),
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor:
+                                context.colorScheme.surfaceContainerHigh,
+                            foregroundColor:
+                                context.colorScheme.onSurfaceVariant,
+                          ),
+                          onPressed: _isTestingGroups ? null : _pingGroups,
+                          icon: const Icon(Icons.speed_rounded),
+                          label: Text(appLocalizations.testAllDelay),
                         ),
-                        onPressed: _isTestingGroups ? null : _pingGroups,
-                        icon: const Icon(Icons.speed_rounded),
-                        label: Text(appLocalizations.testAllDelay),
                       ),
                     ),
                   ),
