@@ -106,35 +106,38 @@ class _DashboardHeaderActionsState
               supportButton(open, statesController: statesController),
         );
       }
-      return supportButton(() => unawaited(url.isNotEmpty && email.isNotEmpty
-          ? _showMethods(context, url, email)
-          : globalState.openUrl(url.isNotEmpty ? url : _emailUri(email))));
+      return supportButton(
+          () => unawaited(openDashboardSupport(context, url, email)));
     });
   }
+}
 
-  Future<void> _showMethods(
-      BuildContext context, String url, String email) async {
-    final method = await showSheet<_SupportMethod>(
-      context: context,
-      props: const SheetProps(
-        maxWidth: 420,
-        maxHeight: 280,
-        isScrollControlled: true,
-      ),
-      builder: (_, type) => AdaptiveSheetScaffold(
-        type: type,
-        title: AppLocalizations.of(context).support,
-        body: _SupportMethodList(supportUrl: url),
-      ),
-    );
-    switch (method) {
-      case _SupportMethod.website:
-        await globalState.openUrl(url);
-      case _SupportMethod.email:
-        await globalState.openUrl(_emailUri(email));
-      case null:
-        break;
-    }
+Future<void> openDashboardSupport(
+    BuildContext context, String url, String email) async {
+  if (url.isEmpty || email.isEmpty) {
+    await globalState.openUrl(url.isNotEmpty ? url : _emailUri(email));
+    return;
+  }
+  final method = await showSheet<_SupportMethod>(
+    context: context,
+    props: const SheetProps(
+      maxWidth: 420,
+      maxHeight: 280,
+      isScrollControlled: true,
+    ),
+    builder: (_, type) => AdaptiveSheetScaffold(
+      type: type,
+      title: AppLocalizations.of(context).support,
+      body: _SupportMethodList(supportUrl: url),
+    ),
+  );
+  switch (method) {
+    case _SupportMethod.website:
+      await globalState.openUrl(url);
+    case _SupportMethod.email:
+      await globalState.openUrl(_emailUri(email));
+    case null:
+      break;
   }
 }
 
@@ -212,6 +215,7 @@ class _SupportMethodOption extends StatelessWidget {
     );
 
     return TVFocusEffect(
+      inset: true,
       enabled: isAndroidTV,
       borderRadius: borderRadius,
       child: Material(

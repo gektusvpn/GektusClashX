@@ -27,6 +27,7 @@ import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
 import 'announce_widget.dart';
+import 'support.dart';
 import 'tv_dashboard.dart';
 
 const _smallButtonHeight = 40.0;
@@ -147,19 +148,32 @@ class HeroConnect extends ConsumerWidget {
     final newsUrl = headers['gektusclashx-news-url']?.trim();
     final hasNews = newsUrl != null && newsUrl.isNotEmpty;
     final newsTag = headers['gektusclashx-news-tag'];
+    final supportUrl = headers['support-url']?.trim() ?? '';
+    final supportEmail = headers['support-email']?.trim() ?? '';
+    final channelUrl = headers['gektusclashx-channel-url']?.trim();
+    final channel = channelUrl == null || channelUrl.isEmpty
+        ? null
+        : _ServiceLink(
+            label: localizations.serviceChannel,
+            icon: Icons.campaign_rounded,
+            url: channelUrl,
+          );
     final serviceLinks = <_ServiceLink>[
-      if (headers['gektusclashx-channel-url']?.trim().isNotEmpty ?? false)
+      if (isAndroidTV && (supportUrl.isNotEmpty || supportEmail.isNotEmpty))
         _ServiceLink(
-          label: localizations.serviceChannel,
-          icon: Icons.campaign_rounded,
-          url: headers['gektusclashx-channel-url']!.trim(),
+          label: localizations.support,
+          icon: Icons.support_agent_rounded,
+          open: (context) =>
+              openDashboardSupport(context, supportUrl, supportEmail),
         ),
+      if (!isAndroidTV && channel != null) channel,
       if (headers['gektusclashx-status-url']?.trim().isNotEmpty ?? false)
         _ServiceLink(
           label: localizations.serverStatus,
           icon: Icons.dns_rounded,
           url: headers['gektusclashx-status-url']!.trim(),
         ),
+      if (isAndroidTV && channel != null) channel,
       if (headers['gektusclashx-terms-url']?.trim().isNotEmpty ?? false)
         _ServiceLink(
           label: localizations.termsOfService,
@@ -2014,12 +2028,14 @@ class _ServiceLink {
   const _ServiceLink({
     required this.label,
     required this.icon,
-    required this.url,
-  });
+    this.url,
+    this.open,
+  }) : assert((url == null) != (open == null), 'Provide a URL or an action');
 
   final String label;
   final IconData icon;
-  final String url;
+  final String? url;
+  final Future<void> Function(BuildContext)? open;
 }
 
 class _ServiceLinksCard extends StatelessWidget {
@@ -2163,7 +2179,8 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
           child: InkWell(
             mouseCursor: widget.isWide ? SystemMouseCursors.click : null,
             focusColor: colorScheme.primary.withValues(alpha: 0.24),
-            onTap: () => unawaited(globalState.openUrl(widget.link.url)),
+            onTap: () => unawaited(widget.link.open?.call(context) ??
+                globalState.openUrl(widget.link.url!)),
             onHighlightChanged: (value) {
               if (_isPressed != value) setState(() => _isPressed = value);
             },
