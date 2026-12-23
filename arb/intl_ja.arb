@@ -643,6 +643,7 @@
   "turnTorchOn": "ライトをオンにする",
   "turnTorchOff": "ライトをオフにする",
   "chooseQrImage": "QRコードの画像を選択",
+  "preparingProfile": "プロファイルを準備中",
   "profileResourcesUnavailable": "このプロファイルのルールまたはプロキシを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "profileImportErrorTitle": "プロファイルを追加できませんでした",
   "profileImportLinkNotFound": "サブスクリプションが見つかりません。リンクを確認して、もう一度お試しください。",

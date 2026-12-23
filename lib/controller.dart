@@ -1366,7 +1366,14 @@ class AppController {
       } else {
         final scaffold = globalState.homeScaffoldKey.currentState;
         if (scaffold?.mounted != true) return;
-        await scaffold!.loadingRun(() => _applyProfile(), rethrowError: true);
+        await scaffold!.loadingRun(
+          () => _applyProfile(),
+          pageLoadingLabel: _groupsProfileId == null &&
+                  _ref.read(currentProfileIdProvider) != null
+              ? appLocalizations.preparingProfile
+              : null,
+          rethrowError: true,
+        );
       }
       addCheckIpNumDebounce();
     } on CoreCompatibilityException catch (error) {
@@ -2471,6 +2478,9 @@ class AppController {
         await scaffold.loadingRun(
           () => _addRemoteProfile(candidate),
           title: appLocalizations.addProfile,
+          pageLoadingLabel: _ref.read(currentProfileIdProvider) == null
+              ? appLocalizations.preparingProfile
+              : null,
           rethrowError: true,
         );
         return;
@@ -2590,6 +2600,9 @@ class AppController {
         return Profile.normal(label: platformFile?.name).saveFile(bytes);
       },
       title: appLocalizations.addProfile,
+      pageLoadingLabel: _ref.read(currentProfileIdProvider) == null
+          ? appLocalizations.preparingProfile
+          : null,
     );
     if (profile != null) {
       await addProfile(profile);

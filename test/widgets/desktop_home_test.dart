@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' show Tristate;
@@ -22,6 +23,7 @@ import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
 import 'package:gektusclashx/views/news/news.dart';
 import 'package:gektusclashx/views/profiles/profile_switcher.dart';
 import 'package:gektusclashx/widgets/download_progress.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/scaffold.dart';
 
 import '../fixtures/news_feed.dart';
@@ -163,6 +165,36 @@ void main() {
     await system.isAndroidTV;
   });
   setUp(initializeNewsTestState);
+
+  for (final size in [const Size(360, 780), const Size(1200, 840)]) {
+    testWidgets('initial profile preparation replaces the entire home at $size',
+        (tester) async {
+      await _pumpHome(tester, size, withNews: false, withPlan: true);
+      final operation = Completer<void>();
+      final loading = globalState.homeScaffoldKey.currentState!.loadingRun(
+          () => operation.future,
+          pageLoadingLabel: appLocalizations.preparingProfile,
+          rethrowError: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      final spinner = find.byType(ExpressiveLoadingIndicator);
+      expect(
+          tester.getCenter(spinner), tester.getCenter(find.byType(HomePage)));
+      expect(find.bySemanticsLabel(appLocalizations.preparingProfile),
+          findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(ProfileSwitcherButton), findsNothing);
+      expect(find.byType(HomeActionArea), findsNothing);
+      expect(find.byType(CommonNavigationBar), findsNothing);
+      expect(find.byType(DashboardView), findsNothing);
+      operation.complete();
+      await loading;
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileSwitcherButton), findsOneWidget);
+      expect(find.byType(CommonNavigationBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('copy confirmation keeps a readable width beside desktop rail',
       (tester) async {

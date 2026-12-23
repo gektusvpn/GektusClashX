@@ -8,6 +8,7 @@ import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
+import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
 import 'package:gektusclashx/widgets/fade_box.dart';
 import 'package:gektusclashx/widgets/pop_scope.dart';
 
@@ -88,6 +89,7 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
   final ValueNotifier<Widget?> _floatingActionButton = ValueNotifier(null);
   final ValueNotifier<List<String>> _keywordsNotifier = ValueNotifier([]);
   final ValueNotifier<bool> _loading = ValueNotifier(false);
+  final _pageLoads = <Object, String>{};
   final ValueNotifier<bool> _appBarScrolledUnder = ValueNotifier(false);
   final Map<Object?, bool> _appBarScrolledUnderByPage = {};
 
@@ -170,9 +172,15 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
   Future<T?> loadingRun<T>(
     Future<T> Function() futureFunction, {
     String? title,
+    String? pageLoadingLabel,
     bool rethrowError = false,
   }) async {
-    _loading.value = true;
+    final operation = Object();
+    if (pageLoadingLabel != null) {
+      setState(() => _pageLoads[operation] = pageLoadingLabel);
+    } else {
+      _loading.value = true;
+    }
     try {
       return await futureFunction();
     } catch (e) {
@@ -187,7 +195,13 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
       );
       return null;
     } finally {
-      _loading.value = false;
+      if (mounted) {
+        if (pageLoadingLabel != null) {
+          setState(() => _pageLoads.remove(operation));
+        } else {
+          _loading.value = false;
+        }
+      }
     }
   }
 
@@ -560,6 +574,15 @@ class CommonScaffoldState extends ConsumerState<CommonScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    if (_pageLoads.isNotEmpty) {
+      return Scaffold(
+        backgroundColor: context.colorScheme.surface,
+        body: Center(
+          child: ExpressiveLoadingIndicator.page(context,
+              semanticsLabel: _pageLoads.values.last),
+        ),
+      );
+    }
     assert(
       !widget.showAppBar ||
           widget.appBar != null ||

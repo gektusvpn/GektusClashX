@@ -5519,6 +5519,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Preparing profile`
+  String get preparingProfile {
+    return Intl.message(
+      'Preparing profile',
+      name: 'preparingProfile',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Could not load the rules or proxies for this profile. Check your connection and try again.`
   String get profileResourcesUnavailable {
     return Intl.message(

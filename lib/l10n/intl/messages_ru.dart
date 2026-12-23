@@ -890,6 +890,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Использовать HTTP/3 для DOH (если доступно)",
     ),
+    "preparingProfile": MessageLookupByLibrary.simpleMessage(
+      "Подготовка профиля",
+    ),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("Нажмите клавишу"),
     "preview": MessageLookupByLibrary.simpleMessage("Предпросмотр"),
     "privacyPolicy": MessageLookupByLibrary.simpleMessage(
