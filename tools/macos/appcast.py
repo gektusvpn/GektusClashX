@@ -1,5 +1,6 @@
-"""Build and sign Sparkle feeds on a Mac before publishing a GitHub release."""
+"""Build and sign Sparkle feeds before publishing a GitHub release."""
 import base64
+import io
 import os
 import plistlib
 import re
@@ -69,44 +70,47 @@ def make_feed(arch, tag, build, size, signature, previous=None):
     return ET.ElementTree(rss)
 
 
+# Sparkle 2.11 appends this comment to the exact bytes it signed. Never
+# reserialize an existing feed before verifying its signature and byte count.
+TRAILER = b"<!-- sparkle-signatures:\n"
+
+
+def verified_feed(tool, public_key, path):
+    content, marker, trailer = path.read_bytes().rpartition(TRAILER)
+    match = re.fullmatch(rb"edSignature: ([A-Za-z0-9+/]{86}==)\nlength: ([0-9]+)\n-->\n?", trailer)
+    if not marker or TRAILER in content or not match or int(match[2]) != len(content):
+        raise ValueError("Invalid Sparkle signature trailer")
+    subprocess.run([tool, "verify", public_key, match[1].decode("ascii")],
+                   input=content, check=True)
+    return io.BytesIO(content)
+
+
 def sign_feeds(tool):
     secret = os.environ.pop("SPARKLE_PRIVATE_KEY").strip()
-    if len(base64.b64decode(secret, validate=True)) != 32:
-        raise ValueError("Expected an exported 32-byte Sparkle seed")
     with open("macos/Runner/Info.plist", "rb") as info:
         public_key = plistlib.load(info)["SUPublicEDKey"]
-    # CryptoKit derives the public key without modifying the runner keychain.
-    derive = """
-    import CryptoKit
-    import Foundation
-    let seed = Data(base64Encoded: readLine()!)!
-    print(try Curve25519.Signing.PrivateKey(rawRepresentation: seed).publicKey.rawRepresentation.base64EncodedString())
-    """
-    public = subprocess.check_output(["swift", "-e", derive], input=secret + "\n", text=True)
-    if public.strip() != public_key:
-        raise ValueError("SPARKLE_PRIVATE_KEY does not match SUPublicEDKey")
 
-    def sign(*args):
+    def sign(path):
         return subprocess.check_output(
-            [tool, "--ed-key-file", "-", *args], text=True, input=secret + "\n"
+            [tool, "sign", public_key, path], text=True, input=secret
         ).strip()
 
+    has_previous = bool(Path("feeds/parent").read_text().strip())
     for arch in ARCHES:
         dmg = Path(f"dist/GektusClashX-macos-{arch}.dmg")
         feed = Path("feeds", arch, "appcast.xml")
         feed.parent.mkdir(parents=True, exist_ok=True)
-        previous = None
-        if Path("feeds/parent").read_text().strip():
-            sign("--verify", feed)
-            previous = feed
-        signature = sign("-p", dmg)
-        sign("--verify", dmg, signature)
+        previous = verified_feed(tool, public_key, feed) if has_previous else None
         tree = make_feed(arch, os.environ["GITHUB_REF_NAME"],
                          int(os.environ["GITHUB_RUN_NUMBER"]), dmg.stat().st_size,
-                         signature, previous)
+                         sign(dmg), previous)
         tree.write(feed, encoding="utf-8", xml_declaration=True)
-        sign(feed)
-        sign("--verify", feed)
+        size = feed.stat().st_size
+        signature = sign(feed)
+        with feed.open("ab") as output:
+            output.write(TRAILER)
+            output.write(f"edSignature: {signature}\nlength: {size}\n-->\n".encode("ascii"))
+        verified_feed(tool, public_key, feed)
 
 
 if __name__ == "__main__":

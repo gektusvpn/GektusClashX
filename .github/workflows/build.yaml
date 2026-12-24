@@ -197,20 +197,26 @@ jobs:
 
   sign-macos:
     needs: [build]
-    runs-on: macos-15-intel
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.0"
+          cache: false
+      - name: Build the standalone Sparkle signer
+        run: go build -o "$RUNNER_TEMP/sparkle-sign" tools/macos/sparkle_sign.go
       - uses: actions/download-artifact@v6
         with:
           path: ./dist/
           pattern: artifact-macos-*
           merge-multiple: true
-      - name: Fetch previous feeds and pinned Sparkle tools
+      - name: Fetch previous Sparkle feeds
         run: bash tools/macos/feeds.sh prepare
       - name: Sign and verify both DMGs and feeds
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle/bin/sign_update"
+        run: python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle-sign"
       - uses: actions/upload-artifact@v6
         with:
           name: sparkle-feeds

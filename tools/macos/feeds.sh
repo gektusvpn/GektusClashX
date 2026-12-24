@@ -13,6 +13,9 @@ case "$1" in
         git show "FETCH_HEAD:$arch/appcast.xml" > "feeds/$arch/appcast.xml"
       done
     fi
+    ;;
+  test-tools)
+    # macOS interoperability test only. Linux release signing uses Go.
     archive="$RUNNER_TEMP/Sparkle.tar.xz"
     curl -fsSL --retry 3 https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-2.11.0.tar.xz -o "$archive"
     echo "34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e  $archive" | shasum -a 256 -c -
