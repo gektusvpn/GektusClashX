@@ -61,9 +61,6 @@ jobs:
         include:
           - platform: macos
             os: macos-15-intel
-            arch: arm64
-          - platform: macos
-            os: macos-15-intel
             arch: amd64
           - platform: android
             os: ubuntu-latest
@@ -184,15 +181,39 @@ jobs:
           GEKTUS_NOTIFY_ACTION_HOSTS: ${{ vars.GEKTUS_NOTIFY_ACTION_HOSTS }}
         run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch && format('--arch {0}', matrix.arch) }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }}
 
-      - name: Check the macOS disk image before signing the feed
+      - name: Check the Intel disk image and run the bundled core
         if: matrix.platform == 'macos'
-        run: bash tools/macos/check_dmg.sh ${{ matrix.arch }} ${{ matrix.arch == 'arm64' && '--cross-check' || '' }}
+        run: bash tools/macos/check_dmg.sh amd64
 
       - name: Upload
         uses: actions/upload-artifact@v6
         with:
           name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
           path: ./dist
+          overwrite: true
+
+      # Reuse the Intel runner without sharing Xcode, Pods or core outputs.
+      - name: Build and verify the Apple Silicon disk image
+        if: matrix.platform == 'macos'
+        env:
+          GEKTUS_NOTIFY_SOURCES: ${{ vars.GEKTUS_NOTIFY_SOURCES }}
+          GEKTUS_NOTIFY_ACTION_HOSTS: ${{ vars.GEKTUS_NOTIFY_ACTION_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/macos-arm64" HEAD
+          cd "$RUNNER_TEMP/macos-arm64"
+          flutter pub get
+          dart setup.dart macos --arch arm64 ${{ env.IS_STABLE == 'true' && '--env stable' || '' }}
+          bash tools/macos/check_dmg.sh arm64 --cross-check
+
+      - name: Upload Apple Silicon disk image
+        if: matrix.platform == 'macos'
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifact-macos-arm64
+          path: ${{ runner.temp }}/macos-arm64/dist/GektusClashX-macos-arm64.dmg
+          if-no-files-found: error
           overwrite: true
 
   sign-macos:
