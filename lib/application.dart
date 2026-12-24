@@ -26,7 +26,7 @@ import 'pages/macos_window.dart';
 import 'pages/pages.dart';
 import 'widgets/app_update_prompt.dart';
 import 'widgets/battery_prompt.dart';
-import 'widgets/progress_theme.dart';
+import 'widgets/material_theme.dart';
 import 'widgets/windows_startup_gate.dart';
 
 class Application extends ConsumerStatefulWidget {
@@ -62,15 +62,12 @@ class ApplicationState extends ConsumerState<Application> {
             ref.read(effectiveThemeProvider).pureBlack,
           )
         : generatedColorScheme;
-    final base = ThemeData(
-      useMaterial3: true,
-      progressIndicatorTheme: materialProgressTheme,
+    final base = appMaterialTheme(
       bottomSheetTheme: BottomSheetThemeData(
           backgroundColor: colorScheme.surfaceContainerLow,
           modalBackgroundColor: colorScheme.surfaceContainerLow),
       pageTransitionsTheme: appPageTransitionsTheme,
       colorScheme: colorScheme,
-      visualDensity: VisualDensity.adaptivePlatformDensity,
     );
     if (!isAndroidTV) return base;
 

@@ -11,7 +11,7 @@ import 'package:gektusclashx/services/news/feed.dart';
 import 'package:gektusclashx/services/news/repository.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
-import 'package:gektusclashx/widgets/progress_theme.dart';
+import 'package:gektusclashx/widgets/material_theme.dart';
 
 import '../fixtures/news_feed.dart';
 
@@ -85,13 +85,11 @@ Widget newsTestApp(
           GlobalCupertinoLocalizations.delegate
         ],
         supportedLocales: AppLocalizations.delegate.supportedLocales,
-        theme: ThemeData(
-            useMaterial3: true,
+        theme: appMaterialTheme(
             pageTransitionsTheme: appPageTransitionsTheme,
             brightness: brightness,
             colorScheme: ColorScheme.fromSeed(
                 seedColor: seedColor, brightness: brightness),
-            progressIndicatorTheme: materialProgressTheme,
             fontFamily: 'GoogleSansFlex'),
         home: Scaffold(
             appBar: AppBar(title: const Text('Главная')),

@@ -18,6 +18,7 @@ import 'common/common.dart';
 import 'common/startup_diagnostics.dart';
 import 'models/models.dart';
 import 'pages/editor_window.dart';
+import 'widgets/material_theme.dart';
 
 @pragma('vm:entry-point')
 Future<void> refreshSubscription() async {
@@ -65,7 +66,8 @@ Future<void> main(List<String> args) async {
     await startupStage(
         'logo.cache',
         () => serviceLogoCache.preload(
-              globalState.config.currentProfile?.subscriptionHeaders.serviceLogoUrl,
+              globalState
+                  .config.currentProfile?.subscriptionHeaders.serviceLogoUrl,
             ));
     await android?.init();
     await startupStage('window.init', () async {
@@ -91,16 +93,18 @@ Future<void> main(List<String> args) async {
     startupLog('startup failed: $error\n$stack');
     // This screen does not depend on a valid config, provider tree, or core.
     runApp(MaterialApp(
+        theme: appMaterialTheme(),
         home: Scaffold(
             body: Center(
                 child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text(
-            'GektusClashX could not start. See the startup log for details.'),
-        TextButton(onPressed: () => window?.close(), child: const Text('Exit')),
-      ]),
-    )))));
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+                'GektusClashX could not start. See the startup log for details.'),
+            TextButton(
+                onPressed: () => window?.close(), child: const Text('Exit')),
+          ]),
+        )))));
     try {
       await window?.showInitFailure(reveal: silentLaunch == false);
     } catch (windowError, windowStack) {

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:gektusclashx/widgets/expressive_loading_indicator.dart';
-import 'package:gektusclashx/widgets/progress_theme.dart';
+import 'package:gektusclashx/widgets/material_theme.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/styles/atom-one-dark.dart';
@@ -92,10 +92,8 @@ class _EditorWindowApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          progressIndicatorTheme: materialProgressTheme,
+        theme: appMaterialTheme(
           brightness: isDark ? Brightness.dark : Brightness.light,
-          useMaterial3: true,
         ),
         home: _EditorWindow(
           title: title,
