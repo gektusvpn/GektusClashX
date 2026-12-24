@@ -1,21 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gektusclashx/application.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/controller.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/pages/home.dart';
+import 'package:gektusclashx/pages/macos_window.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/proxies/card.dart';
+import 'package:gektusclashx/views/proxies/tab.dart';
 import 'package:gektusclashx/widgets/progress_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,6 +27,10 @@ import '../support/news_test_app.dart';
 class _Controller extends AppController {
   _Controller(super.context, super.ref);
   final changes = <(String, String)>[];
+  int installs = 0;
+
+  @override
+  Future<void> installAppUpdate() async => installs++;
 
   @override
   void updateGroupsDebounce() {}
@@ -89,9 +96,32 @@ void main() {
       initializeNewsTestState();
       SharedPreferences.setMockInitialValues(
           {'locations.tabHoldHintSeen': true});
-      const size = Size(375, 600);
+      const size = Size(420, 640);
+      const desktop = Size(1024, 720);
+      final key = GlobalKey<NavigatorState>();
+      const channel = StatusBarManager.windowChannel;
+      final calls = <MethodCall>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<Object?> send(String method, [Object? arguments]) {
+        final result = Completer<Object?>();
+        unawaited(messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+          (data) => result.complete(channel.codec.decodeEnvelope(data!)),
+        ));
+        return result.future;
+      }
+
+      final font = FontLoader('GoogleSansFlex')
+        ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex-Regular.ttf'));
+      await tester.runAsync(font.load);
       tester.view.devicePixelRatio = dpr;
-      tester.view.physicalSize = size * dpr;
+      tester.view.physicalSize = desktop * dpr;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       const profile = Profile(
@@ -117,8 +147,8 @@ void main() {
         Proxy(name: 'Россия (Балансировщик)', type: 'Vless'),
         Proxy(name: 'Финляндия', type: 'Vless')
       ];
-      globalState.appState = globalState.appState
-          .copyWith(viewSize: MacOSPopoverLayout.contentSize, groups: [
+      globalState.appState =
+          globalState.appState.copyWith(viewSize: desktop, groups: [
         for (final group in [
           'VPN',
           'YouTube',
@@ -135,19 +165,24 @@ void main() {
               now: 'Германия')
       ]);
       _Controller? controller;
+      final hasProfile = StateProvider<bool>((_) => true);
       await tester.pumpWidget(ProviderScope(
           overrides: [
             isAndroidTVProvider.overrideWith((_) async => false),
             startButtonSelectorStateProvider.overrideWith((ref) =>
-                const StartButtonSelectorState(
-                    isInit: true, hasProfile: true, hasProxiesInit: false)),
+                StartButtonSelectorState(
+                    isInit: true,
+                    hasProfile: ref.watch(hasProfile),
+                    hasProxiesInit: true)),
             for (final (i, s) in servers.indexed)
               getDelayProvider(proxyName: s.name)
                   .overrideWith((_) => 38 + i * 12)
           ],
           child: MaterialApp(
+              navigatorKey: key,
               theme: ThemeData(
                   useMaterial3: true,
+                  fontFamily: 'GoogleSansFlex',
                   platform: TargetPlatform.macOS,
                   brightness: brightness,
                   colorScheme: ColorScheme.fromSeed(
@@ -165,7 +200,7 @@ void main() {
               builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context)
                       .copyWith(textScaler: TextScaler.linear(scale)),
-                  child: MacOSPopoverLayout(child: child!)),
+                  child: MacOSWindowHost(navigatorKey: key, child: child!)),
               home: Consumer(builder: (context, ref, _) {
                 globalState.appController =
                     controller ??= _Controller(context, ref);
@@ -174,9 +209,21 @@ void main() {
                 return const HomePage();
               }))));
       await tester.pumpAndSettle();
-      expect(find.text('Включить').hitTestable(), findsOneWidget);
-      await tester.tap(find.byKey(const ObjectKey(PageLabel.proxies)));
+      expect(calls.single.method, 'ready');
+      expect(calls.single.arguments, isFalse);
+      expect(find.byKey(const ObjectKey(PageLabel.dashboard)), findsOneWidget);
+      final container =
+          ProviderScope.containerOf(key.currentContext!, listen: false);
+      final preview = await tester.runAsync(() => send('preparePanel', true));
+      expect(preview, isA<Uint8List>());
+      expect(await send('preparePanel', false), isTrue);
+      container.read(viewSizeProvider.notifier).value = size;
+      tester.view.physicalSize = size * dpr;
+      await send('showPanel');
       await tester.pumpAndSettle();
+      expect(find.byKey(const ObjectKey(PageLabel.dashboard)), findsNothing);
+      expect(find.byTooltip('Открыть приложение'), findsOneWidget);
+      expect(find.text('Включить').hitTestable(), findsOneWidget);
       await tester.tap(find.byType(ProxyCard).at(1));
       await tester.pumpAndSettle();
       expect(controller!.changes, [('VPN', 'Нидерланды')]);
@@ -187,9 +234,59 @@ void main() {
       expect(last.hitTestable(), findsOneWidget);
       expect(tester.getBottomLeft(last).dy,
           lessThan(tester.getTopLeft(find.text('Включить')).dy));
-      await tester.tap(find.byKey(const ObjectKey(PageLabel.dashboard)));
+      controller!.appUpdateState.value = const AppUpdateState(
+        release: {'tag_name': '1.0.0'},
+        phase: AppUpdatePhase.readyToInstall,
+      );
       await tester.pumpAndSettle();
+      if (scale > 1) {
+        await tester.tap(find.byTooltip('Установить'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Установить').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Установить'));
+      expect(controller!.installs, 1);
+      if (scale > 1) key.currentState!.pop();
+      controller!.appUpdateState.value = null;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Открыть приложение'));
+      await tester.pump();
+      expect(calls.last.method, 'showWindow');
+      await send('hidePanel');
+      container.read(viewSizeProvider.notifier).value = desktop;
+      tester.view.physicalSize = desktop * dpr;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ObjectKey(PageLabel.dashboard)), findsOneWidget);
+      expect(find.byTooltip('Открыть приложение'), findsNothing);
       expect(find.text('Включить').hitTestable(), findsOneWidget);
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+
+      // The panel must not take over the main route even with a dialog open.
+      unawaited(showDialog<void>(
+        context: key.currentState!.overlay!.context,
+        builder: (_) => const AlertDialog(title: Text('Main dialog')),
+      ));
+      await tester.pumpAndSettle();
+      container
+          .read(proxiesStyleSettingProvider.notifier)
+          .updateState((state) => state.copyWith(type: ProxiesType.tab));
+      container.read(viewSizeProvider.notifier).value = size;
+      tester.view.physicalSize = size * dpr;
+      await send('showPanel');
+      await send('showPanel');
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxiesTabView), findsOneWidget);
+      expect(find.text('Main dialog'), findsNothing);
+      await tester.tap(find.byTooltip('Действия с локациями'));
+      await tester.pumpAndSettle();
+      expect(find.text('Проверить все группы'), findsOneWidget);
+      await send('hidePanel');
+      await send('hidePanel');
+      await tester.pumpAndSettle();
+      expect(find.text('Main dialog'), findsOneWidget);
+      expect(find.byType(ProxiesTabView), findsNothing);
+      container.read(hasProfile.notifier).state = false;
+      expect(await send('preparePanel', false), isFalse);
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   }
