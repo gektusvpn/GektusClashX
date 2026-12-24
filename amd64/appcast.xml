@@ -1,19 +1,18 @@
-<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
-IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <title>GektusClashX (amd64)</title>
     <sparkle:bundleIdentifier>com.gektus.clashx</sparkle:bundleIdentifier>
     <item>
-      <title>GektusClashX 1.0.0-pre.2</title>
-      <sparkle:version>14</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-pre.2</sparkle:shortVersionString>
+      <title>GektusClashX 1.0.0-pre.3</title>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-pre.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
       <sparkle:channel>testing</sparkle:channel>
-      <enclosure url="https://github.com/gektusvpn/GektusClashX/releases/download/v1.0.0-pre.2/GektusClashX-macos-amd64.dmg" length="69229869" type="application/octet-stream" sparkle:edSignature="PFRG2MXoI2pL6Mbt3w+ikNIvw9PJI5elVClNsO0um6jYrL3k5xi76qPC54Z8K3Uq9PTStB9KoHmhfPEZDDznDg=="></enclosure>
+      <enclosure url="https://github.com/gektusvpn/GektusClashX/releases/download/v1.0.0-pre.3/GektusClashX-macos-amd64.dmg" length="69982276" type="application/octet-stream" sparkle:edSignature="k3imkmJIKL6ermsAsLYlqNqH1UGmwmf2aSNttm7k2e7AWpRkHovulN9Az5UgNiO/Gm0FJfudj8RUVaUwCR50Ag==" />
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: aTjyNdU12qnCI1oZjsR4jsYRvIwMgDnQSo321z750yUoV+37G+agy3wo9UgyfM0hVxzLQItka17KtG0px5aWDw==
-length: 1133
+edSignature: AMZrl0ieKRkdGDWQCJhehLcdRt6tdYSVennPOk8tQmgXBYq8Apn8jVDlb1BDsjJEnvv8KgqS+AKzB7Gdrrc5Cg==
+length: 871
 -->
