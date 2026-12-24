@@ -1,3 +1,21 @@
+## v1.0.0
+
+GektusClashX 1.0 brings the desktop layout to tablets, adds macOS support and makes it easier to manage profiles and connections.
+
+- Switch profiles from the home screen. New profiles become active after import, and a failed switch keeps the working profile in place.
+- With Auto close connections enabled, the app closes existing connections only after a successful profile switch.
+- See the active server in nested groups, check latency and customize the Locations layout for each subscription.
+- Search connections by destination, group or rule and see how each connection is routed.
+- Read provider messages in the notification center. All categories, including offers, are enabled by default. You can turn them off in Settings.
+- On Android, subscriptions can refresh in the background. Turn off the VPN directly from its notification.
+- On Android TV, use the remote to switch groups, select a location and control the VPN from the navigation rail.
+- On macOS 12 or later, use the desktop window or open Locations from the menu bar. Updates are available through Sparkle.
+- The VPN core now uses Mihomo 1.19.34. This release fixes a race when cancelling TCP Fast Open health checks and keeps working rules and geolocation data if a download fails validation.
+
+**macOS users** can download separate disk images for Apple Silicon and Intel. The app is ad hoc signed and has no Apple notarization. When a subscription supports notifications, macOS will ask for permission if you haven't already made a choice.
+
+**Subscription providers** should migrate `flclashx-*` headers to `gektusclashx-*`. Version 1.0.0 ignores the old prefix on import and refresh. See the [header migration guide](https://github.com/gektusvpn/GektusClashX/blob/v1.0.0/docs/subscription-headers-review.md#переход).
+
 ## v1.0.0-pre.3
 
 This preview makes profile switching more reliable, adds provider notifications
