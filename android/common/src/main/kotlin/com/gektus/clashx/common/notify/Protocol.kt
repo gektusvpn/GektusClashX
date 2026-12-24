@@ -26,7 +26,7 @@ internal fun JsonObject.num(key: String) = get(key)?.asLong ?: 0L
 
 internal fun JsonObject.flag(key: String) = get(key)?.asBoolean ?: false
 
-internal fun JsonObject.enabled(key: String) = get(key)?.asBoolean ?: (key != "promotions")
+internal fun JsonObject.enabled(key: String) = get(key)?.asBoolean ?: true
 
 internal fun JsonObject.obj(key: String): JsonObject =
     getAsJsonObject(key) ?: JsonObject().also { add(key, it) }

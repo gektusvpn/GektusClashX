@@ -108,12 +108,15 @@ void main() {
     expect(visible(time, v: '1.0.0-pre.1'), isFalse);
     expect(visible(time, v: '1.11.0'), isFalse);
     expect(visible(time, p: 'linux'), isFalse);
-    expect(
-        Feed.parse(example('promo'))
-            .items
-            .single
-            .visible(time, 'android', '1.0.0', defaults, {}),
-        isFalse);
+  });
+  test('promotions are enabled by default and respect a saved opt-out', () {
+    final promo = Feed.parse(example('promo')).items.single;
+    final muted = Map.of(defaults)..['promotions'] = false;
+    for (final platform in ['android', 'linux', 'macos', 'windows']) {
+      expect(
+          promo.visible(time, platform, '1.0.0-pre.3', defaults, {}), isTrue);
+      expect(promo.visible(time, platform, '1.0.0-pre.3', muted, {}), isFalse);
+    }
   });
   test('dismissed and read survive revisions unless renotify is explicit', () {
     final n = Feed.parse(example('maintenance'));

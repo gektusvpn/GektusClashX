@@ -87,6 +87,8 @@ class ProtocolTest {
     fun localFilters() {
         val settings = JsonObject()
         val promo = Document.parse(fixture("promo")).entries.first().asJsonObject
+        assertTrue(promo.accepts("1.0.0", settings))
+        settings.addProperty("promotions", false)
         assertFalse(promo.accepts("1.0.0", settings))
         settings.addProperty("promotions", true)
         promo.addProperty("min_version", "1.0.0")

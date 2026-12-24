@@ -22,7 +22,7 @@ const defaults = <String, bool>{
   'news': true,
   'maintenance': true,
   'updates': true,
-  'promotions': false,
+  'promotions': true,
   'banners': true,
 };
 String digest(String value) => sha256.convert(utf8.encode(value)).toString();
