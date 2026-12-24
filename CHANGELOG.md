@@ -1,3 +1,25 @@
+## v1.0.0-pre.3
+
+This preview makes profile switching more reliable, adds provider notifications
+and updates navigation on macOS and Android TV. Choose **Testing** in **About**
+to receive previews.
+
+- **Profiles** activate automatically after import. If the core rejects a
+  switch, the previous profile stays active. With **Auto close connections**
+  enabled, old connections close only after a successful switch. Refreshing
+  the same profile keeps them open.
+- **Locations** lets you save a personal layout for any subscription. New
+  layouts use two-line proxy cards with latency beside the description.
+- The **notification center** collects messages from supported providers.
+  Choose categories, control system alerts and dismiss home screen banners.
+- **Android** shows the active profile and connection status in the VPN
+  notification. You can turn off the VPN directly from that notification.
+- **Android TV** puts the VPN control in the navigation rail and makes it
+  easier to move between groups and servers with the remote.
+- **macOS** opens in a desktop window. Click the menu bar icon for quick
+  access to Locations and the VPN switch. You can install a downloaded
+  update from the app.
+
 ## v1.0.0-pre.2
 
 This second preview adds macOS support and updates how you manage locations,

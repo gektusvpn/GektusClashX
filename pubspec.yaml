@@ -1,7 +1,7 @@
 name: gektusclashx
 description: A simple, open-source, cross-platform proxy client forked from FlClash and based on ClashMeta.
 publish_to: "none"
-version: 1.0.0+2026122201
+version: 1.0.0+2026122401
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
