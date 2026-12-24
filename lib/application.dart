@@ -22,24 +22,12 @@ import 'common/app_update_reminder.dart';
 import 'common/startup_diagnostics.dart';
 import 'controller.dart';
 import 'enum/enum.dart';
+import 'pages/macos_window.dart';
 import 'pages/pages.dart';
 import 'widgets/app_update_prompt.dart';
 import 'widgets/battery_prompt.dart';
 import 'widgets/progress_theme.dart';
 import 'widgets/windows_startup_gate.dart';
-
-class MacOSPopoverLayout extends StatelessWidget {
-  const MacOSPopoverLayout({super.key, required this.child});
-
-  final Widget child;
-  static const contentSize = Size(500, 800);
-
-  @override
-  Widget build(BuildContext context) => FittedBox(
-        alignment: Alignment.topCenter,
-        child: SizedBox.fromSize(size: contentSize, child: child),
-      );
-}
 
 class Application extends ConsumerStatefulWidget {
   const Application({
@@ -277,7 +265,10 @@ class ApplicationState extends ConsumerState<Application> {
                   );
 
                   return Platform.isMacOS
-                      ? MacOSPopoverLayout(child: app)
+                      ? MacOSWindowHost(
+                          navigatorKey: globalState.navigatorKey,
+                          child: app,
+                        )
                       : app;
                 },
                 scrollBehavior: BaseScrollBehavior(),

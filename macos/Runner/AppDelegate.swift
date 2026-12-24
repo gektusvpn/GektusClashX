@@ -1,8 +1,8 @@
+import Carbon
 import Cocoa
 import FlutterMacOS
 import UserNotifications
 import window_ext
-import LaunchAtLogin
 
 @main
 class AppDelegate: FlutterAppDelegate {
@@ -12,46 +12,44 @@ class AppDelegate: FlutterAppDelegate {
     var zashboardChannel: FlutterMethodChannel?
     var zashboardWindowController: ZashboardWindowController?
 
-    var flutterUIPopover = NSPopover.init()
-    
-    override init() {
-        super.init()
-        flutterUIPopover.behavior = NSPopover.Behavior.transient
+    // Inspect the launch event before elevation can replace the current event.
+    // LaunchAtLogin.isEnabled alone would also hide ordinary Finder launches.
+    private func launchedAtLogin() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEOpenApplication else { return false }
+        if event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            return true
+        }
+        // Monterey uses LaunchAtLogin's helper instead of SMAppService.
+        guard let pid = event.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value,
+              let bundleID = Bundle.main.bundleIdentifier else { return false }
+        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == bundleID + "-LaunchAtLoginHelper"
     }
     
     override func applicationDidFinishLaunching(_ aNotification: Notification) {
-        NSLog("AppDelegate: applicationDidFinishLaunching called")
-        
-        setupCoreInApplicationSupport()
-        
-        
-        guard let mainController = mainFlutterWindow?.contentViewController as? FlutterViewController else {
+        let login = launchedAtLogin()
+        guard let window = mainFlutterWindow,
+              let mainController = window.contentViewController as? FlutterViewController else {
             NSLog("ERROR: Could not get FlutterViewController from mainFlutterWindow")
             return
         }
         
-        
-        let popoverContainer = PopoverContainerViewController(flutterViewController: mainController)
-        
-        flutterUIPopover.contentSize = NSSize(width: 375, height: 600)
-        
-        flutterUIPopover.contentViewController = popoverContainer
-        
+        window.orderOut(nil)
         let updater = SparkleController(messenger: mainController.engine.binaryMessenger)
         sparkle = updater
-        statusBarController = StatusBarController(flutterUIPopover, updater: updater)
+        statusBarController = StatusBarController(window: window, flutter: mainController,
+                                                  updater: updater, login: login)
         notices = DesktopNotices(messenger: mainController.engine.binaryMessenger) { [weak self] in
-            guard let self = self else { return }
-            NSApp.activate(ignoringOtherApps: true)
-            if !self.flutterUIPopover.isShown { self.statusBarController?.showPopover(self) }
+            self?.statusBarController?.showWindow()
         }
         
         setupStatusBarChannel(flutterViewController: mainController)
         setupZashboardChannel(flutterViewController: mainController)
 
+        // Register the channel before an authorization dialog can spin a
+        // nested run loop and deliver Flutter's first-frame handshake.
+        setupCoreInApplicationSupport()
         super.applicationDidFinishLaunching(aNotification)
-        
-        mainFlutterWindow?.close()
     }
     
     func setupStatusBarChannel(flutterViewController: FlutterViewController) {
@@ -96,10 +94,12 @@ class AppDelegate: FlutterAppDelegate {
                 }
                 if self.zashboardWindowController == nil {
                     self.zashboardWindowController = ZashboardWindowController(onClosed: { [weak self] in
+                        self?.statusBarController?.dashboardClosed()
                         self?.zashboardChannel?.invokeMethod("onClosed", arguments: nil)
                     })
                 }
                 self.zashboardWindowController?.show(urlString: url)
+                self.statusBarController?.dashboardVisible = self.zashboardWindowController?.isVisible == true
                 result(true)
             default:
                 result(FlutterMethodNotImplemented)
@@ -214,12 +214,8 @@ class AppDelegate: FlutterAppDelegate {
     }
     
     override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag, let controller = statusBarController {
-            if !flutterUIPopover.isShown {
-                controller.showPopover(self)
-            }
-        }
-        return true
+        statusBarController?.showWindow()
+        return false
     }
 }
 
