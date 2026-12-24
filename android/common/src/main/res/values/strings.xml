@@ -5,4 +5,9 @@
     <string name="notification_proxy_on">Proxy is on</string>
     <string name="notification_stop">Disable</string>
     <string name="notification_channel_name">GektusClashX</string>
+    <string name="notify_news">Service news</string>
+    <string name="notify_maintenance">Maintenance</string>
+    <string name="notify_updates">App updates</string>
+    <string name="notify_promotions">Offers</string>
+    <string name="notify_summary">New notifications (%1$d)</string>
 </resources>

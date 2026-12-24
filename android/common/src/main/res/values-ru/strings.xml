@@ -4,4 +4,9 @@
     <string name="notification_vpn_on">VPN включён</string>
     <string name="notification_proxy_on">Прокси включён</string>
     <string name="notification_stop">Выключить</string>
+    <string name="notify_news">Новости сервиса</string>
+    <string name="notify_maintenance">Технические работы</string>
+    <string name="notify_updates">Обновления приложения</string>
+    <string name="notify_promotions">Акции</string>
+    <string name="notify_summary">Новых уведомлений — %1$d</string>
 </resources>

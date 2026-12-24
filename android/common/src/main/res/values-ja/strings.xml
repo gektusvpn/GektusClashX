@@ -4,4 +4,9 @@
     <string name="notification_vpn_on">VPN はオンです</string>
     <string name="notification_proxy_on">プロキシはオンです</string>
     <string name="notification_stop">無効にする</string>
+    <string name="notify_news">サービスニュース</string>
+    <string name="notify_maintenance">メンテナンス</string>
+    <string name="notify_updates">アプリの更新</string>
+    <string name="notify_promotions">プロモーション</string>
+    <string name="notify_summary">新しいお知らせ（%1$d件）</string>
 </resources>

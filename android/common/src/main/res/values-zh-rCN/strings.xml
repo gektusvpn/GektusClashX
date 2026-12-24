@@ -4,4 +4,9 @@
     <string name="notification_vpn_on">VPN 已开启</string>
     <string name="notification_proxy_on">代理已开启</string>
     <string name="notification_stop">关闭</string>
+    <string name="notify_news">服务新闻</string>
+    <string name="notify_maintenance">维护</string>
+    <string name="notify_updates">应用更新</string>
+    <string name="notify_promotions">优惠</string>
+    <string name="notify_summary">新通知（%1$d 条）</string>
 </resources>
