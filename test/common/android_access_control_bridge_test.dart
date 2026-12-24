@@ -39,6 +39,7 @@ void main() {
   late Map<String, dynamic> accessControlPatch;
   bool? probeResult;
   String? setupResponse;
+  late String lastAction;
   var startCalls = 0;
 
   setUpAll(() async {
@@ -75,6 +76,7 @@ void main() {
         case 'init':
           return '';
         case 'invokeAction':
+          lastAction = call.arguments as String;
           return setupResponse;
         case 'getAndroidVpnOptions':
           return coreOptions;
@@ -200,6 +202,20 @@ void main() {
       setupResponse = response;
       expect(await ClashLib().setupConfig(candidate), isNotEmpty);
     }
+  });
+
+  test('connection cleanup is a live setup option, not a cold-start command',
+      () async {
+    const params = SetupParams(
+        profileId: 'next', config: {}, selectedMap: {}, testUrl: '');
+    for (final close in [true, false]) {
+      await ClashLib().setupConfig(params, closeConnections: close);
+      final action = jsonDecode(lastAction) as Map;
+      final data = jsonDecode(action['data'] as String) as Map;
+      expect(data['profile-id'], 'next');
+      expect(data['close-connections'] ?? false, close);
+    }
+    expect(params.toJson(), isNot(contains('close-connections')));
   });
 
   test('access control can be persisted without sending a profile', () async {

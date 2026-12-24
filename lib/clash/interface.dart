@@ -29,7 +29,9 @@ mixin ClashInterface {
   FutureOr<String> updateConfig(UpdateParams updateParams);
 
   FutureOr<String> setupConfig(SetupParams setupParams,
-      {String? operationId, String? snapshotKey});
+      {String? operationId,
+      String? snapshotKey,
+      bool closeConnections = false});
 
   Future<String> getAppliedSetup({String? profileId});
 
@@ -255,11 +257,14 @@ abstract class ClashHandlerInterface with ClashInterface {
 
   @override
   Future<String> setupConfig(SetupParams setupParams,
-      {String? operationId, String? snapshotKey}) async {
+      {String? operationId,
+      String? snapshotKey,
+      bool closeConnections = false}) async {
     final data = await Isolate.run(() => json.encode({
           ...setupParams.toJson(),
           if (operationId != null) 'operation-id': operationId,
           if (snapshotKey != null) 'snapshot-key': snapshotKey,
+          if (closeConnections) 'close-connections': true,
         }));
     return invoke<String>(
       method: ActionMethod.setupConfig,

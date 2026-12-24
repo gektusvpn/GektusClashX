@@ -98,9 +98,13 @@ class ClashCore {
       clashInterface.updateConfig(updateParams);
 
   Future<String> setupConfig(SetupParams setupParams,
-          {String? operationId, String? snapshotKey}) =>
+          {String? operationId,
+          String? snapshotKey,
+          bool closeConnections = false}) =>
       clashInterface.setupConfig(setupParams,
-          operationId: operationId, snapshotKey: snapshotKey);
+          operationId: operationId,
+          snapshotKey: snapshotKey,
+          closeConnections: closeConnections);
 
   Future<String> getAppliedSetup({String? profileId}) =>
       clashInterface.getAppliedSetup(profileId: profileId);

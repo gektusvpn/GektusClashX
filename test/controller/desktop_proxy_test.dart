@@ -104,7 +104,9 @@ class _Core extends Fake implements ClashHandlerInterface {
 
   @override
   Future<String> setupConfig(SetupParams params,
-      {String? operationId, String? snapshotKey}) async {
+      {String? operationId,
+      String? snapshotKey,
+      bool closeConnections = false}) async {
     events.add('setup:${params.profileId}:${params.config["tun"]["enable"]}');
     return setupError;
   }

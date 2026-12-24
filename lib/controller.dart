@@ -1096,6 +1096,16 @@ class AppController {
       setup = (params: savedSetup, publishView: () {});
     }
     final params = setup.params;
+    // Use the settings that will take effect on success. The core compares
+    // actual profile IDs, including when attaching to an existing Android VPN.
+    final headers = effectiveProfile?.subscriptionHeaders;
+    final settings = staged?['new-import'] == true &&
+            headers?.apply == SubscriptionApply.once
+        ? headers!.settings
+        : headers?.managedSettings;
+    final personal = _ref.read(appSettingProvider);
+    final closeConnections =
+        (settings?.applyTo(personal) ?? personal).closeConnections;
     String? confirmedOperation;
     String? snapshotKey;
     var liveReceipt = true;
@@ -1175,7 +1185,9 @@ class AppController {
         final String message;
         try {
           message = await clashCore.setupConfig(params,
-              operationId: operation, snapshotKey: operation);
+              operationId: operation,
+              snapshotKey: operation,
+              closeConnections: closeConnections);
         } finally {
           _submittedSetup = null;
         }
@@ -1284,8 +1296,8 @@ class AppController {
           .catchError((Object _) {}));
     } else {
       snapshotKey = utils.id;
-      final message =
-          await clashCore.setupConfig(params, snapshotKey: snapshotKey);
+      final message = await clashCore.setupConfig(params,
+          snapshotKey: snapshotKey, closeConnections: closeConnections);
       if (message.isNotEmpty) {
         checkResourceFailure(message);
         final compatibility = parseCoreCompatibilityError(message);
