@@ -1,4 +1,5 @@
 #include "my_application.h"
+#include "desktop_notices.h"
 
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
@@ -135,6 +136,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_show(GTK_WIDGET(window));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  register_desktop_notices(view, application);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
