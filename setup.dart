@@ -7,6 +7,8 @@ import 'package:args/command_runner.dart';
 import 'package:path/path.dart';
 import 'package:crypto/crypto.dart';
 
+import 'lib/notify/source.dart';
+
 enum Target {
   windows,
   linux,
@@ -154,6 +156,35 @@ class Build {
   static String get appVersion {
     final ref = Platform.environment["GITHUB_REF_NAME"]?.trim() ?? "";
     return RegExp(r'^v\d').hasMatch(ref) ? ref : "";
+  }
+
+  // Pass the pair separator "|" and multiple origins intact, including on
+  // Windows where flutter.bat is launched through the command shell.
+  static List<String> get notifyArgs {
+    final definitions = <String, String>{};
+    for (final name in [
+      'GEKTUS_NOTIFY_SOURCES',
+      'GEKTUS_NOTIFY_ACTION_HOSTS',
+    ]) {
+      final value = Platform.environment[name]?.trim() ?? '';
+      if (value.isNotEmpty) definitions[name] = value;
+    }
+    if (definitions.isEmpty) return const [];
+    final sources = definitions['GEKTUS_NOTIFY_SOURCES'];
+    if (sources != null) {
+      final allowed = NotifySources(sources, '');
+      for (final pair in sources.split(';')) {
+        final fields = pair.trim().split('|');
+        if (fields.length != 2 ||
+            !allowed.matches(fields.first, fields.last)) {
+          throw FormatException('Invalid GEKTUS_NOTIFY_SOURCES pair');
+        }
+      }
+    }
+    final file = File(join('.dart_tool', 'gektus-notify.json'));
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(jsonEncode(definitions));
+    return ['--dart-define-from-file=${file.path}'];
   }
 
   static final List<String> androidReleaseVersionArgs =
@@ -615,6 +646,7 @@ class BuildCommand extends Command {
         "--dart-define=APP_ENV=$env",
         "--dart-define=CORE_VERSION=$coreVersion",
         "--dart-define=APP_VERSION=${Build.appVersion}",
+        ...Build.notifyArgs,
       ],
       environment: {
         'FLUTTER_XCODE_ARCHS': cpu,
@@ -650,6 +682,7 @@ class BuildCommand extends Command {
         "--dart-define=CORE_SHA256=$token",
         "--dart-define=CORE_VERSION=$coreVersion",
         "--dart-define=APP_VERSION=${Build.appVersion}",
+        ...Build.notifyArgs,
       ],
     );
 
@@ -775,6 +808,7 @@ class BuildCommand extends Command {
         "--dart-define=APP_ENV=$env",
         "--dart-define=CORE_VERSION=$coreVersion",
         "--dart-define=APP_VERSION=${Build.appVersion}",
+        ...Build.notifyArgs,
       ],
     );
 
@@ -1003,6 +1037,7 @@ class BuildCommand extends Command {
         "--dart-define=APP_ENV=$env",
         "--dart-define=CORE_VERSION=$coreVersion",
         "--dart-define=APP_VERSION=${Build.appVersion}",
+        ...Build.notifyArgs,
         ...Build.androidReleaseVersionArgs,
       ],
     );

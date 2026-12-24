@@ -179,6 +179,9 @@ jobs:
           echo "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Setup
+        env:
+          GEKTUS_NOTIFY_SOURCES: ${{ vars.GEKTUS_NOTIFY_SOURCES }}
+          GEKTUS_NOTIFY_ACTION_HOSTS: ${{ vars.GEKTUS_NOTIFY_ACTION_HOSTS }}
         run: dart setup.dart ${{ matrix.platform }} ${{ matrix.arch && format('--arch {0}', matrix.arch) }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }}
 
       - name: Check the macOS disk image before signing the feed
