@@ -320,7 +320,6 @@ class OverrideSwitch extends ConsumerWidget {
       ),
     );
     return CommonCard(
-      onPressed: () {},
       type: CommonCardType.filled,
       radius: 18,
       child: ListItem.switchItem(
@@ -383,6 +382,7 @@ class RuleTitle extends ConsumerWidget {
     return FilledButtonTheme(
       data: const FilledButtonThemeData(
         style: ButtonStyle(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           padding: WidgetStatePropertyAll(EdgeInsets.symmetric(
             horizontal: 8,
           )),
@@ -392,6 +392,7 @@ class RuleTitle extends ConsumerWidget {
       child: IconButtonTheme(
         data: const IconButtonThemeData(
           style: ButtonStyle(
+            mouseCursor: WidgetStateMouseCursor.clickable,
             padding: WidgetStatePropertyAll(EdgeInsets.zero),
             visualDensity: VisualDensity.compact,
             iconSize: WidgetStatePropertyAll(20),
@@ -492,6 +493,7 @@ class RuleContent extends ConsumerWidget {
               onTab();
             },
             child: ListTile(
+              mouseCursor: MouseCursor.defer,
               minTileHeight: 0,
               minVerticalPadding: 0,
               titleTextStyle: context.textTheme.bodyMedium?.toJetBrainsMono,

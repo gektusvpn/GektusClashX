@@ -292,10 +292,8 @@ class LogItem extends StatelessWidget {
             Container(
               alignment: Alignment.centerLeft,
               child: CommonChip(
-                onPressed: () {
-                  if (onClick == null) return;
-                  onClick!(log.logLevel.name);
-                },
+                onPressed:
+                    onClick == null ? null : () => onClick!(log.logLevel.name),
                 label: log.logLevel.name,
               ),
             ),

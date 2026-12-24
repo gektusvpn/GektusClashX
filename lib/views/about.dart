@@ -147,6 +147,7 @@ class _AboutViewState extends State<AboutView> {
                           ),
                           const SizedBox(height: 16),
                           InkWell(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
                             onTap: () {
                               unawaited(globalState.openUrl('https://docs.rw'));
                             },

@@ -26,13 +26,18 @@ class CommonChip extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        onDeleted: onPressed ?? () {},
+        onDeleted: onPressed,
+        deleteIcon: const MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Icon(Icons.cancel),
+        ),
         side: BorderSide(color: Theme.of(context).dividerColor.opacity15),
         labelStyle: Theme.of(context).textTheme.bodyMedium,
         label: Text(label),
       );
     }
     return ActionChip(
+      mouseCursor: WidgetStateMouseCursor.clickable,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       avatar: avatar,
       clipBehavior: Clip.antiAlias,
@@ -40,7 +45,7 @@ class CommonChip extends StatelessWidget {
         vertical: 0,
         horizontal: 4,
       ),
-      onPressed: onPressed ?? () {},
+      onPressed: onPressed,
       side: BorderSide(color: Theme.of(context).dividerColor.opacity15),
       labelStyle: Theme.of(context).textTheme.bodyMedium,
       label: Text(label),

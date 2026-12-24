@@ -354,6 +354,7 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
                 : Colors.transparent,
             shape: const CircleBorder(),
             child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               customBorder: const CircleBorder(),
               onTap: () => ref
                   .read(themeSettingProvider.notifier)

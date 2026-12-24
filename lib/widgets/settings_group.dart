@@ -188,6 +188,7 @@ class SettingsChoices<T> extends StatelessWidget {
         return Wrap(spacing: 8, runSpacing: 4, children: [
           for (final entry in labels.entries)
             ChoiceChip(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               label: Text(entry.value),
               selected: entry.key == value,
               showCheckmark: true,

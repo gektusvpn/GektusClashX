@@ -142,6 +142,7 @@ class ConnectionRow extends StatelessWidget {
     ]);
 
     return InkWell(
+      mouseCursor: WidgetStateMouseCursor.clickable,
       onTap: () => _showDetails(context),
       child: LayoutBuilder(builder: (context, bounds) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
