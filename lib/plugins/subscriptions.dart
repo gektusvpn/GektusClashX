@@ -8,6 +8,7 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/subscription_schedule.dart';
 import 'package:gektusclashx/controller.dart';
 import 'package:gektusclashx/models/config.dart';
+import 'package:gektusclashx/notify/controller.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 
@@ -71,6 +72,8 @@ Future<void> runSubscriptionWorker() async {
     })));
     final controller = await ready.future.timeout(const Duration(seconds: 10));
     retry = await controller.autoUpdateProfiles(currentOnly: true);
+    await configureNotifications(
+        globalState.config.currentProfile, globalState.config.profiles);
     nextDeadline = subscriptionDeadline(globalState.config.currentProfile);
   } catch (error) {
     commonPrint.log('Subscription worker failed: ${error.runtimeType}');
