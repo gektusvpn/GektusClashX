@@ -83,7 +83,9 @@ class _IpPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return InkWell(
+      mouseCursor: WidgetStateMouseCursor.clickable,
+      borderRadius: BorderRadius.circular(14),
       onTap: () async {
         if (!detectionState.forceCheck()) {
           await context.showNotifier(appLocalizations.tooFrequentOperation);

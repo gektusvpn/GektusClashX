@@ -30,7 +30,6 @@ class OutboundMode extends StatelessWidget {
                   highlightColor: Colors.transparent,
                   hoverColor: Colors.transparent),
               child: CommonCard(
-                onPressed: () {},
                 info: Info(
                   label: appLocalizations.outboundMode,
                   iconData: Icons.call_split_sharp,

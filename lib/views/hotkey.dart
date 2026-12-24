@@ -230,6 +230,5 @@ class KeyboardKeyBox extends StatelessWidget {
             ),
           ),
         ),
-        onPressed: () {},
       );
 }

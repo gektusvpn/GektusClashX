@@ -16,7 +16,6 @@ class IntranetIP extends StatelessWidget {
             label: appLocalizations.intranetIP,
             iconData: Icons.devices,
           ),
-          onPressed: () {},
           child: Container(
             padding: baseInfoEdgeInsets.copyWith(
               top: 0,

@@ -45,7 +45,6 @@ class _NetworkSpeedState extends State<NetworkSpeed> {
     return SizedBox(
       height: getWidgetHeight(2),
       child: CommonCard(
-        onPressed: () {},
         info: Info(
           label: appLocalizations.networkSpeed,
           iconData: Icons.speed_sharp,
