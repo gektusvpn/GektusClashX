@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'app_release.dart';
+import 'app_update.dart';
 
 class MacOSUpdater {
   static const _channel = MethodChannel('gektusclashx/sparkle');
-  final ready = ValueNotifier(false);
+  // The rail, compact action area and About must all reflect the same
+  // installation staged by Sparkle, including after a channel change.
+  final updates = ValueNotifier<AppUpdateState?>(null);
 
   void bind(Future<void> Function() prepareForTermination) {
     _channel.setMethodCallHandler((call) async {
@@ -14,7 +17,13 @@ class MacOSUpdater {
           await prepareForTermination();
           return true;
         case 'updateReady':
-          ready.value = call.arguments == true;
+          final version = call.arguments;
+          updates.value = version is String && version.isNotEmpty
+              ? AppUpdateState(
+                  release: {'tag_name': version},
+                  phase: AppUpdatePhase.readyToInstall,
+                )
+              : null;
           return null;
         default:
           throw MissingPluginException(call.method);
@@ -29,8 +38,8 @@ class MacOSUpdater {
         'channel': channel.name,
       });
 
-  Future<void> checkOrInstall() =>
-      _channel.invokeMethod(ready.value ? 'installUpdate' : 'checkForUpdates');
+  Future<void> checkOrInstall() => _channel.invokeMethod(
+      updates.value == null ? 'checkForUpdates' : 'installUpdate');
 }
 
 final macOSUpdater = MacOSUpdater();

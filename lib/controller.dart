@@ -71,11 +71,14 @@ class AppController {
   final WidgetRef _ref;
   bool get detailedLogsEnabled =>
       _ref.read(effectiveAppSettingProvider).openLogs;
-  final appUpdateState = ValueNotifier<AppUpdateState?>(null);
+  final appUpdateState = Platform.isMacOS
+      ? macOSUpdater.updates
+      : ValueNotifier<AppUpdateState?>(null);
   CancelToken? _androidAppUpdateCancelToken;
   int _appUpdateGeneration = 0;
 
   void invalidateAppUpdate() {
+    if (Platform.isMacOS) return; // Sparkle still owns the staged installation.
     _appUpdateGeneration++;
     _androidAppUpdateCancelToken?.cancel();
     appUpdateState.value = null;
@@ -1958,6 +1961,15 @@ class AppController {
     }
 
     await prefs.setBool(initializationKey, true);
+  }
+
+  Future<void> installAppUpdate() async {
+    if (!Platform.isMacOS) return installAndroidAppUpdate();
+    try {
+      await macOSUpdater.checkOrInstall();
+    } on PlatformException {
+      globalState.showNotifier(appLocalizations.appUpdateInstallFailed);
+    }
   }
 
   Future<void> openAppUpdateDownload() async {

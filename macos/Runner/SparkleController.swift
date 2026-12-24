@@ -74,14 +74,14 @@ final class SparkleController: NSObject, SPUUpdaterDelegate {
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         installNow = immediateInstallHandler
         menuItem.title = "Install Update and Restart…"
-        channel.invokeMethod("updateReady", arguments: true)
+        channel.invokeMethod("updateReady", arguments: item.displayVersionString)
         return true
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
         installNow = nil
         menuItem.title = "Check for Updates…"
-        channel.invokeMethod("updateReady", arguments: false)
+        channel.invokeMethod("updateReady", arguments: nil)
     }
 
     @objc private func updateFromMenu() {

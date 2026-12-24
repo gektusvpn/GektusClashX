@@ -238,9 +238,9 @@ class _CheckAppUpdateItemState extends ConsumerState<CheckAppUpdateItem> {
     };
     return ListItem(
       title: Platform.isMacOS
-          ? ValueListenableBuilder<bool>(
-              valueListenable: macOSUpdater.ready,
-              builder: (_, ready, __) => Text(ready
+          ? ValueListenableBuilder<AppUpdateState?>(
+              valueListenable: macOSUpdater.updates,
+              builder: (_, update, __) => Text(update != null
                   ? appLocalizations.install
                   : appLocalizations.checkUpdate),
             )

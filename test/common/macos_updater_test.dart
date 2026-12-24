@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gektusclashx/common/app_release.dart';
+import 'package:gektusclashx/common/app_update.dart';
 import 'package:gektusclashx/common/macos_updater.dart';
 
 void main() {
@@ -51,9 +52,12 @@ void main() {
   test('a staged update can be installed without another lookup', () async {
     updater.bind(() async {});
     await updater.checkOrInstall();
-    await fromNative('updateReady', true);
+    await fromNative('updateReady', '1.0.0-pre.3');
+    expect(updater.updates.value?.phase, AppUpdatePhase.readyToInstall);
+    expect(updater.updates.value?.version, '1.0.0-pre.3');
     await updater.checkOrInstall();
-    await fromNative('updateReady', false);
+    await fromNative('updateReady');
+    expect(updater.updates.value, isNull);
     await updater.checkOrInstall();
     expect(calls.map((c) => c.method),
         ['checkForUpdates', 'installUpdate', 'checkForUpdates']);

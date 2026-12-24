@@ -1877,7 +1877,7 @@ class _AppUpdateBanner extends StatelessWidget {
         AppUpdatePhase.downloading =>
           globalState.appController.cancelAndroidAppUpdateDownload,
         AppUpdatePhase.readyToInstall => () => unawaited(
-              globalState.appController.installAndroidAppUpdate(),
+              globalState.appController.installAppUpdate(),
             ),
         AppUpdatePhase.installing => null,
         AppUpdatePhase.failed => state.apk == null
