@@ -23,11 +23,12 @@ jobs:
       github.repository == 'gektusvpn/GektusClashX' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[finish pre3]'))
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.RELEASE_SHA }}
+          # Pin the signer to the commit tested by the Linux job.
+          ref: 7a4742e4ca41d08f1c8ce4e7fb590a20861010b9
       - name: Check the original build and tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,6 +36,7 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
           test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          git diff --exit-code "$RELEASE_SHA" -- macos/Runner/Info.plist
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
             jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" '
               .path == ".github/workflows/build.yaml" and .event == "push" and
@@ -44,6 +46,14 @@ jobs:
             echo "Release already published."
             exit 1
           fi
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.0"
+          cache: false
+      - name: Build and test the Linux signer
+        run: |
+          go build -o "$RUNNER_TEMP/sparkle-sign" tools/macos/sparkle_sign.go
+          python3 -B -m unittest discover -s test/scripts -p 'test_*.py'
       # Use the exact two disk images built from the tag in the original run.
       - uses: actions/download-artifact@v6
         with:
@@ -59,7 +69,7 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           GITHUB_REF_NAME="$RELEASE_TAG" GITHUB_RUN_NUMBER=15 \
-            python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle/bin/sign_update"
+            python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle-sign"
       - uses: actions/upload-artifact@v6
         with:
           name: verified-pre3-feeds
@@ -75,8 +85,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.RELEASE_SHA }}
       - uses: actions/download-artifact@v6
         with:
           github-token: ${{ github.token }}
@@ -93,6 +101,8 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
           test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          git diff --exit-code "$RELEASE_SHA" -- CHANGELOG.md macos/Runner/Info.plist \
+            .github/pre_release_template.md .github/scripts/publish_release.sh
           awk -v heading="## $RELEASE_TAG" '
             $0 == heading { found = 1; next }
             found && /^## / { exit }
@@ -111,6 +121,8 @@ jobs:
               if not file.is_file() or file.is_symlink() or not file.stat().st_size:
                   raise SystemExit('Invalid release file')
           PY
+      - name: Independently verify both feeds and disk images with OpenSSL
+        run: python3 tools/macos/verify_sparkle.py "$RELEASE_TAG" 15
       - name: Publish preview and verified feeds
         env:
           GH_TOKEN: ${{ github.token }}
