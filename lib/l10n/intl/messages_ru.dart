@@ -217,7 +217,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Автозакрытие соединений",
     ),
     "autoCloseConnectionsDesc": MessageLookupByLibrary.simpleMessage(
-      "Автоматически закрывать соединения при смене сервера",
+      "Закрывать старые соединения после смены сервера, профиля или режима",
     ),
     "autoLaunch": MessageLookupByLibrary.simpleMessage("Автозапуск приложения"),
     "autoLaunchDesc": MessageLookupByLibrary.simpleMessage(

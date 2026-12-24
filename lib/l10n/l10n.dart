@@ -2884,10 +2884,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Auto close connections after change node`
+  /// `Close existing connections after switching servers, profiles or routing modes`
   String get autoCloseConnectionsDesc {
     return Intl.message(
-      'Auto close connections after change node',
+      'Close existing connections after switching servers, profiles or routing modes',
       name: 'autoCloseConnectionsDesc',
       desc: '',
       args: [],

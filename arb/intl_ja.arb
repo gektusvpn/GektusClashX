@@ -307,7 +307,7 @@
   "externalLink": "外部リンク",
   "otherContributors": "貢献者",
   "autoCloseConnections": "接続を自動閉じる",
-  "autoCloseConnectionsDesc": "ノード変更後に接続を自動閉じる",
+  "autoCloseConnectionsDesc": "サーバー、プロファイル、ルーティングモードの切り替え後に既存の接続を閉じる",
   "onlyStatisticsProxy": "プロキシのみ統計",
   "onlyStatisticsProxyDesc": "有効化するとプロキシトラフィックのみ統計",
   "crashlytics": "クラッシュレポート",

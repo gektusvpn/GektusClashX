@@ -220,7 +220,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Auto close connections",
     ),
     "autoCloseConnectionsDesc": MessageLookupByLibrary.simpleMessage(
-      "Auto close connections after change node",
+      "Close existing connections after switching servers, profiles or routing modes",
     ),
     "autoLaunch": MessageLookupByLibrary.simpleMessage("Auto launch"),
     "autoLaunchDesc": MessageLookupByLibrary.simpleMessage(

@@ -354,7 +354,7 @@
   "externalLink": "Внешняя ссылка",
   "otherContributors": "Контрибьюторы",
   "autoCloseConnections": "Автозакрытие соединений",
-  "autoCloseConnectionsDesc": "Автоматически закрывать соединения при смене сервера",
+  "autoCloseConnectionsDesc": "Закрывать старые соединения после смены сервера, профиля или режима",
   "onlyStatisticsProxy": "Учитывать только прокси-трафик",
   "onlyStatisticsProxyDesc": "Учитывать в статистике только трафик через прокси",
   "crashlytics": "Отчёты о сбоях",

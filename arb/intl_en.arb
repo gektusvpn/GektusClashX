@@ -360,7 +360,7 @@
   "externalLink": "External link",
   "otherContributors": "Contributors",
   "autoCloseConnections": "Auto close connections",
-  "autoCloseConnectionsDesc": "Auto close connections after change node",
+  "autoCloseConnectionsDesc": "Close existing connections after switching servers, profiles or routing modes",
   "onlyStatisticsProxy": "Count only proxy traffic",
   "onlyStatisticsProxyDesc": "When turned on, only proxy traffic will be counted in statistics",
   "crashlytics": "Crash reports",
