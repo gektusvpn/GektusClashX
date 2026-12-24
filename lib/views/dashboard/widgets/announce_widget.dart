@@ -173,6 +173,7 @@ class AnnouncementCard extends StatelessWidget {
           link: true,
           child: Builder(
               builder: (context) => InkWell(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
                     onTap: () => _open(url),
                     onFocusChange: (focused) {
                       if (focused) revealTVFocus(context);

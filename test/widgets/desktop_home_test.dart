@@ -1205,6 +1205,47 @@ void main() {
     }
   });
 
+  testWidgets('narrow desktop windows keep action cursors after resizing',
+      (tester) async {
+    final container = await _pumpHome(tester, const Size(1200, 840),
+        withNotifications: true, withNews: false, withPlan: true);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final width in [1200.0, 480.0]) {
+      await _resize(tester, container, Size(width, 920));
+      for (final target in [
+        find.byType(NotificationBell),
+        find.byIcon(Icons.support_agent_rounded),
+        find.byType(ProfileSwitcherButton),
+        find.text('Обновить'),
+        find.text('Продлить'),
+        find.text('Канал'),
+        find.text('Включить'),
+        find.descendant(
+          of: find.byType(CommonNavigationBar),
+          matching: find.text('Локации'),
+        ),
+      ]) {
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pumpAndSettle();
+        expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+            SystemMouseCursors.click,
+            reason: '$target at $width');
+      }
+      // The fixture has no URL, so copying the subscription is unavailable.
+      await mouse.moveTo(tester.getCenter(find.byIcon(Icons.share_rounded)));
+      await tester.pumpAndSettle();
+      expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.basic);
+    }
+    await mouse.moveTo(tester.getCenter(find.text('Локации')));
+    await mouse.down(tester.getCenter(find.text('Локации')));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Locations content'), findsOneWidget);
+  });
+
   testWidgets('desktop actions use a click cursor over their interactive area',
       (tester) async {
     final container = await _pumpHome(tester, const Size(1280, 900));

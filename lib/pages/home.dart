@@ -362,15 +362,29 @@ class CommonNavigationBar extends ConsumerWidget {
           child: NavigationBar(
             destinations: [
               for (final (index, item) in navigationItems.indexed)
-                NavigationDestination(
+                Stack(
                   key: ObjectKey(item.label),
-                  icon: _AnimatedNavIcon(
-                    key: ValueKey(item.label),
-                    label: item.label,
-                    fallbackIcon: item.icon,
-                    selected: index == currentIndex,
-                  ),
-                  label: _navigationLabel(item.label, localizations),
+                  children: [
+                    NavigationDestination(
+                      icon: _AnimatedNavIcon(
+                        key: ValueKey(item.label),
+                        label: item.label,
+                        fallbackIcon: item.icon,
+                        selected: index == currentIndex,
+                      ),
+                      label: _navigationLabel(item.label, localizations),
+                    ),
+                    // NavigationDestination doesn't expose its InkResponse's
+                    // cursor. Let taps and hover still reach the destination.
+                    if (system.isDesktop)
+                      const Positioned.fill(
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          opaque: false,
+                          hitTestBehavior: HitTestBehavior.translucent,
+                        ),
+                      ),
+                  ],
                 ),
             ],
             onDestinationSelected: (index) {

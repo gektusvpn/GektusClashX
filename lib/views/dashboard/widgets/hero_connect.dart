@@ -272,7 +272,6 @@ class HeroConnect extends ConsumerWidget {
             sub: sub,
             resetDate: profile.trafficRefillDate,
             isAndroidTV: false,
-            isWide: isWide,
             isUpdating: profile.isUpdating,
             onUpdate: () => globalState.appController.refreshProfile(profile),
             buyPlanUrl: buyPlanUrl,
@@ -795,7 +794,6 @@ class _SubscriptionCard extends ConsumerWidget {
     required this.buyPlanUrl,
     required this.buyTrafficUrl,
     required this.shareUrl,
-    this.isWide = false,
   });
 
   final SubscriptionInfo sub;
@@ -806,7 +804,6 @@ class _SubscriptionCard extends ConsumerWidget {
   final String? buyPlanUrl;
   final String? buyTrafficUrl;
   final String? shareUrl;
-  final bool isWide;
 
   Future<void> _share(BuildContext context) async {
     final url = shareUrl?.trim();
@@ -1157,8 +1154,6 @@ class _SubscriptionCard extends ConsumerWidget {
                         primary ? null : colorScheme.onSurfaceVariant,
                     backgroundColor:
                         primary ? null : colorScheme.surfaceContainerHighest,
-                    enabledMouseCursor:
-                        isWide ? SystemMouseCursors.click : null,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: Size(0, minHeight),
                     tapTargetSize: MaterialTapTargetSize.padded,
@@ -2136,7 +2131,6 @@ class _ServiceLinksCard extends StatelessWidget {
               isFirst: index == 0,
               isLast: index == links.length - 1,
               isAndroidTV: false,
-              isWide: isWide,
             ),
             if (index != links.length - 1) const SizedBox(height: 2),
           ],
@@ -2152,14 +2146,12 @@ class _ServiceLinkButton extends StatefulWidget {
     required this.isFirst,
     required this.isLast,
     required this.isAndroidTV,
-    this.isWide = false,
   });
 
   final _ServiceLink link;
   final bool isFirst;
   final bool isLast;
   final bool isAndroidTV;
-  final bool isWide;
 
   @override
   State<_ServiceLinkButton> createState() => _ServiceLinkButtonState();
@@ -2202,7 +2194,7 @@ class _ServiceLinkButtonState extends State<_ServiceLinkButton> {
           shape: RoundedRectangleBorder(borderRadius: borderRadius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            mouseCursor: widget.isWide ? SystemMouseCursors.click : null,
+            mouseCursor: WidgetStateMouseCursor.clickable,
             focusColor: colorScheme.primary.withValues(alpha: 0.24),
             onTap: () => unawaited(widget.link.open?.call(context) ??
                 globalState.openUrl(widget.link.url!)),

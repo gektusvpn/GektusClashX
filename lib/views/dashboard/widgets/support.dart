@@ -225,6 +225,7 @@ class _SupportMethodOption extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           autofocus: isAndroidTV && isFirst,
           focusColor: colorScheme.primary.withValues(alpha: 0.24),
           onTap: onPressed,

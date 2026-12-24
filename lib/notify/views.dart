@@ -291,6 +291,7 @@ class _NoticeCard extends StatelessWidget {
             button: true,
             label: unread ? l.notifyUnread : l.notifyRead,
             child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               onTap: onToggle,
               child: Padding(
                 padding: const EdgeInsets.all(16),
