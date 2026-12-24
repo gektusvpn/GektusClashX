@@ -4,15 +4,14 @@
     <title>GektusClashX (arm64)</title>
     <sparkle:bundleIdentifier>com.gektus.clashx</sparkle:bundleIdentifier>
     <item>
-      <title>GektusClashX 1.0.0-pre.3</title>
-      <sparkle:version>15</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-pre.3</sparkle:shortVersionString>
+      <title>GektusClashX 1.0.0</title>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>testing</sparkle:channel>
-      <enclosure url="https://github.com/gektusvpn/GektusClashX/releases/download/v1.0.0-pre.3/GektusClashX-macos-arm64.dmg" length="65436898" type="application/octet-stream" sparkle:edSignature="B85Mke+39zhv2IQQ9L14yecPk5vMpREitRwgQs10vAA0JPj70AX5Rcb4bMSA7d4ZwuTKKZYPLr5oYI1e0YpiBw==" />
+      <enclosure url="https://github.com/gektusvpn/GektusClashX/releases/download/v1.0.0/GektusClashX-macos-arm64.dmg" length="65721890" type="application/octet-stream" sparkle:edSignature="DpCJ8kPUtt1AkYG35nNDSnkybxqmCYfu6/jS6bPbZn1dk/fAgeAU5R66qWoiSCRVhoCzig4ECdMGLKx+GrhCDQ==" />
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: CBeTRrk1Elbu14JiKR3IzwN4lAVqU0cG48lWzuRzi9SJ9tpzo9GHs03hVAR2DWO/L9go34CqKDAUoG20TouLDg==
-length: 871
+edSignature: wko61LfhjdklMPIZAm4XLIVWTiKUucSv1PFHEEkkwVwGk/s1TFTWRfe6hsMHJeLkSZegYuY5wDpVFXArbPTLCg==
+length: 804
 -->
