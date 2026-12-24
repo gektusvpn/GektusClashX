@@ -7,6 +7,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:gektusclashx/clash/core.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/enum/enum.dart';
+import 'package:gektusclashx/notify/source.dart';
 import 'package:gektusclashx/utils/device_info_service.dart';
 
 import '../common/profile_candidate.dart';
@@ -287,6 +288,16 @@ extension ProfileExtension on Profile {
         providerHeaders[key] = values.first;
       }
     });
+
+    final feed = providerHeaders[NotifySources.header];
+    final origin = response.extra['verifiedOrigin'];
+    if (feed != null &&
+        origin is String &&
+        response.headers[NotifySources.header]?.length == 1 &&
+        NotifySources.configured.matches(origin, feed) &&
+        NotifySources.configured.matches(url, feed)) {
+      providerHeaders[NotifySources.verified] = feed;
+    }
 
     final minimum =
         normalizeMinCoreVersion(providerHeaders[minCoreVersionHeader]);

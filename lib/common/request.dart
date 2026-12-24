@@ -11,6 +11,7 @@ import 'package:gektusclashx/clash/desktop_start.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/common/diagnostics.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/source.dart';
 import 'package:gektusclashx/state.dart';
 
 class Request {
@@ -46,6 +47,11 @@ class Request {
     });
   }
   late final Dio _dio;
+  // Do not inherit the legacy bad-certificate exception for trusted origins.
+  late final Dio _verifiedDio = Dio(_dio.options.copyWith())
+    ..httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () => HttpClient()..badCertificateCallback = null,
+    );
   late final Dio _clashDio;
   String? userAgent;
 
@@ -61,7 +67,8 @@ class Request {
     final requestHeaders = headers ?? {};
     requestHeaders['User-Agent'] = globalState.ua;
 
-    final dio = _dio;
+    final strict = normalizedUrl == url && NotifySources.configured.trusts(url);
+    final dio = strict ? _verifiedDio : _dio;
 
     Future<Response<ResponseBody>> load(String address,
             {required bool redirects}) =>
@@ -75,7 +82,8 @@ class Request {
             ));
 
     var response = await load(url, redirects: false);
-    if (response.isRedirect) {
+    final direct = !response.isRedirect;
+    if (!direct) {
       final newUrl = response.headers.value('location');
       await response.data?.stream.listen((_) {}).cancel();
       if (newUrl == null) {
@@ -98,6 +106,10 @@ class Request {
       }
     }
     return Response<Uint8List>(
+      extra: {
+        if (strict && direct && response.statusCode == 200)
+          'verifiedOrigin': Uri.parse(url).origin
+      },
       data: bytes.takeBytes(),
       headers: response.headers,
       requestOptions: response.requestOptions,
