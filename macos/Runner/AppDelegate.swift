@@ -1,11 +1,13 @@
 import Cocoa
 import FlutterMacOS
+import UserNotifications
 import window_ext
 import LaunchAtLogin
 
 @main
 class AppDelegate: FlutterAppDelegate {
     private var sparkle: SparkleController?
+    private var notices: DesktopNotices?
     var statusBarController: StatusBarController?
     var zashboardChannel: FlutterMethodChannel?
     var zashboardWindowController: ZashboardWindowController?
@@ -38,6 +40,11 @@ class AppDelegate: FlutterAppDelegate {
         let updater = SparkleController(messenger: mainController.engine.binaryMessenger)
         sparkle = updater
         statusBarController = StatusBarController(flutterUIPopover, updater: updater)
+        notices = DesktopNotices(messenger: mainController.engine.binaryMessenger) { [weak self] in
+            guard let self = self else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            if !self.flutterUIPopover.isShown { self.statusBarController?.showPopover(self) }
+        }
         
         setupStatusBarChannel(flutterViewController: mainController)
         setupZashboardChannel(flutterViewController: mainController)
@@ -213,5 +220,96 @@ class AppDelegate: FlutterAppDelegate {
             }
         }
         return true
+    }
+}
+
+/// Keep notification activation on the main engine, including a cold start
+/// from Notification Center before the current subscription is loaded.
+private final class DesktopNotices: NSObject, UNUserNotificationCenterDelegate {
+    private let channel: FlutterMethodChannel
+    private let center = UNUserNotificationCenter.current()
+    private let identifier = "gektus-notify"
+    private let reveal: () -> Void
+    private var ready = false
+    private var pending: String?
+
+    init(messenger: FlutterBinaryMessenger, reveal: @escaping () -> Void) {
+        self.reveal = reveal
+        channel = FlutterMethodChannel(name: "com.gektus.clashx/desktop-notices",
+                                       binaryMessenger: messenger)
+        super.init()
+        center.delegate = self
+        channel.setMethodCallHandler { [weak self] call, result in
+            guard let self = self else { result(FlutterMethodNotImplemented); return }
+            switch call.method {
+            case "status":
+                self.center.getNotificationSettings { settings in
+                    let status: String
+                    switch settings.authorizationStatus {
+                    case .notDetermined: status = "ask"
+                    case .denied: status = "denied"
+                    default: status = "allowed"
+                    }
+                    DispatchQueue.main.async { result(status) }
+                }
+            case "request":
+                // Only triggered by the explicit system notifications toggle.
+                self.center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    DispatchQueue.main.async { result(granted ? "allowed" : "denied") }
+                }
+            case "ready":
+                self.ready = true
+                result(self.pending)
+                self.pending = nil
+            case "cancel":
+                self.center.removePendingNotificationRequests(withIdentifiers: [self.identifier])
+                self.center.removeDeliveredNotifications(withIdentifiers: [self.identifier])
+                result(nil)
+            case "show":
+                guard let args = call.arguments as? [String: String],
+                      let title = args["title"], let body = args["body"],
+                      let target = args["target"] else {
+                    result(FlutterError(code: "invalid", message: nil, details: nil))
+                    return
+                }
+                let content = UNMutableNotificationContent()
+                content.title = title
+                content.body = body
+                content.sound = .default
+                content.userInfo = ["target": target]
+                let request = UNNotificationRequest(identifier: self.identifier,
+                                                    content: content, trigger: nil)
+                self.center.add(request) { _ in DispatchQueue.main.async { result(nil) } }
+            default:
+                result(FlutterMethodNotImplemented)
+            }
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completion([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completion: @escaping () -> Void) {
+        let request = response.notification.request
+        guard request.identifier == identifier,
+              response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let target = request.content.userInfo["target"] as? String else {
+            completion()
+            return
+        }
+        DispatchQueue.main.async {
+            self.reveal()
+            if self.ready {
+                self.channel.invokeMethod("tap", arguments: target)
+            } else {
+                self.pending = target
+            }
+            completion()
+        }
     }
 }
