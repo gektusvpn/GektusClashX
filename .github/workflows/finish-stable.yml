@@ -1,0 +1,205 @@
+name: Finish v1.0.0 on Apple Silicon
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/finish-stable.yml]
+  workflow_dispatch:
+
+concurrency: finish-v1-0-0
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SOURCE_RUN: '51624777746'
+  RELEASE_SHA: '7f5e65e78f77461ddb4d51585fa3cac9ce3131d2'
+  RELEASE_TAG: v1.0.0
+  MAC_BUILD: '16'
+  IS_STABLE: 'true'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  validate:
+    if: github.repository == 'gektusvpn/GektusClashX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Verify the failed tag build before resuming
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" --argjson number "$MAC_BUILD" '
+              .path == ".github/workflows/build.yaml" and .event == "push" and
+              .head_sha == $sha and .head_branch == $tag and .run_number == $number and
+              .status == "completed" and .conclusion == "failure"' >/dev/null
+          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo "This tag is already published."
+            exit 1
+          fi
+
+  build:
+    needs: validate
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - name: Check host and Intel execution support
+        run: |
+          test "$(uname -m)" = arm64
+          if [[ "${{ matrix.arch }}" == amd64 ]]; then
+            test "$(/usr/bin/arch -x86_64 /usr/bin/uname -m)" = x86_64
+          fi
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.7'
+          cache: true
+      - run: flutter pub get
+      - name: Build the tagged stable app with the original Sparkle build number
+        env:
+          GEKTUS_NOTIFY_SOURCES: ${{ vars.GEKTUS_NOTIFY_SOURCES }}
+          GEKTUS_NOTIFY_ACTION_HOSTS: ${{ vars.GEKTUS_NOTIFY_ACTION_HOSTS }}
+        run: |
+          set -eo pipefail
+          GITHUB_REF_NAME="$RELEASE_TAG" GITHUB_RUN_NUMBER="$MAC_BUILD" \
+            dart setup.dart macos --arch ${{ matrix.arch }} --env stable 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Report build errors
+        if: failure()
+        run: |
+          if [[ -f "$RUNNER_TEMP/build.log" ]]; then
+            grep -Ei 'error:|failed|exception:|not found|not supported' "$RUNNER_TEMP/build.log" |
+              tail -12 | while IFS= read -r line; do echo "::error::${line:0:500}"; done
+          fi
+      - name: Check the disk image and run the bundled core
+        run: |
+          if [[ "${{ matrix.arch }}" == amd64 ]]; then
+            /usr/bin/arch -x86_64 /bin/bash tools/macos/check_dmg.sh amd64
+          else
+            bash tools/macos/check_dmg.sh arm64
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: artifact-macos-${{ matrix.arch }}
+          path: dist/GektusClashX-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          overwrite: true
+
+  sign-macos:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/sparkle-sign" tools/macos/sparkle_sign.go
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: artifact-macos-*
+          path: dist
+          merge-multiple: true
+      - run: bash tools/macos/feeds.sh prepare
+      - name: Sign and verify the DMGs and appcasts
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          GITHUB_REF_NAME="$RELEASE_TAG" GITHUB_RUN_NUMBER="$MAC_BUILD" \
+            python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle-sign"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sparkle-feeds
+          path: feeds/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: sign-macos
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Retrieve only the five successful Android, Windows and Linux builds
+        uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          artifact-ids: '17784629797,17785257916,17785211740,17783714404,17783243710'
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: artifact-macos-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v6
+        with:
+          name: sparkle-feeds
+          path: feeds
+      - name: Verify tag, both signatures per architecture and all eleven downloads
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          python3 tools/macos/verify_sparkle.py "$RELEASE_TAG" "$MAC_BUILD"
+          awk -v heading="## $RELEASE_TAG" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release.md
+          grep -q '[^[:space:]]' release.md
+          sed "s|VERSION|${RELEASE_TAG#v}|g" .github/release_template.md >> release.md
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+          tag = os.environ["RELEASE_TAG"]
+          base = "https://github.com/" + os.environ["GITHUB_REPOSITORY"] + "/releases/download/" + tag + "/"
+          body = Path("release.md").read_text()
+          expected = set(re.findall(re.escape(base) + r'([A-Za-z0-9_.-]+)"', body))
+          dist = Path("dist")
+          if len(expected) != 11 or expected != {p.name for p in dist.iterdir()}:
+              raise SystemExit("Release assets do not match the stable download table")
+          assets = []
+          for name in sorted(expected):
+              path = dist / name
+              if not path.is_file() or path.is_symlink() or path.stat().st_size == 0:
+                  raise SystemExit(f"Invalid release asset: {name}")
+              with path.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              (dist / (name + ".sha256")).write_text(f"{digest}  ./{name}\n")
+              assets.append({"name": name, "browser_download_url": base + name,
+                             "digest": "sha256:" + digest, "size": path.stat().st_size})
+          manifest = {"tag_name": tag, "prerelease": False, "draft": False, "body": body, "assets": assets}
+          (dist / "update.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
+          PY
+      - name: Publish the stable release and verify the hosted DMGs before updating Sparkle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_FILE: ./release.md
+          RELEASE_ASSET_DIR: ./dist
+        run: |
+          bash .github/scripts/publish_release.sh
+          GITHUB_REF_NAME="$RELEASE_TAG" bash tools/macos/feeds.sh publish
