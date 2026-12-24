@@ -6,6 +6,7 @@ GektusClashX 1.0 brings the desktop layout to tablets, adds macOS support and ma
 - With Auto close connections enabled, the app closes existing connections only after a successful profile switch.
 - See the active server in nested groups, check latency and customize the Locations layout for each subscription.
 - Search connections by destination, group or rule and see how each connection is routed.
+- On desktop, the pointer now indicates which buttons, list items and shortcuts are clickable, even in narrow windows.
 - Read provider messages in the notification center. All categories, including offers, are enabled by default. You can turn them off in Settings.
 - On Android, subscriptions can refresh in the background. Turn off the VPN directly from its notification.
 - On Android TV, use the remote to switch groups, select a location and control the VPN from the navigation rail.
