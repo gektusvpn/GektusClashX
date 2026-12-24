@@ -518,6 +518,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openLinkFailed": MessageLookupByLibrary.simpleMessage("无法在此设备上打开链接"),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("打开日志文件夹"),
+    "openMainWindow": MessageLookupByLibrary.simpleMessage("打开主窗口"),
     "openOnPhone": MessageLookupByLibrary.simpleMessage("在手机上打开"),
     "openOnTV": MessageLookupByLibrary.simpleMessage("在电视上打开"),
     "openPanel": MessageLookupByLibrary.simpleMessage("打开面板"),

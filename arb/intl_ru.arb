@@ -695,6 +695,7 @@
   "zashboardInApp": "Открывать zashboard в приложении",
   "zashboardInAppDesc": "Показывать панель во встроенном браузере, не переключаясь на внешний",
   "openPanel": "Открыть панель",
+  "openMainWindow": "Открыть приложение",
   "downloadingZashboard": "Качаю Zashboard…",
   "buyMoreTraffic": "Докупить трафик",
   "openOnPhone": "Открыть на телефоне",

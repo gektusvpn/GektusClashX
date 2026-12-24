@@ -597,6 +597,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openLinkFailed": MessageLookupByLibrary.simpleMessage("この端末でリンクを開けませんでした"),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("ログフォルダを開く"),
+    "openMainWindow": MessageLookupByLibrary.simpleMessage("メインウインドウを開く"),
     "openOnPhone": MessageLookupByLibrary.simpleMessage("スマートフォンで開く"),
     "openOnTV": MessageLookupByLibrary.simpleMessage("テレビで開く"),
     "openPanel": MessageLookupByLibrary.simpleMessage("パネルを開く"),

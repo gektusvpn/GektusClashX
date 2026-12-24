@@ -19,7 +19,9 @@ import 'setting.dart';
 import 'tab.dart';
 
 class ProxiesView extends ConsumerStatefulWidget {
-  const ProxiesView({super.key});
+  const ProxiesView({super.key, this.onOpenMainWindow});
+
+  final VoidCallback? onOpenMainWindow;
 
   @override
   ConsumerState<ProxiesView> createState() => _ProxiesViewState();
@@ -139,6 +141,13 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
           ),
         ],
         Consumer(builder: _moreActions),
+        if (widget.onOpenMainWindow != null)
+          CommonHeaderIconButton(
+            tooltip: appLocalizations.openMainWindow,
+            mouseCursor: SystemMouseCursors.click,
+            onPressed: widget.onOpenMainWindow,
+            icon: const Icon(Icons.open_in_full_rounded),
+          ),
       ];
 
   Widget _moreActions(BuildContext context, WidgetRef ref, Widget? child) =>
@@ -213,7 +222,8 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> with PageMixin {
         if (prev == next) {
           return;
         }
-        if (next.pageLabel == PageLabel.proxies) {
+        if (widget.onOpenMainWindow != null ||
+            next.pageLabel == PageLabel.proxies) {
           _hasProviders = next.hasProviders;
           _isTab = next.type == ProxiesType.tab;
           initPageState();

@@ -607,6 +607,7 @@
   "zashboardInApp": "アプリ内で zashboard を開く",
   "zashboardInAppDesc": "外部ブラウザに切り替えず、内蔵ブラウザでパネルを表示します",
   "openPanel": "パネルを開く",
+  "openMainWindow": "メインウインドウを開く",
   "downloadingZashboard": "Zashboard をダウンロード中…",
   "buyMoreTraffic": "追加トラフィックを購入",
   "otherAddMethods": "別の方法",

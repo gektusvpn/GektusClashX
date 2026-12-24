@@ -5289,6 +5289,16 @@ class AppLocalizations {
     return Intl.message('Open panel', name: 'openPanel', desc: '', args: []);
   }
 
+  /// `Open main window`
+  String get openMainWindow {
+    return Intl.message(
+      'Open main window',
+      name: 'openMainWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Downloading Zashboard…`
   String get downloadingZashboard {
     return Intl.message(

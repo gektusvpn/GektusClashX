@@ -822,6 +822,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Could not open the link on this device",
     ),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("Open logs folder"),
+    "openMainWindow": MessageLookupByLibrary.simpleMessage("Open main window"),
     "openOnPhone": MessageLookupByLibrary.simpleMessage("Open on your phone"),
     "openOnTV": MessageLookupByLibrary.simpleMessage("Open on TV"),
     "openPanel": MessageLookupByLibrary.simpleMessage("Open panel"),

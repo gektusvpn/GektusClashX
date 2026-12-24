@@ -867,6 +867,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "openLogsFolder": MessageLookupByLibrary.simpleMessage(
       "Открыть папку логов",
     ),
+    "openMainWindow": MessageLookupByLibrary.simpleMessage(
+      "Открыть приложение",
+    ),
     "openOnPhone": MessageLookupByLibrary.simpleMessage("Открыть на телефоне"),
     "openOnTV": MessageLookupByLibrary.simpleMessage("Открыть на ТВ"),
     "openPanel": MessageLookupByLibrary.simpleMessage("Открыть панель"),
