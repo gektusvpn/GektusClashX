@@ -351,6 +351,27 @@ Usage:
 gektusclashx-buy-traffic-url: https://example.com/buy-traffic
 ```
 
+### `gektusclashx-notifications-url`
+
+Selects a shared public HTTPS feed for the active subscription. The build must allow the exact subscription origin and feed URL pair. Requires a verified direct subscription response. See the [sample GektusNotify feed](../test/fixtures/notify/latest.json).
+
+```http
+gektusclashx-notifications-url: https://notify.example.org/v1/latest.json
+```
+
+For GitHub Actions builds, open **Settings → Secrets and variables → Actions → Variables** and create a repository variable named `GEKTUS_NOTIFY_SOURCES`. The following value matches the sample header above.
+
+```text
+https://sub.example.org|https://notify.example.org/v1/latest.json
+```
+
+Use the HTTPS origin of the subscription server without a path or trailing slash on the left and the exact shared feed URL on the right. Separate multiple pairs with `;`. Both addresses ship in the app, so use only public values without tokens. The app skips feed requests when the variable is unset. Rebuild the app after changing the variable.
+
+When composing a post in the bot, follow the [Android notification guidelines](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications).
+Aim for a `title` of up to 30 characters and put the key information in the first 40 characters of `message`. Android already shows the app name.
+Expanding the notification reveals more text. The notification center shows the full message.
+The format still accepts up to 120 and 4000 characters respectively.
+
 ### `gektusclashx-news-url`
 
 RSS 2.0, Atom or JSON Feed 1/1.1 URL. The Home card opens the latest

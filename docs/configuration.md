@@ -361,6 +361,27 @@ gektusclashx-buy-plan-url: https://example.com/pay
 gektusclashx-buy-traffic-url: https://example.com/buy-traffic
 ```
 
+### `gektusclashx-notifications-url`
+
+Выбирает общую публичную HTTPS-ленту для активной подписки. В сборке должна быть разрешена точная пара из источника подписки и URL ленты. Требуется прямой ответ подписки с проверенным сертификатом. См. [пример ленты GektusNotify](../test/fixtures/notify/latest.json).
+
+```http
+gektusclashx-notifications-url: https://notify.example.org/v1/latest.json
+```
+
+Для сборки в GitHub Actions откройте **Settings → Secrets and variables → Actions → Variables** и создайте переменную репозитория `GEKTUS_NOTIFY_SOURCES`. Значение ниже разрешает серверу подписок `sub.example.org` указывать ленту из примера.
+
+```text
+https://sub.example.org|https://notify.example.org/v1/latest.json
+```
+
+Слева укажите HTTPS-адрес сервера подписок без пути и завершающего слеша, справа — точный URL общей ленты. Несколько пар разделяйте символом `;`. Оба адреса входят в сборку, поэтому используйте только публичные значения без токенов. Если переменная не задана, приложение не запрашивает ленту. После изменения переменной потребуется новая сборка.
+
+При подготовке публикации в боте ориентируйтесь на [рекомендации Android](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications).
+Уложите заголовок `title` в 30 символов, а главное в начале `message` — в 40. Название приложения уже есть в шапке уведомления.
+В раскрытой карточке Android покажет больше текста. Полное сообщение доступно в центре уведомлений.
+Ограничения формата остаются прежними — 120 и 4000 символов соответственно.
+
 ### `gektusclashx-news-url`
 
 URL RSS 2.0, Atom или JSON Feed 1/1.1 с новостями сервиса. На главной
