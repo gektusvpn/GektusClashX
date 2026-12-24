@@ -344,7 +344,7 @@ class AppController {
   // would clobber the optimistic startTime, tearing down a live tunnel's UI.
   bool _statusOpInFlight = false;
   Future<void> _configSetup = Future.value();
-  String? _applyingFirstImport;
+  String? _selectionHandledBySetup;
   ({String profile, String operation})? _submittedSetup;
   Future<void> _coldStartWrites = Future.value();
   ({
@@ -504,6 +504,27 @@ class AppController {
     // handleChangeProfile() → applyProfile(), so an explicit apply here would
     // run setupConfig twice on the first add.
     _ref.read(currentProfileIdProvider.notifier).value = profile.id;
+  }
+
+  // Riverpod notifies the listeners synchronously. Keep the cache reset on
+  // every selection, but don't enqueue a second setup for an import or rollback.
+  void _selectProfile(String id, {required bool inSetup}) {
+    _selectionHandledBySetup = inSetup ? id : null;
+    try {
+      _ref.read(currentProfileIdProvider.notifier).value = id;
+    } finally {
+      _selectionHandledBySetup = null;
+    }
+  }
+
+  void _restoreWorkingProfile(String? rejectedId, {String? previousId}) {
+    final previous = _groupsProfileId ?? previousId;
+    if (previous != null &&
+        previous != rejectedId &&
+        _ref.read(currentProfileIdProvider) == rejectedId &&
+        _ref.read(profilesProvider).getProfile(previous) != null) {
+      _selectProfile(previous, inSetup: previous == _groupsProfileId);
+    }
   }
 
   Future<void> deleteProfile(String id) async {
@@ -994,13 +1015,20 @@ class AppController {
       }
     }
     if (candidate == null) {
-      final restored = await requested?.checkAndUpdate();
-      if (restored != null &&
-          _ref.read(currentProfileIdProvider) == requested?.id) {
-        _ref.read(profilesProvider.notifier).setProfile(restored);
-      }
-      if (!await _verifySelectedCoreCompatibility()) {
-        throw const _ProfileCompatibilityCheckSuperseded();
+      try {
+        final restored = await requested?.checkAndUpdate();
+        if (restored != null &&
+            _ref.read(currentProfileIdProvider) == requested?.id) {
+          setProfile(restored);
+        }
+        if (!await _verifySelectedCoreCompatibility()) {
+          throw const _ProfileCompatibilityCheckSuperseded();
+        }
+      } on _ProfileCompatibilityCheckSuperseded {
+        rethrow;
+      } catch (_) {
+        _restoreWorkingProfile(requested?.id);
+        rethrow;
       }
     }
     final selected = _ref.read(currentProfileProvider);
@@ -1013,21 +1041,20 @@ class AppController {
             selected?.lastUpdateDate &&
         _ref.read(currentProfileProvider)?.url == selected?.url;
 
-    void checkResourceFailure(String message) {
-      if (!message.startsWith(ProfileResourceException.prefix)) {
-        return;
-      }
+    void handleRejection(String message) {
       if (!stillSelected()) throw const _ProfileCompatibilityCheckSuperseded();
-      // Preparation failed before publication. Keep the UI and the next
-      // restart on the last working profile, without deleting the new one.
-      final previous = _groupsProfileId;
-      if (previous != null &&
-          previous != selected?.id &&
-          _ref.read(profilesProvider).getProfile(previous) != null) {
-        _ref.read(currentProfileIdProvider.notifier).value = previous;
+      _restoreWorkingProfile(selected?.id);
+      if (message.startsWith(ProfileResourceException.prefix)) {
+        throw const ProfileResourceException();
       }
-      throw const ProfileResourceException();
+      final compatibility = parseCoreCompatibilityError(message);
+      if (compatibility != null) throw compatibility;
     }
+
+    bool unconfirmed(String message) =>
+        message == 'setupConfig timed out' ||
+        message == 'setupConfig response unavailable' ||
+        message == 'setupConfig operation in progress';
 
     final effectiveProfile = candidate ?? selected;
     final submitted = staged?['operation'] as String?;
@@ -1044,6 +1071,7 @@ class AppController {
         );
       } catch (error) {
         if (staged?['operation'] == null) await pending!.clear();
+        _restoreWorkingProfile(selected?.id);
         throw SubscriptionStateError(SubscriptionIssue.evaluate, error);
       }
     }
@@ -1087,11 +1115,16 @@ class AppController {
             });
       }
       final realTunEnable = _ref.read(realTunEnableProvider);
-      setup = await globalState.getSetupParams(
-        pathConfig: patchConfig.copyWith.tun(enable: realTunEnable),
-        candidate: candidate,
-        evaluatedCandidate: evaluatedCandidate,
-      );
+      try {
+        setup = await globalState.getSetupParams(
+          pathConfig: patchConfig.copyWith.tun(enable: realTunEnable),
+          candidate: candidate,
+          evaluatedCandidate: evaluatedCandidate,
+        );
+      } catch (_) {
+        _restoreWorkingProfile(selected?.id);
+        rethrow;
+      }
     } else {
       setup = (params: savedSetup, publishView: () {});
     }
@@ -1192,9 +1225,7 @@ class AppController {
           _submittedSetup = null;
         }
         if (message.isNotEmpty) {
-          if (message == 'setupConfig timed out' ||
-              message == 'setupConfig response unavailable' ||
-              message == 'setupConfig operation in progress') {
+          if (unconfirmed(message)) {
             final actual =
                 (await clashCore.getAppliedSetup(profileId: candidate.id))
                     .split('/');
@@ -1202,6 +1233,7 @@ class AppController {
               await _restoreSubscription(
                   pending, await _readProfileCandidate(pending));
               await pending.clear();
+              _restoreWorkingProfile(candidate.id);
               throw SubscriptionStateError(SubscriptionIssue.coreRejected);
             }
             if (actual.length != 3 || actual[1] != operation) {
@@ -1216,9 +1248,7 @@ class AppController {
             await _restoreSubscription(
                 pending, await _readProfileCandidate(pending));
             await pending.clear();
-            checkResourceFailure(message);
-            final compatibility = parseCoreCompatibilityError(message);
-            if (compatibility != null) throw compatibility;
+            handleRejection(message);
             throw SubscriptionStateError(SubscriptionIssue.coreRejected);
           }
         }
@@ -1299,9 +1329,7 @@ class AppController {
       final message = await clashCore.setupConfig(params,
           snapshotKey: snapshotKey, closeConnections: closeConnections);
       if (message.isNotEmpty) {
-        checkResourceFailure(message);
-        final compatibility = parseCoreCompatibilityError(message);
-        if (compatibility != null) throw compatibility;
+        if (!unconfirmed(message)) handleRejection(message);
         throw StateError(message);
       }
       if (selected != null && stillSelected()) {
@@ -1423,8 +1451,8 @@ class AppController {
     }
 
     if (_ref.read(currentProfileIdProvider) != currentProfileId) return;
-    if (_applyingFirstImport == null ||
-        _applyingFirstImport != currentProfileId) {
+    if (currentProfileId == null ||
+        _selectionHandledBySetup != currentProfileId) {
       unawaited(applyProfile());
     }
     _ref.read(logsProvider.notifier).value = FixedList(maxLength);
@@ -2597,7 +2625,7 @@ class AppController {
         await pending.clear();
         rethrow;
       }
-      _applyingFirstImport = draft.id;
+      _selectionHandledBySetup = draft.id;
       try {
         await addProfile(draft.copyWith(label: download.profile.label));
         if (_ref.read(currentProfileIdProvider) != draft.id) return;
@@ -2614,7 +2642,7 @@ class AppController {
         }
         rethrow;
       } finally {
-        _applyingFirstImport = null;
+        _selectionHandledBySetup = null;
       }
     });
   }
