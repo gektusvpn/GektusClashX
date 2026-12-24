@@ -1,12 +1,16 @@
 package com.gektus.clashx
 
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.gektus.clashx.plugins.AppPlugin
 import com.gektus.clashx.plugins.ServicePlugin
 import com.gektus.clashx.plugins.TilePlugin
+import com.gektus.clashx.service.modules.NotificationModule
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import org.json.JSONObject
@@ -14,6 +18,18 @@ import org.json.JSONObject
 class MainActivity : FlutterActivity() {
 
     private var boundEngine: FlutterEngine? = null
+    private var notificationsEnabled = false
+
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        // Covers both the permission dialog and returning from system settings.
+        val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        if (notificationsEnabled != enabled) {
+            notificationsEnabled = enabled
+            sendBroadcast(Intent(NotificationModule.PERMISSION_CHANGED).setPackage(packageName))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyAppTheme()

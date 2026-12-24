@@ -149,8 +149,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private var pendingApkInstall: PendingApkInstall? = null
 
-    private var isBlockNotification: Boolean = false
-
     // Callers waiting on a single in-flight GET_INSTALLED_APPS dialog; same
     // main-thread-only queue pattern as vpnCallBacks.
     private val installedAppsCallbacks = mutableListOf<() -> Unit>()
@@ -707,24 +705,20 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     fun requestNotificationsPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val permission = ContextCompat.checkSelfPermission(
-                GektusClashXApplication.getAppContext(),
-                Manifest.permission.POST_NOTIFICATIONS
-            )
-            if (permission != PackageManager.PERMISSION_GRANTED) {
-                if (isBlockNotification) return
-                if (activityRef?.get() == null) return
-                activityRef?.get()?.let {
-                    ActivityCompat.requestPermissions(
-                        it,
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        NOTIFICATION_PERMISSION_REQUEST_CODE
-                    )
-                    return
-                }
-            }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val activity = activityRef?.get() ?: return
+        if (activity.isFinishing || activity.isDestroyed) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED) {
+            return
         }
+        // Respect an earlier refusal instead of prompting again on each launch.
+        if (ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)) return
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(permission),
+            NOTIFICATION_PERMISSION_REQUEST_CODE,
+        )
     }
 
     private fun isChinaPackage(packageName: String): Boolean {
@@ -876,9 +870,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         permissions: Array<String>,
         grantResults: IntArray
     ): Boolean {
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
-            isBlockNotification = true
-        }
         if (requestCode == GET_INSTALLED_APPS_PERMISSION_REQUEST_CODE) {
             if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
                 // A pre-grant load may have cached the ROM's stripped-down list
