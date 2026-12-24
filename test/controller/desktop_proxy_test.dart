@@ -13,6 +13,7 @@ import 'package:gektusclashx/common/profile_candidate.dart';
 import 'package:gektusclashx/controller.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
+import 'package:gektusclashx/manager/clash_manager.dart';
 import 'package:gektusclashx/models/models.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
@@ -40,6 +41,13 @@ class _Controller extends AppController {
   _Controller(super.context, super.ref);
   AuthorizeCode authorization = AuthorizeCode.success;
   int prompts = 0;
+  int profileApplications = 0;
+
+  @override
+  Future<void> applyProfile({bool silence = false}) async {
+    profileApplications++;
+    await super.applyProfile(silence: silence);
+  }
 
   @override
   Future<AuthorizeCode> authorizeCore() async {
@@ -80,6 +88,16 @@ class _Core extends Fake implements ClashHandlerInterface {
   bool prompt = false;
   List<String> members = ['A', 'B', 'C'];
   String setupError = '';
+  String appliedOperation = '';
+  final setups = <SetupParams>[];
+  final closeOnSwitch = <bool>[];
+
+  @override
+  Future<bool> setState(CoreState state) async => true;
+
+  @override
+  Future<String> getAppliedSetup({String? profileId}) async =>
+      'session/$appliedOperation/';
   Completer<void>? confirmation;
   bool reject = false;
   Completer<Map>? delayedGroups;
@@ -108,6 +126,9 @@ class _Core extends Fake implements ClashHandlerInterface {
       String? snapshotKey,
       bool closeConnections = false}) async {
     events.add('setup:${params.profileId}:${params.config["tun"]["enable"]}');
+    setups.add(params);
+    closeOnSwitch.add(closeConnections);
+    if (setupError.isEmpty) appliedOperation = operationId ?? '';
     return setupError;
   }
 
@@ -177,11 +198,12 @@ class _Core extends Fake implements ClashHandlerInterface {
 }
 
 Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core,
-    {bool header = false}) async {
+    {bool header = false, bool listenForChanges = false}) async {
   initializeNewsTestState();
   clashCore.clashInterface = core;
   globalState.config = const Config(
     themeProps: ThemeProps(),
+    patchClashConfig: ClashConfig(globalUa: 'ProfileTest'),
     currentProfileId: 'test',
     profiles: [Profile(id: 'test', autoUpdateDuration: Duration(hours: 1))],
   );
@@ -195,7 +217,7 @@ Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core,
       ref = widgetRef;
       globalState.measure = Measure.of(context, TextScaler.noScaling);
       globalState.appController = controller = _Controller(context, ref);
-      return Scaffold(
+      final scaffold = Scaffold(
           body: Column(children: [
         if (header)
           const ProxyGroupCard(
@@ -216,10 +238,47 @@ Future<(_Controller, WidgetRef)> _mount(WidgetTester tester, _Core core,
                 )),
         ]),
       ]));
+      return listenForChanges ? ClashManager(child: scaffold) : scaffold;
     }),
   )));
   await tester.pumpAndSettle();
   return (controller, ref);
+}
+
+class _LocalHttp extends HttpOverrides {}
+
+Future<void> _withSubscription(
+    WidgetTester tester,
+    _Core core,
+    Future<void> Function(_Controller controller, WidgetRef ref, String url)
+        run,
+    {Map<String, String> headers = const {}}) async {
+  final (initial, ref) = await _mount(tester, core, listenForChanges: true);
+  ref.read(realTunEnableProvider.notifier).value = true;
+  await tester.runAsync(() async {
+    // Create the setup queue in the same real-time zone as the loopback server.
+    final controller = _Controller(initial.context, ref);
+    globalState.appController = controller;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sendDeviceHeaders', false);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.set('announce', 'New profile');
+      headers.forEach(request.response.headers.set);
+      request.response.write('proxies: []');
+      await request.response.close();
+    });
+    try {
+      await HttpOverrides.runWithHttpOverrides(
+          () => run(controller, ref, 'http://127.0.0.1:${server.port}/sub')
+              .timeout(const Duration(seconds: 8)),
+          _LocalHttp());
+    } finally {
+      await server.close(force: true);
+      await prefs.remove('sendDeviceHeaders');
+    }
+  });
+  expect(tester.takeException(), isNull);
 }
 
 void main() {
@@ -508,6 +567,102 @@ void main() {
     expect(ref.read(getSelectedProxyNameProvider('Servers')), 'A');
   });
 
+  testWidgets('first import applies once without starting the VPN',
+      (tester) async {
+    final core = _Core();
+    await _withSubscription(tester, core, (controller, ref, url) async {
+      ref.read(currentProfileIdProvider.notifier).value = null;
+      ref.read(profilesProvider.notifier).value = [];
+      final applications = controller.profileApplications;
+      await controller.addProfileFromUrlForSync(url);
+      final profile = ref.read(profilesProvider).single;
+      expect(ref.read(currentProfileIdProvider), profile.id);
+      expect(core.setups.single.profileId, profile.id);
+      expect(controller.profileApplications, applications);
+      expect(ref.read(runTimeProvider), isNull);
+    });
+  });
+
+  testWidgets(
+      'import selects the new subscription once and keeps a running VPN online',
+      (tester) async {
+    final core = _Core();
+    await _withSubscription(tester, core, (controller, ref, url) async {
+      ref.read(runTimeProvider.notifier).value = 12345;
+      await controller.applyProfile(silence: true);
+      await controller.addProfileFromUrlForSync(url);
+      final current = ref.read(currentProfileProvider)!;
+      expect(current.id, isNot('test'));
+      expect(current.url, url);
+      expect(current.providerHeaders['announce'], 'New profile');
+      expect((await preferences.getConfig())?.currentProfileId, current.id);
+      expect(core.setups.map((setup) => setup.profileId), ['test', current.id]);
+      expect(core.closeOnSwitch.last, isTrue);
+      expect(core.appliedOperation, isNotEmpty);
+      expect(controller.profileApplications, 1);
+      expect(ref.read(runTimeProvider), 12345);
+      expect(core.events, isNot(contains('restart')));
+    });
+  });
+
+  testWidgets('rejected import restores the active profile, not the first one',
+      (tester) async {
+    final core = _Core();
+    await _withSubscription(tester, core, (controller, ref, url) async {
+      ref.read(runTimeProvider.notifier).value = 456;
+      await controller.addProfile(
+          const Profile(id: 'working', autoUpdateDuration: Duration(hours: 1)));
+      await controller.applyProfile(silence: true);
+      final applications = controller.profileApplications;
+      core.setupError = 'rejected';
+      await expectLater(
+          controller.addProfileFromUrlForSync(url), throwsStateError);
+      expect(ref.read(currentProfileIdProvider), 'working');
+      expect(ref.read(profilesProvider).map((p) => p.id), ['test', 'working']);
+      expect((await preferences.getConfig())?.currentProfileId, 'working');
+      expect(ref.read(runTimeProvider), 456);
+      expect(core.setups, hasLength(2));
+      expect(controller.profileApplications, applications);
+    });
+  });
+
+  testWidgets('import respects personal connection settings and leaves VPN off',
+      (tester) async {
+    final core = _Core();
+    await _withSubscription(tester, core, (controller, ref, url) async {
+      ref.read(appSettingProvider.notifier).value = const AppSettingProps(
+          overrideProviderSettings: true, closeConnections: false);
+      await controller.addProfileFromUrlForSync(url);
+      expect(ref.read(currentProfileProvider)?.url, url);
+      expect(ref.read(runTimeProvider), isNull);
+      expect(core.closeOnSwitch, [false]);
+    }, headers: {
+      'gektusclashx-apply': 'managed',
+      'gektusclashx-settings': 'close-connections:true',
+    });
+  });
+
+  testWidgets('managed preference applies to the incoming profile only',
+      (tester) async {
+    final core = _Core();
+    await _withSubscription(tester, core, (controller, ref, url) async {
+      await controller.addProfileFromUrlForSync(url);
+      expect(core.closeOnSwitch, [false]);
+      expect(ref.read(appSettingProvider).closeConnections, isTrue);
+      expect(ref.read(effectiveAppSettingProvider).closeConnections, isFalse);
+      final subscription = ref.read(currentProfileProvider)!;
+      ref.read(currentProfileIdProvider.notifier).value = 'test';
+      await controller.applyProfile(silence: true);
+      expect(core.closeOnSwitch, [false, true]);
+      await controller.updateProfile(subscription, background: true);
+      expect(ref.read(currentProfileIdProvider), 'test');
+      expect(core.setups, hasLength(2));
+    }, headers: {
+      'gektusclashx-apply': 'managed',
+      'gektusclashx-settings': 'close-connections:false',
+    });
+  });
+
   testWidgets(
       'failed resource preparation keeps the previous profile on restart',
       (tester) async {
@@ -517,7 +672,7 @@ void main() {
       await controller.applyProfile(silence: true);
       await controller.addProfile(
           const Profile(id: 'second', autoUpdateDuration: Duration(hours: 1)));
-      ref.read(currentProfileIdProvider.notifier).value = 'second';
+      expect(ref.read(currentProfileIdProvider), 'second');
       core.setupError =
           'profile resource preparation: provider "ads-all" has no usable resource';
       await expectLater(
