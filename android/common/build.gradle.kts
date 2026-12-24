@@ -22,6 +22,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.12")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.annotation:annotation-jvm:1.9.1")
     implementation("com.google.code.gson:gson:2.10.1")
