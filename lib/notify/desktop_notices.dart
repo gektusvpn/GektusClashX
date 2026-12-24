@@ -37,10 +37,8 @@ class DesktopNotices {
 
   Future<String?> takeTap() => _invoke<String>('ready');
 
-  Future<String> permission({bool request = false}) async {
-    if (!Platform.isMacOS) return 'allowed';
-    return await _invoke<String>(request ? 'request' : 'status') ?? 'denied';
-  }
+  Future<String> macOSPermission({bool request = false}) async =>
+      await _invoke<String>(request ? 'request' : 'status') ?? 'denied';
 
   Future<void> clear() async {
     _shown.clear();

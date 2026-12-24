@@ -18,9 +18,11 @@ import 'source.dart';
 const _channel = MethodChannel('com.gektus.clashx/notify');
 final notifyProvider = ChangeNotifierProvider((ref) => NotifyController());
 
-String? _source(Profile? p) => p == null
-    ? null
-    : NotifySources.configured.resolve(p.url, p.providerHeaders);
+extension on NotifySources {
+  String? sourceFor(Profile? p) =>
+      p == null ? null : resolve(p.url, p.providerHeaders);
+}
+
 String get _version => globalState.appVersionTag.isEmpty
     ? '${globalState.packageInfo.version}${globalState.isPre ? '-pre' : ''}'
     : globalState.appVersionTag;
@@ -30,8 +32,12 @@ Future<void> configureNotifications(
   try {
     await _channel.invokeMethod<void>('configure', {
       'version': _version,
-      'source': _source(current),
-      'allowed': profiles.map(_source).whereType<String>().toSet().toList(),
+      'source': NotifySources.configured.sourceFor(current),
+      'allowed': profiles
+          .map(NotifySources.configured.sourceFor)
+          .whereType<String>()
+          .toSet()
+          .toList(),
     });
   } catch (_) {
     // A notification failure never fails a subscription refresh.
@@ -54,6 +60,12 @@ void attachNotifications(WidgetRef ref, void Function(String?) open) {
 }
 
 class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
+  NotifyController({NotifySources? sources, bool? isMacOS})
+      : _sources = sources ?? NotifySources.configured,
+        _isMacOS = isMacOS ?? Platform.isMacOS;
+
+  final NotifySources _sources;
+  final bool _isMacOS;
   String? source;
   bool get enabled => source != null && (settings['enabled'] ?? false);
   bool permitted = true;
@@ -85,13 +97,44 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   DesktopFeed? _desktop;
   final _notices = DesktopNotices();
   bool _needsPermission = false;
-  bool get systemEnabled =>
-      permitted && !_needsPermission && (settings['system'] ?? false);
+  bool _requestedPermission = false;
+  bool _requestPending = false;
+  bool get _systemConfigured => settings['system'] ?? false;
+  bool get systemEnabled => permitted && !_needsPermission && _systemConfigured;
 
-  Future<void> _permission({bool request = false}) async {
-    final status = await _notices.permission(request: request);
+  void _applyPermission(String status) {
     _needsPermission = status == 'ask';
     permitted = status != 'denied';
+  }
+
+  Future<void> _permission({bool manual = false}) async {
+    if (!_isMacOS || _requestPending) return;
+    final generation = _generation;
+    final status = await _notices.macOSPermission();
+    if (_disposed || generation != _generation) return;
+    _applyPermission(status);
+    if (!_needsPermission ||
+        !_foreground ||
+        !enabled ||
+        !_systemConfigured ||
+        (_requestedPermission && !manual)) {
+      return;
+    }
+
+    // macOS can leave the prompt unanswered. Keep the inbox and sync running.
+    _requestedPermission = true;
+    _requestPending = true;
+    unawaited(_requestPermission());
+  }
+
+  Future<void> _requestPermission() async {
+    final status = await _notices.macOSPermission(request: true);
+    await _queue(() async {
+      // The decision applies to the app, even if the active profile changed.
+      _requestPending = false;
+      _applyPermission(status);
+      _updateDesktop();
+    });
   }
 
   void _desktopTap(String target) {
@@ -117,8 +160,9 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   void start(void Function(String?) open) {
     _open = open;
     WidgetsBinding.instance.addObserver(this);
-    _foreground = WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground =
+        state == AppLifecycleState.resumed || (!_isMacOS && state == null);
     if (Platform.isAndroid) {
       _channel.setMethodCallHandler((call) async {
         if (call.method == 'changed') await _queue(_snapshot);
@@ -129,8 +173,9 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void bind(Profile? profile, List<Profile> profiles) {
-    final next = _source(profile);
-    final allowed = profiles.map(_source).whereType<String>().toSet();
+    final next = _sources.sourceFor(profile);
+    final allowed =
+        profiles.map(_sources.sourceFor).whereType<String>().toSet();
     final signature = jsonEncode([next, allowed.toList()..sort()]);
     if (_signature == signature) return;
     _signature = signature;
@@ -159,7 +204,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
         await _owner();
         await _snapshot();
       } else {
-        if (_notices.hasDelivery || Platform.isMacOS) {
+        if (_notices.hasDelivery || _isMacOS) {
           await _notices.clear();
         }
         final dir = _dir = await notifyDirectory();
@@ -179,12 +224,13 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
         };
         final desk = DesktopFeed(dir, next);
         if (enabled) await desk.load();
-        if (Platform.isMacOS) await _permission();
-        if (generation != _generation) return;
+        if (generation != _generation || _disposed) return;
+        await _permission();
+        if (generation != _generation || _disposed) return;
         _desktop = desk;
         _bound = true;
         _updateDesktop();
-        if (Platform.isMacOS) {
+        if (_isMacOS) {
           final tap = await _notices.takeTap();
           if (tap != null && generation == _generation) _desktopTap(tap);
         }
@@ -219,7 +265,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (_foreground) {
       unawaited(_queue(() async {
         if (_desktop == null) return;
-        if (Platform.isMacOS) await _permission();
+        await _permission();
         _updateDesktop();
         unawaited(refresh(event: true));
       }));
@@ -292,6 +338,8 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
       bool current() => !_disposed && desk == _desktop && feed == desk.feed;
       unawaited(_queue(() async {
         if (!current() || visible != items) return;
+        // Don't mark a new message as delivered while the user is deciding.
+        if (_requestPending && enabled && _systemConfigured) return;
         await _notices.sync(desk, visible,
             enabled: enabled && systemEnabled,
             current: current,
@@ -367,10 +415,10 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
               .invokeMethod<void>('set', {'key': key, 'value': value});
           await _snapshot();
         } else {
-          if (key == 'system' && value && Platform.isMacOS) {
-            await _permission(request: true);
-          }
           settings[key] = value;
+          if (value && (key == 'system' || key == 'enabled')) {
+            await _permission(manual: key == 'system');
+          }
           if (!enabled) _desktop?.cancel();
           await writeAtomic(
               File('${_dir.path}/settings.json'), jsonEncode(settings));
