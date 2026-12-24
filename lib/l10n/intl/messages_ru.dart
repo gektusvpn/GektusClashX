@@ -460,7 +460,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Прокси-клиент на базе Mihomo с открытым исходным кодом и без рекламы.",
+      "Прокси-клиент на базе Mihomo с открытым исходным кодом.",
     ),
     "detectionTip": MessageLookupByLibrary.simpleMessage(
       "Использует сторонний API. Только для справки",

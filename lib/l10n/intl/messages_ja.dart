@@ -311,7 +311,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteSelectedColor": MessageLookupByLibrary.simpleMessage("選択した色を削除"),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Mihomo ベースのオープンソースのプロキシクライアントです。広告はありません。",
+      "Mihomo ベースのオープンソースのプロキシクライアントです。",
     ),
     "detectionTip": MessageLookupByLibrary.simpleMessage("サードパーティAPIに依存（参考値）"),
     "determiningIp": MessageLookupByLibrary.simpleMessage("IPを確認中..."),

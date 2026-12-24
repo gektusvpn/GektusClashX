@@ -10,7 +10,7 @@
 [![Last Version](https://img.shields.io/github/release/gektusvpn/GektusClashX/all.svg?style=flat-square)](https://github.com/gektusvpn/GektusClashX/releases/)
 [![License](https://img.shields.io/github/license/gektusvpn/GektusClashX?style=flat-square)](LICENSE)
 
-An open-source, ad-free proxy client based on FlClash and ClashMeta. It supports subscriptions and lets providers customize the app’s appearance and behavior.
+An open-source proxy client based on FlClash and ClashMeta. It supports subscriptions and lets providers customize the app’s appearance and behavior.
 
 **Platforms:** Android, Android TV, Windows, Linux, and macOS.
 

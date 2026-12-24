@@ -1609,10 +1609,10 @@ class AppLocalizations {
     );
   }
 
-  /// `An open-source, ad-free proxy client built on Mihomo.`
+  /// `An open-source proxy client built on Mihomo.`
   String get desc {
     return Intl.message(
-      'An open-source, ad-free proxy client built on Mihomo.',
+      'An open-source proxy client built on Mihomo.',
       name: 'desc',
       desc: '',
       args: [],

@@ -172,7 +172,7 @@
   "batteryPromptSetup": "設定する",
   "batteryPromptNever": "今後表示しない",
   "reduceMotion": "動きを減らす",
-  "desc": "Mihomo ベースのオープンソースのプロキシクライアントです。広告はありません。",
+  "desc": "Mihomo ベースのオープンソースのプロキシクライアントです。",
   "startVpn": "VPNを開始中...",
   "stopVpn": "VPNを停止中...",
   "discovery": "新しいバージョンを発見",

@@ -273,7 +273,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteProfileConfirmation": m3,
     "deleteSelectedColor": MessageLookupByLibrary.simpleMessage("删除所选颜色"),
     "deleteTip": m4,
-    "desc": MessageLookupByLibrary.simpleMessage("基于 Mihomo 的开源无广告代理客户端。"),
+    "desc": MessageLookupByLibrary.simpleMessage("基于 Mihomo 的开源代理客户端。"),
     "detectionTip": MessageLookupByLibrary.simpleMessage("依赖第三方api，仅供参考"),
     "determiningIp": MessageLookupByLibrary.simpleMessage("正在获取 IP..."),
     "developerMode": MessageLookupByLibrary.simpleMessage("开发者模式"),

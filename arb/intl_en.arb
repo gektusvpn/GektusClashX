@@ -205,7 +205,7 @@
   "batteryPromptSetup": "Set up",
   "batteryPromptNever": "Don’t remind me again",
   "reduceMotion": "Reduce motion",
-  "desc": "An open-source, ad-free proxy client built on Mihomo.",
+  "desc": "An open-source proxy client built on Mihomo.",
   "startVpn": "Starting VPN...",
   "stopVpn": "Stopping VPN...",
   "discovery": "Discovery a new version",

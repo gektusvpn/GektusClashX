@@ -10,7 +10,7 @@
 [![Last Version](https://img.shields.io/github/release/gektusvpn/GektusClashX/all.svg?style=flat-square)](https://github.com/gektusvpn/GektusClashX/releases/)
 [![License](https://img.shields.io/github/license/gektusvpn/GektusClashX?style=flat-square)](LICENSE)
 
-Многоплатформенный прокси-клиент на базе FlClash и ClashMeta с открытым исходным кодом и без рекламы. Поддерживает подписки и позволяет провайдеру настраивать оформление и поведение приложения.
+Многоплатформенный прокси-клиент на базе FlClash и ClashMeta с открытым исходным кодом. Поддерживает подписки и позволяет провайдеру настраивать оформление и поведение приложения.
 
 **Платформы:** Android, Android TV, Windows, Linux и macOS.
 

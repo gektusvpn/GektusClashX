@@ -447,7 +447,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "An open-source, ad-free proxy client built on Mihomo.",
+      "An open-source proxy client built on Mihomo.",
     ),
     "detectionTip": MessageLookupByLibrary.simpleMessage(
       "Relying on third-party api is for reference only",
