@@ -1,0 +1,123 @@
+name: Finish v1.0.0-pre.3 from existing builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/finish-pre3.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency: finish-pre3
+
+env:
+  SOURCE_RUN: '51573099112'
+  RELEASE_SHA: '76fd440b07cb6090c96d0968b6de77e0c42168bd'
+  RELEASE_TAG: v1.0.0-pre.3
+
+jobs:
+  sign:
+    if: >-
+      github.repository == 'gektusvpn/GektusClashX' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[finish pre3]'))
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Check the original build and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" '
+              .path == ".github/workflows/build.yaml" and .event == "push" and
+              .run_number == 15 and .head_branch == $tag and .head_sha == $sha and
+              .status == "completed" and .conclusion != "success"' >/dev/null
+          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then
+            echo "Release already published."
+            exit 1
+          fi
+      # Use the exact two disk images built from the tag in the original run.
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          artifact-ids: '17768150387,17765092898'
+          merge-multiple: true
+          path: dist
+      - run: bash tools/macos/feeds.sh prepare
+      # Sparkle must see the build number baked into the original apps.
+      - name: Sign and verify the original DMGs and Sparkle feeds
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          GITHUB_REF_NAME="$RELEASE_TAG" GITHUB_RUN_NUMBER=15 \
+            python3 tools/macos/appcast.py "$RUNNER_TEMP/sparkle/bin/sign_update"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-pre3-feeds
+          path: feeds/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          artifact-ids: '17768150387,17765404814,17765092898,17764953367,17764643737,17764224235,17763249553'
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@v6
+        with:
+          name: verified-pre3-feeds
+          path: feeds
+      - name: Validate the download set and build release notes
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$RELEASE_SHA"
+          awk -v heading="## $RELEASE_TAG" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release.md
+          test -s release.md
+          sed "s|VERSION|${RELEASE_TAG#v}|g" .github/pre_release_template.md >> release.md
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          files = {f.name for f in Path('dist').iterdir()}
+          expected = set(re.findall(r'/releases/download/v1\.0\.0-pre\.3/([^"]+)"', Path('release.md').read_text()))
+          if len(expected) != 11 or files != expected:
+              raise SystemExit('Incomplete release files')
+          for file in Path('dist').iterdir():
+              if not file.is_file() or file.is_symlink() or not file.stat().st_size:
+                  raise SystemExit('Invalid release file')
+          PY
+      - name: Publish preview and verified feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_FILE: ./release.md
+          RELEASE_ASSET_DIR: ./dist
+          IS_STABLE: 'false'
+        run: |
+          set -euo pipefail
+          bash .github/scripts/publish_release.sh
+          GITHUB_REF_NAME="$RELEASE_TAG" bash tools/macos/feeds.sh publish
