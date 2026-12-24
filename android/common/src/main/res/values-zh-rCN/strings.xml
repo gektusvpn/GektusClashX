@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notification_stop">停止</string>
+    <string name="notification_starting">正在连接…</string>
+    <string name="notification_vpn_on">VPN 已开启</string>
+    <string name="notification_proxy_on">代理已开启</string>
+    <string name="notification_stop">关闭</string>
 </resources>

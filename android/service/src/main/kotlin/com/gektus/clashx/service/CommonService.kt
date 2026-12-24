@@ -5,8 +5,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import com.gektus.clashx.common.GlobalState
-import com.gektus.clashx.common.SavedParams
-import com.gektus.clashx.common.promoteToForeground
+import com.gektus.clashx.service.modules.promoteToForeground
 import com.gektus.clashx.service.models.VpnOptions
 import kotlinx.coroutines.sync.withLock
 import com.gektus.clashx.service.modules.NetworkObserveModule
@@ -33,7 +32,7 @@ class CommonService : Service(), IBaseService {
     }
 
     private fun startForegroundCompat() {
-        if (!promoteToForeground(R.drawable.ic_notification, SavedParams.loadNotificationTitle())) {
+        if (!promoteToForeground()) {
             GlobalState.log("CommonService: foreground promotion denied, stopping")
             stopSelf()
         }
@@ -47,11 +46,7 @@ class CommonService : Service(), IBaseService {
         // already-created instance (onCreate only promotes on first creation).
         // Promote here every time (idempotent) or the OS throws
         // ForegroundServiceDidNotStartInTimeException.
-        if (!promoteToForeground(
-                R.drawable.ic_notification,
-                SavedParams.loadNotificationTitle(),
-            )
-        ) {
+        if (!promoteToForeground()) {
             GlobalState.log("CommonService: foreground promotion denied in onStartCommand, stopping")
             stopSelf()
             return START_NOT_STICKY

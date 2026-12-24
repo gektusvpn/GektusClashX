@@ -4,6 +4,8 @@ import android.os.RemoteCallbackList
 import android.os.SystemClock
 import com.gektus.clashx.common.GlobalState
 import com.gektus.clashx.common.SavedParams
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
@@ -55,6 +57,10 @@ object StateHub {
     private val lock = Any()
     private var current = Snapshot(STOPPED, 0L, "", 0L)
 
+    // The foreground notification must never use the optimistic recovery snapshot.
+    private val _running = MutableStateFlow(false)
+    val running = _running.asStateFlow()
+
     // Bound for the recovery bias below: a sticky/boot cold-start lands within
     // seconds of process start, so past this window a still-initial STOPPED means
     // no recovery is coming and the raw state is the truth.
@@ -66,6 +72,7 @@ object StateHub {
             if (state == current.state && startedAt == current.startedAt) return
             val next = Snapshot(state, startedAt, message, SystemClock.elapsedRealtime())
             current = next
+            _running.value = state == RUNNING
             GlobalState.log("StateHub: $state${if (message.isNotBlank()) " ($message)" else ""}")
             broadcastLocked(next.toJson())
         }

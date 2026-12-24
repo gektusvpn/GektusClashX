@@ -11,7 +11,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import com.gektus.clashx.common.GlobalState
 import com.gektus.clashx.common.SavedParams
-import com.gektus.clashx.common.promoteToForeground
+import com.gektus.clashx.service.modules.promoteToForeground
 import com.gektus.clashx.core.Core
 import com.gektus.clashx.core.InvokeInterface
 import com.gektus.clashx.service.models.VpnOptions
@@ -112,10 +112,7 @@ class FlVpnService : VpnService(), IBaseService {
     }
 
     private fun startForegroundCompat() {
-        val promoted = promoteToForeground(
-            R.drawable.ic_notification,
-            SavedParams.loadNotificationTitle(),
-        )
+        val promoted = promoteToForeground()
         if (!promoted) {
             // FGS promotion denied (A12+ background restriction, e.g. a STICKY
             // restart). A started-but-not-foregrounded service crashes with
@@ -140,11 +137,7 @@ class FlVpnService : VpnService(), IBaseService {
         // deadline is always met before we branch; missing it is exactly the
         // ForegroundServiceDidNotStartInTimeException crash. If promotion is denied
         // (A12+ background restriction), stop instead of lingering.
-        if (!promoteToForeground(
-                R.drawable.ic_notification,
-                SavedParams.loadNotificationTitle(),
-            )
-        ) {
+        if (!promoteToForeground()) {
             GlobalState.log("FlVpnService: foreground promotion denied in onStartCommand, stopping")
             stopSelf()
             return START_NOT_STICKY

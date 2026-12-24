@@ -6,5 +6,6 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class NotificationParams(
     val title: String = "GektusClashX",
-    val stopText: String = "Stop",
+    val stopText: String = "",
+    val locale: String = "",
 ) : Parcelable

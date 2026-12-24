@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlin.reflect.KClass
 
@@ -46,8 +47,9 @@ fun Service.ensureNotificationChannel() {
 
 fun Service.buildServiceNotification(
     iconRes: Int,
-    title: String = "GektusClashX",
-    stopText: String = "",
+    status: String,
+    profile: String,
+    stopLabel: String,
 ): android.app.Notification {
     val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
     val contentIntent = if (launchIntent != null) {
@@ -64,24 +66,20 @@ fun Service.buildServiceNotification(
     } else {
         android.app.PendingIntent.getService(this, 1, stopIntent, piFlags)
     }
-    val stopLabel = stopText.ifBlank { getString(R.string.notification_stop) }
-    return androidx.core.app.NotificationCompat.Builder(this, GlobalState.NOTIFICATION_CHANNEL)
+    return NotificationCompat.Builder(this, GlobalState.NOTIFICATION_CHANNEL)
         .setSmallIcon(iconRes)
-        .setContentTitle(title)
+        .setContentTitle(status)
+        .setContentText(profile.trim().takeUnless {
+            it.isEmpty() || it.equals("GektusClashX", ignoreCase = true) || it == status
+        })
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setOnlyAlertOnce(true)
         .setOngoing(true)
-        .setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
         .apply { if (contentIntent != null) setContentIntent(contentIntent) }
         .addAction(android.R.drawable.ic_media_pause, stopLabel, stopPending)
         .build()
-}
-
-fun Service.promoteToForeground(iconRes: Int, title: String = "GektusClashX"): Boolean {
-    ensureNotificationChannel()
-    val notification = buildServiceNotification(iconRes, title)
-    val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-    } else 0
-    return startForegroundSafely(GlobalState.NOTIFICATION_ID, notification, fgType)
 }
 
 fun Service.startForegroundSafely(

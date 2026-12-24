@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:gektusclashx/common/common.dart';
-import 'package:gektusclashx/models/models.dart';
-import 'package:gektusclashx/state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:gektusclashx/common/common.dart';
+import 'package:gektusclashx/l10n/l10n.dart';
+import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/state.dart';
+import 'package:intl/intl.dart';
 
 import 'interface.dart';
 
@@ -373,12 +375,10 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
     return res ?? '';
   }
 
-  /// Push foreground-notification params (title/server/content) so the
-  /// :remote service can render the sticky notification without having to
-  /// call back into Dart.
+  /// The app loads its locale before wiring the tile, even before there is
+  /// a Navigator. Android-only starts use the service's resource fallback.
   Future<void> updateNotificationParams({
     required String title,
-    String server = '',
   }) async {
     try {
       await _channel
@@ -386,7 +386,8 @@ class ClashLib extends ClashHandlerInterface with AndroidClashInterface {
               'updateNotificationParams',
               json.encode({
                 'title': title,
-                'stopText': server,
+                'stopText': AppLocalizations.current.disableVpn,
+                'locale': Intl.getCurrentLocale().replaceAll('_', '-'),
               }))
           .timeout(const Duration(seconds: 10));
     } catch (e) {

@@ -23,6 +23,26 @@ class VpnManager extends ConsumerStatefulWidget {
 }
 
 class _VpnContainerState extends ConsumerState<VpnManager> {
+  Locale? _notificationLocale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!Platform.isAndroid) return;
+
+    // The resolved locale also changes when following the system language.
+    // Only refresh the ongoing notification, leaving the tunnel untouched.
+    final locale = Localizations.localeOf(context);
+    final previous = _notificationLocale;
+    _notificationLocale = locale;
+    if (previous != null &&
+        previous != locale &&
+        ref.read(runTimeProvider) != null &&
+        globalState.isAppControllerReady) {
+      globalState.appController.initForegroundCache();
+    }
+  }
+
   @override
   void initState() {
     super.initState();

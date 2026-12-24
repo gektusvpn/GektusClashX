@@ -46,8 +46,6 @@ class Vpn {
           : _cachedProfileName;
       commonPrint.log(
           '[Vpn] pushNotification: title="$title" clashLib=${clashLib != null}');
-      // Leave the stop-button label to its localized default ("Остановить" / "Stop");
-      // the service name already lives in the notification title above.
       await clashLib?.updateNotificationParams(
         title: title,
       );

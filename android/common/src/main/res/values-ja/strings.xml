@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notification_stop">停止</string>
+    <string name="notification_starting">接続中…</string>
+    <string name="notification_vpn_on">VPN はオンです</string>
+    <string name="notification_proxy_on">プロキシはオンです</string>
+    <string name="notification_stop">無効にする</string>
 </resources>

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notification_stop">Остановить</string>
+    <string name="notification_starting">Подключение…</string>
+    <string name="notification_vpn_on">VPN включён</string>
+    <string name="notification_proxy_on">Прокси включён</string>
+    <string name="notification_stop">Выключить</string>
 </resources>
