@@ -10,6 +10,8 @@ import 'package:gektusclashx/common/yaml_dump.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/controller.dart';
+import 'package:gektusclashx/notify/views.dart';
 import 'package:gektusclashx/pages/editor.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
@@ -118,6 +120,17 @@ class _ToolboxViewState extends ConsumerState<ToolsView> {
           children: [
             _LocaleItem(focusNode: _firstTVFocusNode),
             const _ThemeItem(),
+            if (ref.watch(notifyProvider.select((n) => n.source != null)))
+              ListItem.open(
+                leading: const _SettingsLeading(
+                    child: Icon(Icons.notifications_none_rounded)),
+                title: Text(appLocale.notifyCenter),
+                trailing: const _SettingsChevron(),
+                delegate: OpenDelegate(
+                    title: appLocale.notifyCenter,
+                    maxWidth: 460,
+                    widget: const NotifySettings()),
+              ),
             const _SettingItem(),
             if (system.isDesktop) const _HotkeyItem(),
             const _BackupItem(),

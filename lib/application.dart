@@ -11,6 +11,8 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/manager/hotkey_manager.dart';
 import 'package:gektusclashx/manager/manager.dart';
+import 'package:gektusclashx/notify/controller.dart';
+import 'package:gektusclashx/notify/views.dart';
 import 'package:gektusclashx/plugins/app.dart';
 import 'package:gektusclashx/plugins/subscriptions.dart';
 import 'package:gektusclashx/providers/providers.dart';
@@ -154,7 +156,19 @@ class ApplicationState extends ConsumerState<Application> {
       }
       try {
         await globalState.appController.init();
-        if (mounted && Platform.isAndroid) attachSubscriptionSchedule(ref);
+        if (mounted) {
+          if (Platform.isAndroid) attachSubscriptionSchedule(ref);
+          attachNotifications(ref, (target) async {
+            if (Platform.isLinux || Platform.isWindows) {
+              await window?.show(source: 'notification');
+            }
+            final context =
+                globalState.navigatorKey.currentState?.overlay?.context;
+            if (context != null && context.mounted) {
+              unawaited(showNotifications(context, target: target));
+            }
+          });
+        }
         if (Platform.isWindows) windowsStartupReady.value = true;
       } catch (error, stack) {
         if (!Platform.isWindows) rethrow;
@@ -262,7 +276,9 @@ class ApplicationState extends ConsumerState<Application> {
                     ),
                   );
 
-                  return Platform.isMacOS ? MacOSPopoverLayout(child: app) : app;
+                  return Platform.isMacOS
+                      ? MacOSPopoverLayout(child: app)
+                      : app;
                 },
                 scrollBehavior: BaseScrollBehavior(),
                 title: appName,

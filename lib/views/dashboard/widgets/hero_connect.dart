@@ -14,6 +14,8 @@ import 'package:gektusclashx/common/traffic_format.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/controller.dart';
+import 'package:gektusclashx/notify/views.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/news/news.dart';
@@ -139,8 +141,14 @@ class HeroConnect extends ConsumerWidget {
     final logoInRow = branding.row;
     final slantedName = branding.slantedName;
     final announce = ref.watch(announcementProvider);
-    final announcement =
-        announce == null ? null : AnnouncementCard(data: announce);
+    final (banner, showCenter, unread) = ref.watch(notifyProvider.select(
+      (m) => (m.banner, isAndroidTV && m.enabled, isAndroidTV ? m.unread : 0),
+    ));
+    final announcement = banner != null
+        ? NoticeBanner(banner)
+        : announce == null
+            ? null
+            : AnnouncementCard(data: announce);
     final sub = profile.subscriptionInfo;
     final hasSub = sub != null && (sub.total > 0 || sub.expire > 0);
     final buyPlanUrl = metadata.buyPlanUrl;
@@ -159,6 +167,14 @@ class HeroConnect extends ConsumerWidget {
             url: channelUrl,
           );
     final serviceLinks = <_ServiceLink>[
+      if (showCenter)
+        _ServiceLink(
+          label: unread == 0
+              ? localizations.notifyCenter
+              : '${localizations.notifyCenter} (${unread > 99 ? "99+" : unread})',
+          icon: Icons.notifications_none_rounded,
+          open: showNotifications,
+        ),
       if (isAndroidTV && (supportUrl.isNotEmpty || supportEmail.isNotEmpty))
         _ServiceLink(
           label: localizations.support,

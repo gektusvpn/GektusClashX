@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/controller.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/widgets/widgets.dart';
@@ -38,6 +39,7 @@ class _DashboardHeaderActionsState
     if (url.isEmpty && email.isEmpty) return const SizedBox.shrink();
     final isTV = ref.watch(isAndroidTVProvider).valueOrNull ?? false;
     final strings = AppLocalizations.of(context);
+    final hasBell = !isTV && ref.watch(notifyProvider.select((n) => n.enabled));
     final colors = context.colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
       final labelStyle = context.textTheme.labelLarge!;
@@ -47,12 +49,12 @@ class _DashboardHeaderActionsState
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 1,
       )..layout();
-      // Reserve the profile trigger's width and the two title insets.
+      // Leave room for the profile trigger, optional bell and title insets.
       final available = constraints.maxWidth.isFinite
           ? constraints.maxWidth
           : MediaQuery.sizeOf(context).width;
-      final showLabel =
-          available >= label.width + 24 + 8 + 32 + 8 + 66 + 32 + 8;
+      final showLabel = available >=
+          label.width + 24 + 8 + 32 + 8 + 66 + 32 + 8 + (hasBell ? 4 + 48 : 0);
       label.dispose();
       Widget supportButton(VoidCallback onPressed,
               {WidgetStatesController? statesController}) =>

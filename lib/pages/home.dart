@@ -10,6 +10,7 @@ import 'package:gektusclashx/common/motion.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/views.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/state.dart';
 import 'package:gektusclashx/views/dashboard/widgets/hero_connect.dart';
@@ -103,7 +104,14 @@ class HomePage extends StatelessWidget {
             key: globalState.homeScaffoldKey,
             title: _navigationLabel(pageLabel, localizations),
             titleContent: showProfileSwitcher
-                ? ProfileSwitcherButton(isMobile: isCompact)
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      ProfileSwitcherButton(isMobile: isCompact),
+                      const NotificationBell(),
+                    ],
+                  )
                 : null,
             titleSpacing: showProfileSwitcher ? (isCompact ? 16 : 24) : null,
             actionsPadding: showProfileSwitcher && !isCompact

@@ -13,6 +13,8 @@ import 'package:gektusclashx/common/common.dart';
 import 'package:gektusclashx/controller.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/models/models.dart';
+import 'package:gektusclashx/notify/controller.dart';
+import 'package:gektusclashx/notify/views.dart';
 import 'package:gektusclashx/pages/home.dart';
 import 'package:gektusclashx/providers/providers.dart';
 import 'package:gektusclashx/services/news/feed.dart';
@@ -91,6 +93,7 @@ Future<ProviderContainer> _pumpHome(
   bool withBackground = false,
   bool withNews = true,
   bool withPlan = false,
+  bool withNotifications = false,
 }) async {
   globalState.appState = globalState.appState.copyWith(viewSize: size);
   tester.view.devicePixelRatio = 1;
@@ -120,7 +123,12 @@ Future<ProviderContainer> _pumpHome(
       'gektusclashx-channel-url': 'https://news.example/channel',
       'gektusclashx-status-url': 'https://news.example/status',
     },
-    overrides: [navigationsStateProvider.overrideWith((ref) => _navigation)],
+    overrides: [
+      navigationsStateProvider.overrideWith((ref) => _navigation),
+      if (withNotifications)
+        notifyProvider.overrideWith(
+            (ref) => NotifyController()..source = 'https://localhost/feed'),
+    ],
     child: Consumer(builder: (context, ref, _) {
       globalState.appController = _TestConnectionController(context, ref);
       return const HomePage();
@@ -165,6 +173,24 @@ void main() {
     await system.isAndroidTV;
   });
   setUp(initializeNewsTestState);
+
+  for (final size in [const Size(320, 740), const Size(1200, 840)]) {
+    testWidgets('bell follows the profile, separately from support at $size',
+        (tester) async {
+      await _pumpHome(tester, size, withNews: false, withNotifications: true);
+      final profile = tester.getRect(find.byType(ProfileSwitcherButton));
+      final bell = tester.getRect(find.byType(NotificationBell));
+      final support = tester.getRect(find.byIcon(Icons.support_agent_rounded));
+      expect(bell.left - profile.right, inInclusiveRange(0, 8));
+      expect(bell.center.dy, profile.center.dy);
+      expect(bell.right, lessThan(support.left));
+      await tester.tap(find.byType(NotificationBell));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationCenter), findsOneWidget);
+      expect(find.textContaining('localhost'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final size in [const Size(360, 780), const Size(1200, 840)]) {
     testWidgets('initial profile preparation replaces the entire home at $size',
