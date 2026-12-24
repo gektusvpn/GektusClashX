@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": 42,
+  "generated_at": "2026-12-24T08:00:00Z",
+  "notifications": [
+    {
+      "id": "maintenance-2026-12",
+      "revision": 1,
+      "type": "maintenance",
+      "priority": "high",
+      "title": "Плановые работы",
+      "message": "25 декабря с 03:00 до 04:00 по Москве возможны перерывы связи. Если соединение прервётся, выберите другую локацию.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": "2026-12-25T01:00:00Z",
+      "show_notification": true,
+      "show_banner": true,
+      "dismissible": true,
+      "pinned": true,
+      "renotify": false,
+      "action": {
+        "type": "open_servers",
+        "label": "Выбрать локацию",
+        "url": null
+      }
+    }
+  ]
+}

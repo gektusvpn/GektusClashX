@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": 42,
+  "generated_at": "2026-12-24T08:00:00Z",
+  "notifications": [
+    {
+      "id": "offer-2026",
+      "revision": 1,
+      "type": "promo",
+      "priority": "low",
+      "title": "Зимнее предложение",
+      "message": "Подробности предложения доступны на сайте.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": {
+        "type": "open_url",
+        "label": "Подробнее",
+        "url": "https://help.example.org/offers"
+      }
+    }
+  ]
+}

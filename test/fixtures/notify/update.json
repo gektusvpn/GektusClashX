@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": 42,
+  "generated_at": "2026-12-24T08:00:00Z",
+  "notifications": [
+    {
+      "id": "release-news-1",
+      "revision": 1,
+      "type": "update",
+      "priority": "normal",
+      "title": "Вышло обновление",
+      "message": "Проверьте, доступна ли новая версия для вашего устройства.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": {
+        "type": "check_update",
+        "label": "Проверить обновления",
+        "url": null
+      }
+    }
+  ]
+}

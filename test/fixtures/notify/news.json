@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "version": 42,
+  "generated_at": "2026-12-24T08:00:00Z",
+  "notifications": [
+    {
+      "id": "winter-1",
+      "revision": 1,
+      "type": "news",
+      "priority": "normal",
+      "title": "Новости сервиса",
+      "message": "Теперь важные сообщения доступны в приложении.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": null
+    }
+  ]
+}

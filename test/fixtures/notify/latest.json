@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "version": 42,
+  "generated_at": "2026-12-24T08:00:00Z",
+  "notifications": [
+    {
+      "id": "maintenance-2026-12",
+      "revision": 1,
+      "type": "maintenance",
+      "priority": "high",
+      "title": "Плановые работы",
+      "message": "25 декабря с 03:00 до 04:00 по Москве возможны перерывы связи. Если соединение прервётся, выберите другую локацию.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": "2026-12-25T01:00:00Z",
+      "show_notification": true,
+      "show_banner": true,
+      "dismissible": true,
+      "pinned": true,
+      "renotify": false,
+      "action": {
+        "type": "open_servers",
+        "label": "Выбрать локацию",
+        "url": null
+      }
+    },
+    {
+      "id": "release-news-1",
+      "revision": 1,
+      "type": "update",
+      "priority": "normal",
+      "title": "Вышло обновление",
+      "message": "Проверьте, доступна ли новая версия для вашего устройства.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": {
+        "type": "check_update",
+        "label": "Проверить обновления",
+        "url": null
+      }
+    },
+    {
+      "id": "winter-1",
+      "revision": 1,
+      "type": "news",
+      "priority": "normal",
+      "title": "Новости сервиса",
+      "message": "Теперь важные сообщения доступны в приложении.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": null
+    },
+    {
+      "id": "offer-2026",
+      "revision": 1,
+      "type": "promo",
+      "priority": "low",
+      "title": "Зимнее предложение",
+      "message": "Подробности предложения доступны на сайте.",
+      "platforms": [],
+      "min_version": null,
+      "max_version": null,
+      "published_at": "2026-12-24T08:00:00Z",
+      "expires_at": null,
+      "show_notification": true,
+      "show_banner": false,
+      "dismissible": true,
+      "pinned": false,
+      "renotify": false,
+      "action": {
+        "type": "open_url",
+        "label": "Подробнее",
+        "url": "https://help.example.org/offers"
+      }
+    }
+  ]
+}
