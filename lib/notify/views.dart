@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gektusclashx/common/app_update.dart';
+import 'package:gektusclashx/common/macos_updater.dart';
 import 'package:gektusclashx/enum/enum.dart';
 import 'package:gektusclashx/l10n/l10n.dart';
 import 'package:gektusclashx/providers/providers.dart';
@@ -444,6 +445,10 @@ class _Action extends ConsumerWidget {
               if (profile != null) await controller.refreshProfile(profile);
             case 'check_update':
               try {
+                if (Platform.isMacOS) {
+                  await macOSUpdater.checkOrInstall();
+                  return;
+                }
                 final result = await controller.checkAppUpdate();
                 if (!context.mounted) return;
                 if (result == AppUpdateCheckResult.available) {
