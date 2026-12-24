@@ -188,7 +188,7 @@ class Window {
         ..register("gektusclashx");
     }
 
-    // On macOS, the app runs in status bar with popover - no window manager needed
+    // AppKit owns the standard title bar, frame restoration and menu bar panel.
     if (Platform.isMacOS) {
       return;
     }
@@ -227,7 +227,7 @@ class Window {
   }
 
   Future<void> show({String source = 'explicit'}) async {
-    if (Platform.isMacOS) return;
+    if (Platform.isMacOS) return StatusBarManager.showWindow();
 
     _log('show requested source=$source');
     render?.resume();
@@ -248,7 +248,11 @@ class Window {
   }
 
   Future<bool> get isVisible async {
-    if (Platform.isMacOS) return false;
+    if (Platform.isMacOS) {
+      return await StatusBarManager.windowChannel
+              .invokeMethod<bool>('isVisible') ??
+          false;
+    }
 
     final value = await windowManager.isVisible();
     commonPrint.log("window visible check: $value");
@@ -268,7 +272,9 @@ class Window {
   }
 
   Future<void> hide() async {
-    if (Platform.isMacOS) return;
+    if (Platform.isMacOS) {
+      return StatusBarManager.windowChannel.invokeMethod<void>('hideWindow');
+    }
 
     _log('hide requested');
     render?.pause();

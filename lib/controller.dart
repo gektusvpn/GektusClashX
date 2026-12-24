@@ -2452,6 +2452,7 @@ class AppController {
   void initLink() {
     linkManager.initAppLinksListen(
       (url) async {
+        if (Platform.isMacOS) await StatusBarManager.showWindow();
         final res = await globalState.showMessage(
           title: "${appLocalizations.add} ${appLocalizations.profile}",
           message: TextSpan(
@@ -2917,8 +2918,6 @@ class AppController {
   }
 
   Future<void> updateVisible() async {
-    if (Platform.isMacOS) return;
-
     final visible = await window?.isVisible;
     if (visible != null && !visible) {
       unawaited(window?.show(source: 'visibility toggle'));
