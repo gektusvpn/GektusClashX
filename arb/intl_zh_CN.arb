@@ -1,4 +1,24 @@
 {
+  "notifyCenter": "通知",
+  "notifyEmpty": "暂无新通知",
+  "notifyHint": "这里将显示服务新闻、重要消息和更新信息。",
+  "notifyReadAll": "全部标为已读",
+  "notifyRead": "已读",
+  "notifyUnread": "未读",
+  "notifyHide": "隐藏",
+  "notifyEnabled": "接收通知",
+  "notifySystem": "系统通知",
+  "notifyBackground": "VPN 关闭时在后台检查",
+  "notifyNews": "服务新闻",
+  "notifyMaintenance": "维护和警告",
+  "notifyUpdates": "应用更新",
+  "notifyPromo": "优惠和促销",
+  "notifyBanners": "主页横幅",
+  "notifyCheck": "立即检查",
+  "notifyLast": "上次成功检查",
+  "notifyPermission": "Android 通知设置",
+  "notifyDenied": "Android 已禁用通知",
+  "notifyTypes": "类别",
   "aboutUpdates": "更新",
   "aboutLinks": "链接",
   "updateChannel": "更新通道",
@@ -705,6 +725,23 @@
   },
   "providerEntries": "{count} 条记录",
   "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyUnreadCount": "{count, plural, =0{全部已读} other{{count} 条未读}}",
+  "@notifyUnreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyMacDenied": "请在 macOS 系统设置中允许 GektusClashX 发送通知。",
+  "notifySummary": "有 {count} 条新通知",
+  "@notifySummary": {
     "placeholders": {
       "count": {
         "type": "int"

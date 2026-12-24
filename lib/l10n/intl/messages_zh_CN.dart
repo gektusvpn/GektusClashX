@@ -42,39 +42,44 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m10(count) => "${count}个月前";
 
-  static String m11(label) => "暂无${label}";
+  static String m11(count) => "有 ${count} 条新通知";
 
-  static String m12(label) => "${label}必须为数字";
+  static String m12(count) =>
+      "${Intl.plural(count, zero: '全部已读', other: '${count} 条未读')}";
 
-  static String m13(label) => "${label} 必须在 1024 到 49151 之间";
+  static String m13(label) => "暂无${label}";
 
-  static String m14(name) => "配置「${name}」的操作";
+  static String m14(label) => "${label}必须为数字";
 
-  static String m15(count) => "${count} 条记录";
+  static String m15(label) => "${label} 必须在 1024 到 49151 之间";
 
-  static String m16(group) => "测试 ${group} 的延迟";
+  static String m16(name) => "配置「${name}」的操作";
 
-  static String m17(milliseconds) => "${milliseconds} 毫秒";
+  static String m17(count) => "${count} 条记录";
 
-  static String m18(count) => "已选择 ${count} 项";
+  static String m18(group) => "测试 ${group} 的延迟";
 
-  static String m19(days) => "剩余 ${days} 天";
+  static String m19(milliseconds) => "${milliseconds} 毫秒";
 
-  static String m20(days) => "您的订阅将在${days}天后到期";
+  static String m20(count) => "已选择 ${count} 项";
 
-  static String m21(date) => "流量于${date}重置";
+  static String m21(days) => "剩余 ${days} 天";
 
-  static String m22(total) => "共 ${total}";
+  static String m22(days) => "您的订阅将在${days}天后到期";
 
-  static String m23(date) => "至 ${date}";
+  static String m23(date) => "流量于${date}重置";
 
-  static String m24(label) => "${label}必须为URL";
+  static String m24(total) => "共 ${total}";
 
-  static String m25(days, time) => "${days}天 ${time}";
+  static String m25(date) => "至 ${date}";
 
-  static String m26(port) => "无法打开本地端口 ${port}。请检查其他应用是否正在使用该端口。";
+  static String m26(label) => "${label}必须为URL";
 
-  static String m27(count) => "${count}年前";
+  static String m27(days, time) => "${days}天 ${time}";
+
+  static String m28(port) => "无法打开本地端口 ${port}。请检查其他应用是否正在使用该端口。";
+
+  static String m29(count) => "${count}年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -474,10 +479,35 @@ class MessageLookup extends MessageLookupByLibrary {
     "noResolve": MessageLookupByLibrary.simpleMessage("不解析IP"),
     "none": MessageLookupByLibrary.simpleMessage("无"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage("当前代理组无法选中"),
+    "notifyBackground": MessageLookupByLibrary.simpleMessage("VPN 关闭时在后台检查"),
+    "notifyBanners": MessageLookupByLibrary.simpleMessage("主页横幅"),
+    "notifyCenter": MessageLookupByLibrary.simpleMessage("通知"),
+    "notifyCheck": MessageLookupByLibrary.simpleMessage("立即检查"),
+    "notifyDenied": MessageLookupByLibrary.simpleMessage("Android 已禁用通知"),
+    "notifyEmpty": MessageLookupByLibrary.simpleMessage("暂无新通知"),
+    "notifyEnabled": MessageLookupByLibrary.simpleMessage("接收通知"),
+    "notifyHide": MessageLookupByLibrary.simpleMessage("隐藏"),
+    "notifyHint": MessageLookupByLibrary.simpleMessage("这里将显示服务新闻、重要消息和更新信息。"),
+    "notifyLast": MessageLookupByLibrary.simpleMessage("上次成功检查"),
+    "notifyMacDenied": MessageLookupByLibrary.simpleMessage(
+      "请在 macOS 系统设置中允许 GektusClashX 发送通知。",
+    ),
+    "notifyMaintenance": MessageLookupByLibrary.simpleMessage("维护和警告"),
+    "notifyNews": MessageLookupByLibrary.simpleMessage("服务新闻"),
+    "notifyPermission": MessageLookupByLibrary.simpleMessage("Android 通知设置"),
+    "notifyPromo": MessageLookupByLibrary.simpleMessage("优惠和促销"),
+    "notifyRead": MessageLookupByLibrary.simpleMessage("已读"),
+    "notifyReadAll": MessageLookupByLibrary.simpleMessage("全部标为已读"),
+    "notifySummary": m11,
+    "notifySystem": MessageLookupByLibrary.simpleMessage("系统通知"),
+    "notifyTypes": MessageLookupByLibrary.simpleMessage("类别"),
+    "notifyUnread": MessageLookupByLibrary.simpleMessage("未读"),
+    "notifyUnreadCount": m12,
+    "notifyUpdates": MessageLookupByLibrary.simpleMessage("应用更新"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("没有配置文件,请先添加配置文件"),
     "nullScriptTip": MessageLookupByLibrary.simpleMessage("暂无脚本"),
-    "nullTip": m11,
-    "numberTip": m12,
+    "nullTip": m13,
+    "numberTip": m14,
     "oneColumn": MessageLookupByLibrary.simpleMessage("一列"),
     "oneline": MessageLookupByLibrary.simpleMessage("单行"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("仅图标"),
@@ -531,14 +561,14 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("端口"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("请输入不同的端口"),
-    "portTip": m13,
+    "portTip": m15,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("优先使用DOH的http/3"),
     "preparingProfile": MessageLookupByLibrary.simpleMessage("正在准备配置"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下按键"),
     "preview": MessageLookupByLibrary.simpleMessage("预览"),
     "privacyPolicy": MessageLookupByLibrary.simpleMessage("隐私政策"),
     "profile": MessageLookupByLibrary.simpleMessage("配置"),
-    "profileActions": m14,
+    "profileActions": m16,
     "profileAutoUpdateIntervalInvalidValidationDesc":
         MessageLookupByLibrary.simpleMessage("请输入有效间隔时间格式"),
     "profileAutoUpdateIntervalNullValidationDesc":
@@ -585,7 +615,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profiles": MessageLookupByLibrary.simpleMessage("配置"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("配置排序"),
     "project": MessageLookupByLibrary.simpleMessage("项目"),
-    "providerEntries": m15,
+    "providerEntries": m17,
     "providerLayoutDesc": MessageLookupByLibrary.simpleMessage("布局由VPN 服务商指定。"),
     "providerPaletteDesc": MessageLookupByLibrary.simpleMessage(
       "配色由VPN 服务商指定。",
@@ -594,12 +624,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxies": MessageLookupByLibrary.simpleMessage("代理"),
     "proxiesSetting": MessageLookupByLibrary.simpleMessage("代理设置"),
     "proxyGroup": MessageLookupByLibrary.simpleMessage("代理组"),
-    "proxyGroupDelay": m16,
+    "proxyGroupDelay": m18,
     "proxyGroupReadOnly": MessageLookupByLibrary.simpleMessage("由组自动选择"),
     "proxyHoldHint": MessageLookupByLibrary.simpleMessage("长按卡片可测试节点延迟。"),
     "proxyLatencyTimeout": MessageLookupByLibrary.simpleMessage("超时"),
     "proxyLatencyTimeoutShort": MessageLookupByLibrary.simpleMessage("超时"),
-    "proxyLatencyValue": m17,
+    "proxyLatencyValue": m19,
     "proxyLayoutReset": MessageLookupByLibrary.simpleMessage("重置布局"),
     "proxyNameserver": MessageLookupByLibrary.simpleMessage("代理域名服务器"),
     "proxyNameserverDesc": MessageLookupByLibrary.simpleMessage("用于解析代理节点的域名"),
@@ -684,7 +714,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("全选"),
     "selectProfile": MessageLookupByLibrary.simpleMessage("选择配置"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m18,
+    "selectedCountTitle": m20,
     "serverStatus": MessageLookupByLibrary.simpleMessage("服务器状态"),
     "serviceChannel": MessageLookupByLibrary.simpleMessage("频道"),
     "serviceLinks": MessageLookupByLibrary.simpleMessage("链接"),
@@ -717,10 +747,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "style": MessageLookupByLibrary.simpleMessage("风格"),
     "subRule": MessageLookupByLibrary.simpleMessage("子规则"),
     "submit": MessageLookupByLibrary.simpleMessage("提交"),
-    "subscriptionDaysLeft": m19,
+    "subscriptionDaysLeft": m21,
     "subscriptionEndsToday": MessageLookupByLibrary.simpleMessage("今天到期"),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已过期"),
-    "subscriptionExpiresInDays": m20,
+    "subscriptionExpiresInDays": m22,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "您的订阅今天到期",
@@ -736,13 +766,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "请输入以 https:// 或 http:// 开头的有效链接。",
     ),
     "subscriptionLinkLabel": MessageLookupByLibrary.simpleMessage("订阅链接"),
-    "subscriptionRefillOn": m21,
+    "subscriptionRefillOn": m23,
     "subscriptionRefillToday": MessageLookupByLibrary.simpleMessage("流量今天重置"),
     "subscriptionRefillTomorrow": MessageLookupByLibrary.simpleMessage(
       "流量明天重置",
     ),
-    "subscriptionTrafficLimit": m22,
-    "subscriptionUntil": m23,
+    "subscriptionTrafficLimit": m24,
+    "subscriptionUntil": m25,
     "subscriptionValidity": MessageLookupByLibrary.simpleMessage("有效期"),
     "support": MessageLookupByLibrary.simpleMessage("支持"),
     "supportMessage": MessageLookupByLibrary.simpleMessage(
@@ -812,13 +842,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过链接加载配置文件"),
-    "urlTip": m24,
+    "urlTip": m26,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "value": MessageLookupByLibrary.simpleMessage("值"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("活力"),
     "view": MessageLookupByLibrary.simpleMessage("查看"),
-    "vpnConnectionTimeWithDays": m25,
+    "vpnConnectionTimeWithDays": m27,
     "vpnDesc": MessageLookupByLibrary.simpleMessage("修改VPN相关设置"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "通过VpnService自动路由系统所有流量",
@@ -827,7 +857,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "内核无法加载配置。请检查订阅后重试。",
     ),
     "vpnStartFailed": MessageLookupByLibrary.simpleMessage("无法启动 VPN"),
-    "vpnStartPort": m26,
+    "vpnStartPort": m28,
     "vpnStartTun": MessageLookupByLibrary.simpleMessage(
       "无法启动 TUN 适配器。请检查应用权限和 TUN 设置。",
     ),
@@ -845,7 +875,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
     "writeToSupport": MessageLookupByLibrary.simpleMessage("联系"),
     "years": MessageLookupByLibrary.simpleMessage("年"),
-    "yearsAgo": m27,
+    "yearsAgo": m29,
     "zashboardInApp": MessageLookupByLibrary.simpleMessage("在应用内打开 zashboard"),
     "zashboardInAppDesc": MessageLookupByLibrary.simpleMessage(
       "使用内置浏览器显示控制面板，无需跳转到外部浏览器",

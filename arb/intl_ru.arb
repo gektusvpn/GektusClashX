@@ -1,4 +1,24 @@
 {
+  "notifyCenter": "Уведомления",
+  "notifyEmpty": "Пока ничего нового",
+  "notifyHint": "Здесь появятся новости сервиса, важные сообщения и информация об обновлениях.",
+  "notifyReadAll": "Прочитать все",
+  "notifyRead": "Прочитано",
+  "notifyUnread": "Не прочитано",
+  "notifyHide": "Скрыть",
+  "notifyEnabled": "Получать уведомления",
+  "notifySystem": "Системные уведомления",
+  "notifyBackground": "Проверять в фоне при выключенном VPN",
+  "notifyNews": "Новости сервиса",
+  "notifyMaintenance": "Технические работы и предупреждения",
+  "notifyUpdates": "Обновления приложения",
+  "notifyPromo": "Акции и предложения",
+  "notifyBanners": "Баннеры на главной",
+  "notifyCheck": "Проверить сейчас",
+  "notifyLast": "Последняя успешная проверка",
+  "notifyPermission": "Настройки уведомлений Android",
+  "notifyDenied": "Уведомления отключены в Android",
+  "notifyTypes": "Категории",
   "aboutUpdates": "Обновления",
   "aboutLinks": "Ссылки",
   "updateChannel": "Ветка обновлений",
@@ -779,6 +799,23 @@
   },
   "providerEntries": "{count, plural, one{{count} запись} few{{count} записи} other{{count} записей}}",
   "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyUnreadCount": "{count, plural, =0{Всё прочитано} one{{count} непрочитанное} other{{count} непрочитанных}}",
+  "@notifyUnreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyMacDenied": "Разрешите уведомления для GektusClashX в системных настройках macOS.",
+  "notifySummary": "{count, plural, one{{count} новое уведомление} few{{count} новых уведомления} other{{count} новых уведомлений}}",
+  "@notifySummary": {
     "placeholders": {
       "count": {
         "type": "int"

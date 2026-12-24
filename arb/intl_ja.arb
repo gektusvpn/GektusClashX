@@ -1,4 +1,24 @@
 {
+  "notifyCenter": "お知らせ",
+  "notifyEmpty": "新しいお知らせはありません",
+  "notifyHint": "サービスのニュースや重要なお知らせ、更新情報を表示します。",
+  "notifyReadAll": "すべて既読にする",
+  "notifyRead": "既読",
+  "notifyUnread": "未読",
+  "notifyHide": "非表示",
+  "notifyEnabled": "お知らせを受け取る",
+  "notifySystem": "システム通知",
+  "notifyBackground": "VPN がオフでもバックグラウンドで確認",
+  "notifyNews": "サービスニュース",
+  "notifyMaintenance": "メンテナンスと警告",
+  "notifyUpdates": "アプリの更新",
+  "notifyPromo": "キャンペーンと特典",
+  "notifyBanners": "ホーム画面のバナー",
+  "notifyCheck": "今すぐ確認",
+  "notifyLast": "前回の確認",
+  "notifyPermission": "Android の通知設定",
+  "notifyDenied": "Android で通知が無効です",
+  "notifyTypes": "カテゴリ",
   "aboutUpdates": "更新",
   "aboutLinks": "リンク",
   "updateChannel": "更新チャンネル",
@@ -705,6 +725,23 @@
   },
   "providerEntries": "{count} 件",
   "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyUnreadCount": "{count, plural, =0{すべて既読です} other{未読 {count} 件}}",
+  "@notifyUnreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyMacDenied": "macOSのシステム設定でGektusClashXの通知を許可してください。",
+  "notifySummary": "新しい通知が{count}件あります",
+  "@notifySummary": {
     "placeholders": {
       "count": {
         "type": "int"

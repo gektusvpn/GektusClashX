@@ -54,6 +54,176 @@ class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
+  /// `Notifications`
+  String get notifyCenter {
+    return Intl.message(
+      'Notifications',
+      name: 'notifyCenter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Nothing new yet`
+  String get notifyEmpty {
+    return Intl.message(
+      'Nothing new yet',
+      name: 'notifyEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Service news, important messages and updates will appear here.`
+  String get notifyHint {
+    return Intl.message(
+      'Service news, important messages and updates will appear here.',
+      name: 'notifyHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mark all as read`
+  String get notifyReadAll {
+    return Intl.message(
+      'Mark all as read',
+      name: 'notifyReadAll',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read`
+  String get notifyRead {
+    return Intl.message('Read', name: 'notifyRead', desc: '', args: []);
+  }
+
+  /// `Unread`
+  String get notifyUnread {
+    return Intl.message('Unread', name: 'notifyUnread', desc: '', args: []);
+  }
+
+  /// `Hide`
+  String get notifyHide {
+    return Intl.message('Hide', name: 'notifyHide', desc: '', args: []);
+  }
+
+  /// `Receive notifications`
+  String get notifyEnabled {
+    return Intl.message(
+      'Receive notifications',
+      name: 'notifyEnabled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System notifications`
+  String get notifySystem {
+    return Intl.message(
+      'System notifications',
+      name: 'notifySystem',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check in the background when VPN is off`
+  String get notifyBackground {
+    return Intl.message(
+      'Check in the background when VPN is off',
+      name: 'notifyBackground',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Service news`
+  String get notifyNews {
+    return Intl.message('Service news', name: 'notifyNews', desc: '', args: []);
+  }
+
+  /// `Maintenance and warnings`
+  String get notifyMaintenance {
+    return Intl.message(
+      'Maintenance and warnings',
+      name: 'notifyMaintenance',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `App updates`
+  String get notifyUpdates {
+    return Intl.message(
+      'App updates',
+      name: 'notifyUpdates',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Offers and promotions`
+  String get notifyPromo {
+    return Intl.message(
+      'Offers and promotions',
+      name: 'notifyPromo',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Home banners`
+  String get notifyBanners {
+    return Intl.message(
+      'Home banners',
+      name: 'notifyBanners',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check now`
+  String get notifyCheck {
+    return Intl.message('Check now', name: 'notifyCheck', desc: '', args: []);
+  }
+
+  /// `Last successful check`
+  String get notifyLast {
+    return Intl.message(
+      'Last successful check',
+      name: 'notifyLast',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Android notification settings`
+  String get notifyPermission {
+    return Intl.message(
+      'Android notification settings',
+      name: 'notifyPermission',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Notifications are blocked by Android`
+  String get notifyDenied {
+    return Intl.message(
+      'Notifications are blocked by Android',
+      name: 'notifyDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Categories`
+  String get notifyTypes {
+    return Intl.message('Categories', name: 'notifyTypes', desc: '', args: []);
+  }
+
   /// `Updates`
   String get aboutUpdates {
     return Intl.message('Updates', name: 'aboutUpdates', desc: '', args: []);
@@ -5786,6 +5956,40 @@ class AppLocalizations {
       one: '$count entry',
       other: '$count entries',
       name: 'providerEntries',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count, plural, =0{All caught up} other{{count} unread}}`
+  String notifyUnreadCount(int count) {
+    return Intl.plural(
+      count,
+      zero: 'All caught up',
+      other: '$count unread',
+      name: 'notifyUnreadCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Allow notifications for GektusClashX in macOS System Settings.`
+  String get notifyMacDenied {
+    return Intl.message(
+      'Allow notifications for GektusClashX in macOS System Settings.',
+      name: 'notifyMacDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count, plural, one{{count} new notification} other{{count} new notifications}}`
+  String notifySummary(int count) {
+    return Intl.plural(
+      count,
+      one: '$count new notification',
+      other: '$count new notifications',
+      name: 'notifySummary',
       desc: '',
       args: [count],
     );

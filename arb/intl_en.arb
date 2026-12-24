@@ -1,4 +1,24 @@
 {
+  "notifyCenter": "Notifications",
+  "notifyEmpty": "Nothing new yet",
+  "notifyHint": "Service news, important messages and updates will appear here.",
+  "notifyReadAll": "Mark all as read",
+  "notifyRead": "Read",
+  "notifyUnread": "Unread",
+  "notifyHide": "Hide",
+  "notifyEnabled": "Receive notifications",
+  "notifySystem": "System notifications",
+  "notifyBackground": "Check in the background when VPN is off",
+  "notifyNews": "Service news",
+  "notifyMaintenance": "Maintenance and warnings",
+  "notifyUpdates": "App updates",
+  "notifyPromo": "Offers and promotions",
+  "notifyBanners": "Home banners",
+  "notifyCheck": "Check now",
+  "notifyLast": "Last successful check",
+  "notifyPermission": "Android notification settings",
+  "notifyDenied": "Notifications are blocked by Android",
+  "notifyTypes": "Categories",
   "aboutUpdates": "Updates",
   "aboutLinks": "Links",
   "updateChannel": "Update channel",
@@ -785,6 +805,23 @@
   },
   "providerEntries": "{count, plural, one{{count} entry} other{{count} entries}}",
   "@providerEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyUnreadCount": "{count, plural, =0{All caught up} other{{count} unread}}",
+  "@notifyUnreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyMacDenied": "Allow notifications for GektusClashX in macOS System Settings.",
+  "notifySummary": "{count, plural, one{{count} new notification} other{{count} new notifications}}",
+  "@notifySummary": {
     "placeholders": {
       "count": {
         "type": "int"
