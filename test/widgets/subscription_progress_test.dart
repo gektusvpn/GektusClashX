@@ -460,7 +460,7 @@ void main() {
       container.read(subscription.notifier).state =
           active.copyWith(download: 100);
       await tester.pumpAndSettle();
-      expect(find.text('Отключить'), findsOneWidget);
+      expect(find.text('Выключить'), findsOneWidget);
       expect(find.text('Трафик закончился'), findsOneWidget);
       expect(requests, isEmpty);
 
@@ -469,8 +469,8 @@ void main() {
             'VPN connection action');
         await tester.sendKeyEvent(LogicalKeyboardKey.select);
       } else {
-        await tester.ensureVisible(find.text('Отключить'));
-        await tester.tap(find.text('Отключить'));
+        await tester.ensureVisible(find.text('Выключить'));
+        await tester.tap(find.text('Выключить'));
       }
       await tester.pumpAndSettle();
       expect(requests, [false]);
@@ -515,9 +515,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Истекла'), findsOneWidget);
-    expect(find.text('Отключить'), findsOneWidget);
+    expect(find.text('Выключить'), findsOneWidget);
     expect(requests, isEmpty);
-    await tester.tap(find.text('Отключить'));
+    await tester.tap(find.text('Выключить'));
     await tester.pumpAndSettle();
     expect(requests, [false]);
     expect(find.text('Включить'), findsNothing);

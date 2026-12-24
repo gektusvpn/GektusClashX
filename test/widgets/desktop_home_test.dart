@@ -550,7 +550,7 @@ void main() {
       container.read(runTimeProvider.notifier).value =
           const Duration(days: 12, hours: 4, minutes: 32).inMilliseconds;
       await tester.pumpAndSettle();
-      final label = find.text('Отключить');
+      final label = find.text('Выключить');
       final timer = find.text('12 д. 04:32:00');
       expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
           isFalse);
@@ -575,7 +575,7 @@ void main() {
     final button =
         find.descendant(of: action, matching: find.byType(FilledButton));
     final disconnect =
-        find.descendant(of: button, matching: find.text('Отключить'));
+        find.descendant(of: button, matching: find.text('Выключить'));
     expect(tester.widget<Text>(disconnect).style!.fontWeight,
         labelStyle.fontWeight);
     expect(
@@ -1069,7 +1069,7 @@ void main() {
     expect(find.text('00:00:00'), findsNothing);
     await tester.tap(fab);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Отключить'), findsOneWidget);
+    expect(find.byTooltip('Выключить'), findsOneWidget);
     expect(find.descendant(of: fab, matching: find.byIcon(Icons.pause_rounded)),
         findsOneWidget);
     expect(tester.widget<FloatingActionButton>(fab).backgroundColor,
@@ -1087,12 +1087,12 @@ void main() {
     await tester.tap(find.byTooltip('Развернуть меню'));
     await tester.pumpAndSettle();
     expect(tester.getSize(fab), const Size(184, 56));
-    expect(find.byTooltip('Отключить'), findsNothing);
+    expect(find.byTooltip('Выключить'), findsNothing);
     final timer = find.text('1 д. 01:01:02');
     expect(tester.getRect(timer).center.dx,
         closeTo(tester.getRect(fab).center.dx, 0.01));
     final disconnect =
-        find.descendant(of: fab, matching: find.text('Отключить'));
+        find.descendant(of: fab, matching: find.text('Выключить'));
     for (final (outlined, filled) in [
       (Icons.explore_outlined, Icons.explore_rounded),
       (Icons.settings_outlined, Icons.settings_rounded),

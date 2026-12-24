@@ -471,7 +471,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Режим разработчика активирован.",
     ),
     "direct": MessageLookupByLibrary.simpleMessage("Прямой"),
-    "disableVpn": MessageLookupByLibrary.simpleMessage("Отключить"),
+    "disableVpn": MessageLookupByLibrary.simpleMessage("Выключить"),
     "discardChanges": MessageLookupByLibrary.simpleMessage("Не сохранять"),
     "disclaimer": MessageLookupByLibrary.simpleMessage(
       "Отказ от ответственности",
