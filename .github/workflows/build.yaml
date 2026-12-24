@@ -354,6 +354,9 @@ jobs:
           )
           PY
 
+      - name: Check downloaded Sparkle feeds and DMGs with OpenSSL
+        run: python3 tools/macos/verify_sparkle.py "$GITHUB_REF_NAME" "$GITHUB_RUN_NUMBER"
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

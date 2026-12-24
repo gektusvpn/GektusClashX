@@ -110,6 +110,27 @@ class SparkleSigningTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "feeds/arm64/appcast.xml").exists())
 
+    def test_verify_downloads_before_publication(self):
+        self.sign(tag="v1.0.0-pre.3", number=15)
+
+        def verify(tag="v1.0.0-pre.3", number="15"):
+            return subprocess.run(
+                [sys.executable, "-B", APPCAST.with_name("verify_sparkle.py"), tag, number],
+                cwd=self.root, capture_output=True, text=True,
+            )
+
+        result = verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(verify(number="16").returncode, 0)
+        self.assertNotEqual(verify(tag="v1.0.0").returncode, 0)
+        for path in [self.root / "dist/GektusClashX-macos-arm64.dmg",
+                     self.root / "feeds/amd64/appcast.xml"]:
+            original = path.read_bytes()
+            # Preserve the length so only the signature can catch the change.
+            path.write_bytes(b"X" + original[1:])
+            self.assertNotEqual(verify().returncode, 0)
+            path.write_bytes(original)
+
 
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "fixture":
