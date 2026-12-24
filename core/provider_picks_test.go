@@ -301,6 +301,9 @@ func TestProviderHeldPicksRejectChangedPolicy(t *testing.T) {
 		change func(*SetupParams)
 	}{
 		{"profile", func(p *SetupParams) { p.ProfileID = "other-profile" }},
+		{"tfo", func(p *SetupParams) {
+			p.Config.ProxyProvider["lte"]["override"] = map[string]any{"tfo": true}
+		}},
 		{"override", func(p *SetupParams) {
 			p.Config.ProxyProvider["lte"]["override"] = map[string]any{
 				"override-expr": []string{`.username = "fixture-override"`, `.password = "fixture-override"`},

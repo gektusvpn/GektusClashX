@@ -1,0 +1,312 @@
+--- a/component/dialer/tfo.go
++++ b/component/dialer/tfo.go
+@@ -4,6 +4,7 @@
+ 	"context"
+ 	"io"
+ 	"net"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/tfo-go"
+@@ -12,124 +13,156 @@
+ var DisableTFO = false
+ 
+ type tfoConn struct {
+-	net.Conn
+-	closed bool
+-	dialed chan bool
++	// Publish the first write's result together. Never hold mu across dial or
++	// socket I/O: Close must be able to interrupt both.
++	mu     sync.Mutex
++	conn   net.Conn
++	err    error
++	once   sync.Once
++	dialed chan struct{}
+ 	cancel context.CancelFunc
+ 	ctx    context.Context
+ 	dialFn func(ctx context.Context, earlyData []byte) (net.Conn, error)
+ }
+ 
+-func (c *tfoConn) Dial(earlyData []byte) (err error) {
+-	conn, err := c.dialFn(c.ctx, earlyData)
+-	if err != nil {
++func (c *tfoConn) snapshot() (net.Conn, error) {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	return c.conn, c.err
++}
++
++func (c *tfoConn) dial(earlyData []byte) {
++	defer close(c.dialed)
++	var conn net.Conn
++	err := c.ctx.Err()
++	if err == nil {
++		conn, err = c.dialFn(c.ctx, earlyData)
++	}
++	c.mu.Lock()
++	if c.err != nil {
++		// Close won while the dialer was returning a connected socket.
++		c.mu.Unlock()
++		if conn != nil {
++			_ = conn.Close()
++		}
+ 		return
+ 	}
+-	c.Conn = conn
+-	c.dialed <- true
+-	return err
++	c.conn, c.err = conn, err
++	c.mu.Unlock()
+ }
+ 
+-func (c *tfoConn) Read(b []byte) (n int, err error) {
+-	if c.closed {
+-		return 0, io.ErrClosedPipe
+-	}
+-	if c.Conn == nil {
++func (c *tfoConn) Read(b []byte) (int, error) {
++	conn, err := c.snapshot()
++	if conn == nil && err == nil {
+ 		select {
+ 		case <-c.ctx.Done():
+-			return 0, io.ErrUnexpectedEOF
+ 		case <-c.dialed:
+ 		}
++		conn, err = c.snapshot()
++	}
++	if err != nil {
++		return 0, err
++	}
++	if conn == nil {
++		return 0, io.ErrUnexpectedEOF
+ 	}
+-	return c.Conn.Read(b)
++	return conn.Read(b)
+ }
+ 
+-func (c *tfoConn) Write(b []byte) (n int, err error) {
+-	if c.closed {
+-		return 0, io.ErrClosedPipe
++func (c *tfoConn) Write(b []byte) (int, error) {
++	first := false
++	c.once.Do(func() {
++		first = true
++		c.dial(b)
++	})
++	conn, err := c.snapshot()
++	if err != nil {
++		return 0, err
+ 	}
+-	if c.Conn == nil {
+-		if err := c.Dial(b); err != nil {
+-			return 0, err
+-		}
++	if first {
+ 		return len(b), nil
+ 	}
+-
+-	return c.Conn.Write(b)
++	return conn.Write(b)
+ }
+ 
+ func (c *tfoConn) Close() error {
+-	c.closed = true
+-	c.cancel()
+-	if c.Conn == nil {
++	c.mu.Lock()
++	if c.err == io.ErrClosedPipe {
++		c.mu.Unlock()
+ 		return nil
+ 	}
+-	return c.Conn.Close()
++	c.err = io.ErrClosedPipe
++	conn := c.conn
++	c.mu.Unlock()
++	c.cancel()
++	if conn != nil {
++		return conn.Close()
++	}
++	return nil
+ }
+ 
+ func (c *tfoConn) LocalAddr() net.Addr {
+-	if c.Conn == nil {
+-		return &net.TCPAddr{}
++	if conn, _ := c.snapshot(); conn != nil {
++		return conn.LocalAddr()
+ 	}
+-	return c.Conn.LocalAddr()
++	return &net.TCPAddr{}
+ }
+ 
+ func (c *tfoConn) RemoteAddr() net.Addr {
+-	if c.Conn == nil {
+-		return &net.TCPAddr{}
++	if conn, _ := c.snapshot(); conn != nil {
++		return conn.RemoteAddr()
+ 	}
+-	return c.Conn.RemoteAddr()
++	return &net.TCPAddr{}
+ }
+ 
+ func (c *tfoConn) SetDeadline(t time.Time) error {
+-	if err := c.SetReadDeadline(t); err != nil {
+-		return err
++	if conn, _ := c.snapshot(); conn != nil {
++		return conn.SetDeadline(t)
+ 	}
+-	return c.SetWriteDeadline(t)
++	return nil
+ }
+ 
+ func (c *tfoConn) SetReadDeadline(t time.Time) error {
+-	if c.Conn == nil {
+-		return nil
++	if conn, _ := c.snapshot(); conn != nil {
++		return conn.SetReadDeadline(t)
+ 	}
+-	return c.Conn.SetReadDeadline(t)
++	return nil
+ }
+ 
+ func (c *tfoConn) SetWriteDeadline(t time.Time) error {
+-	if c.Conn == nil {
+-		return nil
++	if conn, _ := c.snapshot(); conn != nil {
++		return conn.SetWriteDeadline(t)
+ 	}
+-	return c.Conn.SetWriteDeadline(t)
++	return nil
+ }
+ 
+ func (c *tfoConn) Upstream() any {
+-	if c.Conn == nil { // ensure return a nil interface not an interface with nil value
+-		return nil
+-	}
+-	return c.Conn
++	conn, _ := c.snapshot()
++	return conn
+ }
+ 
+ func (c *tfoConn) NeedAdditionalReadDeadline() bool {
+-	return c.Conn == nil
++	return c.NeedHandshake()
+ }
+ 
+ func (c *tfoConn) NeedHandshake() bool {
+-	return c.Conn == nil
++	conn, _ := c.snapshot()
++	return conn == nil
+ }
+ 
+ func (c *tfoConn) ReaderReplaceable() bool {
+-	return c.Conn != nil
++	return !c.NeedHandshake()
+ }
+ 
+ func (c *tfoConn) WriterReplaceable() bool {
+-	return c.Conn != nil
++	return !c.NeedHandshake()
+ }
+ 
+ func dialTFO(ctx context.Context, netDialer net.Dialer, network, address string) (net.Conn, error) {
+ 	ctx, cancel := context.WithTimeout(context.Background(), DefaultTCPTimeout)
+ 	dialer := tfo.Dialer{Dialer: netDialer, DisableTFO: false}
+ 	return &tfoConn{
+-		dialed: make(chan bool, 1),
++		dialed: make(chan struct{}),
+ 		cancel: cancel,
+ 		ctx:    ctx,
+ 		dialFn: func(ctx context.Context, earlyData []byte) (net.Conn, error) {
+--- /dev/null
++++ b/component/dialer/tfo_test.go
+@@ -0,0 +1,89 @@
++package dialer
++
++import (
++	"context"
++	"io"
++	"net"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++func testTFO(t *testing.T) *tfoConn {
++	t.Helper()
++	raw, err := dialTFO(context.Background(), net.Dialer{}, "tcp", "127.0.0.1:1")
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { _ = raw.Close() })
++	return raw.(*tfoConn)
++}
++
++func TestTFOCloseDuringDial(t *testing.T) {
++	c := testTFO(t)
++	local, peer := net.Pipe()
++	defer peer.Close()
++	started := make(chan struct{})
++	c.dialFn = func(ctx context.Context, _ []byte) (net.Conn, error) {
++		close(started)
++		<-ctx.Done()
++		return local, nil // The kernel completed the connect just as Close cancelled it.
++	}
++	done := make(chan error, 3)
++	go func() { _, err := c.Write([]byte("first")); done <- err }()
++	<-started
++	for i := 0; i < 2; i++ {
++		go func() { _, err := c.Read(make([]byte, 1)); done <- err }()
++	}
++	if err := c.Close(); err != nil {
++		t.Fatal(err)
++	}
++	for i := 0; i < 3; i++ {
++		select {
++		case err := <-done:
++			if err != io.ErrClosedPipe {
++				t.Fatalf("unexpected I/O result: %v", err)
++			}
++		case <-time.After(2 * time.Second):
++			t.Fatal("I/O blocked after Close")
++		}
++	}
++	if c.Upstream() != nil {
++		t.Fatal("published a socket after Close")
++	}
++	_ = peer.SetReadDeadline(time.Now().Add(time.Second))
++	if _, err := peer.Read(make([]byte, 1)); err != io.EOF {
++		t.Fatalf("late socket was not closed: %v", err)
++	}
++}
++
++func TestTFOFirstWriteOnce(t *testing.T) {
++	c := testTFO(t)
++	local, peer := net.Pipe()
++	defer peer.Close()
++	var calls atomic.Int32
++	var first byte
++	c.dialFn = func(_ context.Context, b []byte) (net.Conn, error) {
++		if calls.Add(1) == 1 {
++			first = b[0]
++		}
++		return local, nil
++	}
++	done := make(chan error, 2)
++	for _, b := range []byte{'a', 'b'} {
++		go func(x byte) { _, err := c.Write([]byte{x}); done <- err }(b)
++	}
++	_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
++	second := make([]byte, 1)
++	if _, err := io.ReadFull(peer, second); err != nil {
++		t.Fatal(err)
++	}
++	for i := 0; i < 2; i++ {
++		if err := <-done; err != nil {
++			t.Fatal(err)
++		}
++	}
++	if calls.Load() != 1 || first == second[0] {
++		t.Fatalf("dials=%d first=%c second=%c", calls.Load(), first, second[0])
++	}
++}

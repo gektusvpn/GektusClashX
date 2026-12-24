@@ -109,17 +109,20 @@ remove the patch if upstream includes the fix. Otherwise rebase the patch,
 update the pinned version and checksum in `prepare.go`, and repeat the race
 and bind tests.
 
-## Known issue to verify before a stable release
+## TCP Fast Open
 
-- **TCP Fast Open read/close race in Mihomo v1.19.34.** A provider health
-  check with `override.tfo: true` reported a data race between
-  `(*tfoConn).Close` and `(*tfoConn).Read` in
-  `component/dialer/tfo.go` when cancellation closed an active connection.
-  The diagnostic log and loopback reproducer are recorded under
-  `$XDG_STATE_HOME/gektusclashx/stage3.1.1/tfo-race` on the development
-  machine (`XDG_STATE_HOME` defaults to `~/.local/state`). Before a stable
-  release, rerun the reproducer under `-race` with TFO enabled and verify
-  connection cancellation. Keep this verification separate from GEO changes.
+The TFO patch synchronizes socket publication and cancellation when a
+provider health check ends during a profile change. Only the first write
+dials with early data. Closing the connection wakes waiting readers and
+discards a socket returned after cancellation.
+
+From `core`, use the patched workspace above to check the dialer and the
+profile switch with `override.tfo: true`.
+
+```sh
+GOWORK="$workspace" go test -race -run '^TestTFO' github.com/metacubex/mihomo/component/dialer
+GOWORK="$workspace" go test -race -tags=with_gvisor -count=25 -run '^TestProviderHeldPicksRejectChangedPolicy$/^tfo$' .
+```
 
 ## Binary MRS rule-providers
 
