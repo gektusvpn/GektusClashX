@@ -17,6 +17,13 @@ import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
 
+    private var notices: NotifyChannel? = null
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        notices?.receive(intent)
+    }
+
     private var boundEngine: FlutterEngine? = null
     private var notificationsEnabled = false
 
@@ -43,6 +50,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        notices = NotifyChannel(applicationContext, flutterEngine, ui = true)
+        notices?.receive(intent)
         SubscriptionWorker.attachUI(applicationContext, flutterEngine)
 
         val appPlugin = AppPlugin()
@@ -65,6 +74,8 @@ class MainActivity : FlutterActivity() {
         if (GlobalState.flutterEngine === boundEngine) {
             GlobalState.flutterEngine = null
         }
+        notices?.dispose()
+        notices = null
         boundEngine = null
         super.onDestroy()
     }

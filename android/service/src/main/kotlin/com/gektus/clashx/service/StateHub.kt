@@ -73,6 +73,7 @@ object StateHub {
             val next = Snapshot(state, startedAt, message, SystemClock.elapsedRealtime())
             current = next
             _running.value = state == RUNNING
+            com.gektus.clashx.common.notify.NotifySync.vpnChanged(state == RUNNING)
             GlobalState.log("StateHub: $state${if (message.isNotBlank()) " ($message)" else ""}")
             broadcastLocked(next.toJson())
         }

@@ -133,6 +133,7 @@ class SubscriptionWorker(context: Context, params: WorkerParameters) : Coroutine
         background = this
         try {
             attachDeviceId(applicationContext, engine)
+            NotifyChannel(applicationContext, engine)
             engine.plugins.add(AppPlugin())
             engine.plugins.add(ServicePlugin())
             MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
