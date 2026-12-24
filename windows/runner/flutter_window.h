@@ -3,6 +3,8 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include <memory>
 
@@ -23,6 +25,10 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void RegisterNotices();
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> notices_;
+  std::string notice_target_;
+
   // The project to run.
   flutter::DartProject project_;
 
