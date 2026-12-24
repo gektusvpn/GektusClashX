@@ -369,7 +369,7 @@ URL RSS 2.0, Atom или JSON Feed 1/1.1 с новостями сервиса. �
 Без заголовка карточка скрыта.
 
 ```http
-gektusclashx-news-url: https://rss.gektus.link/
+gektusclashx-news-url: https://rss.example.org/
 ```
 
 Карточка показывает обложку, заголовок и первое предложение после заголовка.

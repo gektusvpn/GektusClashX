@@ -355,7 +355,7 @@ gektusclashx-buy-traffic-url: https://example.com/buy-traffic
 
 RSS 2.0, Atom or JSON Feed 1/1.1 URL. The Home card opens the latest
 article. “All news” opens the feed. TV supports remote control navigation.
-Omit the header to hide the card. Example URL: `https://rss.gektus.link/`.
+Omit the header to hide the card. Example URL: `https://rss.example.org/`.
 
 Cards include the cover image, title and first sentence after the heading.
 The image sits beside the text on wide screens and above it on narrow screens.
