@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"io"
 	"net"
 	"testing"
@@ -43,6 +44,100 @@ func TestSelectorReloadRestoresName(t *testing.T) {
 	}
 }
 
+func routeProbes(t *testing.T) (func() net.Conn, func(net.Conn, string, string)) {
+	t.Helper()
+	dial := func() net.Conn {
+		t.Helper()
+		conn, err := inner.HandleTcp(tunnel.Tunnel, "192.0.2.12:443", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+		t.Cleanup(func() { _ = conn.Close() })
+		return conn
+	}
+	check := func(conn net.Conn, description, want string) {
+		t.Helper()
+		if _, err := io.WriteString(conn, "ping\n"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := bufio.NewReader(conn).ReadString('\n')
+		t.Logf("%s => %q", description, got)
+		if err != nil || got != want+"\n" {
+			t.Fatalf("expected %s, error %v", want, err)
+		}
+	}
+	return dial, check
+}
+
+func checkRouteClosed(t *testing.T, conn net.Conn) {
+	t.Helper()
+	_, err := io.WriteString(conn, "ping\n")
+	if err == nil {
+		_, err = bufio.NewReader(conn).ReadString('\n')
+	}
+	if err == nil {
+		t.Fatal("existing connection still active")
+	}
+	if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+		t.Fatal("timed out waiting for connection to close")
+	}
+}
+
+func TestProfileSwitchLiveConnections(t *testing.T) {
+	t.Run("listener", func(t *testing.T) { testProfileSwitch(t, false) })
+	t.Run("Android TUN only", func(t *testing.T) { testProfileSwitch(t, true) })
+}
+
+func testProfileSwitch(t *testing.T, tunOnly bool) {
+	geoHome(t)
+	params := applySwitchFixture(t, "select", []map[string]any{localSwitchProxy(t, "A"), localSwitchProxy(t, "B")}, []string{"A", "B"})
+	if tunOnly {
+		// Simulate an Android quick start without a desktop listener.
+		tunUp.Store(true)
+		t.Cleanup(func() { tunUp.Store(false) })
+	} else if !handleStartListener() {
+		t.Fatal("not running")
+	}
+	if result := switchResult(t, switchRequest(t, "first-pick", "route", "B", false)); result.Status != "accepted" {
+		t.Fatal(result)
+	}
+	dial, check := routeProbes(t)
+	old := dial()
+	check(old, "first profile", "B")
+	apply := func(id, pick string, closeOld bool) {
+		t.Helper()
+		params.ProfileID = id
+		params.SelectedMap = map[string]string{"route": pick}
+		params.CloseConnections = closeOld
+		payload, err := json.Marshal(params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result := handleSetupConfig(payload); result != "" {
+			t.Fatal(result)
+		}
+		if isRunning == tunOnly || tunUp.Load() != tunOnly || currentPickProfile.id != id {
+			t.Fatalf("switch to %s changed the running state or selected the wrong profile", id)
+		}
+	}
+	apply("second", "A", false)
+	check(old, "keep original route", "B")
+	second := dial()
+	check(second, "new connection on second profile", "A")
+	apply("second", "A", true)
+	check(second, "same-profile refresh", "A")
+	bad := `{"profile-id":"invalid","close-connections":true,` + rejectedSetup[1:]
+	if handleSetupConfig([]byte(bad)) == "" {
+		t.Fatal("invalid profile was accepted")
+	}
+	check(second, "failed switch", "A")
+	apply("switch-test", "B", true)
+	checkRouteClosed(t, old)
+	checkRouteClosed(t, second)
+	check(dial(), "new connection after switching back", "B")
+}
+
 func TestRoutingModeLiveConnections(t *testing.T) {
 	geoHome(t)
 	applySwitchFixture(t, "select", []map[string]any{localSwitchProxy(t, "A"), localSwitchProxy(t, "B")}, []string{"A", "B"})
@@ -56,25 +151,7 @@ func TestRoutingModeLiveConnections(t *testing.T) {
 	if res := switchResult(t, switchRequest(t, "pin-global", "GLOBAL", "B", false)); res.Status != "accepted" {
 		t.Fatal(res)
 	}
-	dial := func() net.Conn {
-		conn, err := inner.HandleTcp(tunnel.Tunnel, "192.0.2.12:443", "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
-		t.Cleanup(func() { _ = conn.Close() })
-		return conn
-	}
-	check := func(conn net.Conn, description, want string) {
-		if _, err := io.WriteString(conn, "ping\n"); err != nil {
-			t.Fatal(err)
-		}
-		got, err := bufio.NewReader(conn).ReadString('\n')
-		t.Logf("%s => %q", description, got)
-		if err != nil || got != want+"\n" {
-			t.Fatalf("expected %s, error %v", want, err)
-		}
-	}
+	dial, check := routeProbes(t)
 	old := dial()
 	check(old, "rules", "A")
 	result := switchResult(t, proxySwitchRequest{Profile: "switch-test", RoutingMode: "global", Close: false})
@@ -90,11 +167,7 @@ func TestRoutingModeLiveConnections(t *testing.T) {
 	if result.Cleanup != "closed" {
 		t.Fatal(result)
 	}
-	if _, err := io.WriteString(old, "ping\n"); err == nil {
-		if _, err := bufio.NewReader(old).ReadString('\n'); err == nil {
-			t.Fatal("existing connection still active")
-		}
-	}
+	checkRouteClosed(t, old)
 	check(dial(), "fresh back to rules", "A")
 }
 

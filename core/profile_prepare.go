@@ -15,7 +15,9 @@ import (
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
 	P "github.com/metacubex/mihomo/constant/provider"
+	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 type profileResource interface {
@@ -272,6 +274,7 @@ func setupConfig(params *SetupParams) (result error) {
 	pendingSetupOperation = params.OperationID
 	pendingSetupDigest = params.operationDigest
 	releaseGeo := geodata.LockProfileChange()
+	var closing []statistic.Tracker
 	defer func() {
 		if generation == setupGeneration {
 			pendingSetupOperation = ""
@@ -282,6 +285,11 @@ func setupConfig(params *SetupParams) (result error) {
 		}
 		releaseGeo()
 		runLock.Unlock()
+		if len(closing) > 0 {
+			if _, failed := closeTrackedConnections(closing); failed > 0 {
+				log.Warnln("[Setup] failed to close %d previous profile connections", failed)
+			}
+		}
 	}()
 	candidate, err := parseSetupConfig(params, currentSetupIPv6())
 	if err != nil {
@@ -319,9 +327,17 @@ func setupConfig(params *SetupParams) (result error) {
 			}
 		}
 	}
+	// Snapshot after provider preparation, before any traffic can use the
+	// replacement. A reload of the same profile must keep existing sessions.
+	var previous []statistic.Tracker
+	if params.CloseConnections && (isRunning || tunUp.Load()) &&
+		currentPickProfile.id != "" && params.ProfileID != "" && currentPickProfile.id != params.ProfileID {
+		previous = trackedConnections()
+	}
 	if err := applySetupConfig(params, candidate, initial); err != nil {
 		return err
 	}
+	closing = claimTrackedConnections(previous)
 	notifySetupApplied()
 	return nil
 }

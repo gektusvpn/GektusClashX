@@ -27,6 +27,7 @@ type SetupParams struct {
 	SnapshotKey      string            `json:"snapshot-key,omitempty"`
 	OperationID      string            `json:"operation-id,omitempty"`
 	ProfileID        string            `json:"profile-id,omitempty"`
+	CloseConnections bool              `json:"close-connections,omitempty"`
 	Config           *config.RawConfig `json:"config"`
 	SelectedMap      map[string]string `json:"selected-map"`
 	TestURL          string            `json:"test-url"`
