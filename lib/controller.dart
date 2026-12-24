@@ -497,13 +497,9 @@ class AppController {
         await clashCore.getTotalTraffic();
   }
 
-  Future<void> addProfile(Profile profile) async {
-    _ref.read(profilesProvider.notifier).setProfile(profile);
-    if (_ref.read(currentProfileIdProvider) != null) return;
-    // Setting currentProfileId drives needSetupProvider → clash_manager →
-    // handleChangeProfile() → applyProfile(), so an explicit apply here would
-    // run setupConfig twice on the first add.
-    _ref.read(currentProfileIdProvider.notifier).value = profile.id;
+  Future<void> addProfile(Profile profile, {bool inSetup = false}) async {
+    setProfile(profile);
+    _selectProfile(profile.id, inSetup: inSetup);
   }
 
   // Riverpod notifies the listeners synchronously. Keep the cache reset on
@@ -524,6 +520,15 @@ class AppController {
         _ref.read(currentProfileIdProvider) == rejectedId &&
         _ref.read(profilesProvider).getProfile(previous) != null) {
       _selectProfile(previous, inSetup: previous == _groupsProfileId);
+    }
+  }
+
+  Future<void> _discardRejectedImport(String id, String? previousId) async {
+    _restoreWorkingProfile(id, previousId: previousId);
+    await deleteProfile(id);
+    // The recovery journal was saved with the draft selected.
+    if (!await preferences.saveConfig(globalState.config)) {
+      throw SubscriptionStateError(SubscriptionIssue.restoreMetadata);
     }
   }
 
@@ -1186,7 +1191,8 @@ class AppController {
             await _restoreSubscription(pending!, staged);
             await pending.clear();
             if (staged['new-import'] == true && !await candidate.check()) {
-              await deleteProfile(candidate.id);
+              await _discardRejectedImport(
+                  candidate.id, staged['previous-profile-id'] as String?);
               return;
             }
             return _applyClashConfig(usePending: false);
@@ -2513,7 +2519,7 @@ class AppController {
         if (res != true) {
           return;
         }
-        addProfileFormURL(url);
+        await addProfileFormURL(url);
       },
     );
   }
@@ -2598,85 +2604,89 @@ class AppController {
     final shouldSend = prefs.getBool('sendDeviceHeaders') ?? true;
     final draft = Profile.normal(url: url);
     final download = await draft.download(shouldSendHeaders: shouldSend);
-    await _queueConfigSetup(() async {
-      if (_ref.read(currentProfileIdProvider) != null) {
-        final profile = await download.profile.saveFile(download.bytes);
-        await _applyImportDefaults(profile);
-        if (profile.providerHeaders['x-hwid-not-supported']?.toLowerCase() ==
-            'true') {
-          _showHwidNotSupportedNotice();
-        }
-        await addProfile(profile);
-        return;
-      }
+    await _importProfile(draft, download.bytes, downloaded: download.profile);
+  }
 
+  Future<void> _importProfile(Profile draft, Uint8List bytes,
+      {Profile? downloaded}) async {
+    await _queueConfigSetup(() async {
+      final profile =
+          downloaded ?? draft.copyWith(lastUpdateDate: DateTime.now());
       final path = await appPath.getProfilePath(draft.id);
       final pending = ProfileCandidate(File(path));
+      final previousId = _ref.read(currentProfileIdProvider);
       try {
-        await replaceProfileBytes(pending.yaml, download.bytes);
+        await replaceProfileBytes(pending.yaml, bytes);
         await globalState.getProfileConfig(draft.id,
             candidatePath: pending.yaml.path);
         await _writeProfileCandidate(pending, {
           'source': draft.url,
-          'profile': download.profile.toJson(),
+          'profile': profile.toJson(),
           'new-import': true,
+          if (previousId != null) 'previous-profile-id': previousId,
         });
       } catch (_) {
         await pending.clear();
         rethrow;
       }
-      _selectionHandledBySetup = draft.id;
       try {
-        await addProfile(draft.copyWith(label: download.profile.label));
-        if (_ref.read(currentProfileIdProvider) != draft.id) return;
+        await addProfile(draft.copyWith(label: profile.label), inSetup: true);
         if (!await preferences.saveConfig(globalState.config)) {
           throw SubscriptionStateError(SubscriptionIssue.savePending);
+        }
+        if (_ref.read(currentProfileIdProvider) != draft.id) {
+          throw const _ProfileCompatibilityCheckSuperseded();
         }
         clashCore.requestGc();
         await _applyClashConfig();
         await _refreshProfileState();
         addCheckIpNumDebounce();
       } catch (_) {
-        if (!await pending.exists && !await draft.check()) {
-          await deleteProfile(draft.id);
+        // An operation without a receipt may still be running. Keep its
+        // journal for recovery, but never leave a rejected draft selected.
+        if (!await draft.check() &&
+            (!await pending.exists ||
+                (await _readProfileCandidate(pending))['operation'] == null)) {
+          await _discardRejectedImport(draft.id, previousId);
         }
         rethrow;
-      } finally {
-        _selectionHandledBySetup = null;
       }
     });
   }
 
-  Future<Null> addProfileFormFile() async {
+  Future<void> addProfileFormFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     final bytes = platformFile?.bytes;
-    if (bytes == null) {
-      return null;
-    }
+    if (bytes == null) return;
     if (!context.mounted) return;
     globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
     toPage(PageLabel.dashboard);
     final commonScaffoldState = globalState.homeScaffoldKey.currentState;
     if (commonScaffoldState?.mounted != true) return;
-    final profile = await commonScaffoldState?.loadingRun<Profile?>(
+    await commonScaffoldState?.loadingRun(
       () async {
         await Future.delayed(const Duration(milliseconds: 300));
-        return Profile.normal(label: platformFile?.name).saveFile(bytes);
+        try {
+          await _importProfile(
+              Profile.normal(label: platformFile?.name), bytes);
+        } on ProfileResourceException catch (error) {
+          globalState.showNotifier(profileErrorMessage(error));
+        } catch (error) {
+          commonPrint.log('File import failed: ${diagnosticError(error)}');
+          globalState.showNotifier(appLocalizations.profileImportErrorTitle);
+        }
       },
       title: appLocalizations.addProfile,
       pageLoadingLabel: _ref.read(currentProfileIdProvider) == null
           ? appLocalizations.preparingProfile
           : null,
     );
-    if (profile != null) {
-      await addProfile(profile);
-    }
   }
 
   Future<void> addProfileFormQrCode() async {
     final url = await globalState.safeRun(picker.pickerConfigQRCode);
     if (url == null) return;
-    addProfileFormURL(url);
+    await addProfileFormURL(url);
   }
 
   void updateViewSize(Size size) {
